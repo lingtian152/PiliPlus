@@ -102,7 +102,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   int durationInMilliseconds = 0;
 
   void updateDuration(Duration value) {
-    duration.value = value.inSeconds;
+    final seconds = value.inSeconds;
+    if (duration.value != seconds) {
+      duration.value = seconds;
+    }
     durationInMilliseconds = value.inMilliseconds;
   }
 
@@ -1097,7 +1100,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         _updateIOSPip();
       }),
       stream.buffer.listen((Duration buffer) {
-        buffered.value = buffer.inSeconds;
+        final seconds = buffer.inSeconds;
+        if (buffered.value != seconds) {
+          buffered.value = seconds;
+        }
       }),
       stream.buffering.listen((bool buffering) {
         isBuffering.value = buffering;
