@@ -729,6 +729,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }) async {
     try {
       _processing = true;
+      _retryTimer?.cancel();
+      _retryTimer = null;
       this.isLive = isLive;
       _videoType = videoType ?? VideoType.ugc;
       this.width = width;
@@ -1001,6 +1003,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       if (_playerCount > 0) refreshPlayer();
     });
   }
+
   final Set<ValueChanged<Duration>> _positionListeners = {};
   final Set<ValueChanged<PlayerStatus>> _statusListeners = {};
 
