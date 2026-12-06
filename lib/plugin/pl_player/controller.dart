@@ -159,6 +159,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late DataSource dataSource;
 
   Timer? _timer;
+  Timer? _retryTimer;
 
   Box setting = GStorage.setting;
 
@@ -961,7 +962,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   Future<void>? refreshPlayer() {
-    if (dataSource is FileSource) {
+    if (_playerCount == 0 || dataSource is FileSource) {
       return null;
     }
     if (_videoPlayerController case final ctr? when (ctr.current.isNotEmpty)) {
@@ -991,6 +992,16 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   List<StreamSubscription>? _subscriptions;
+  Timer? _retryTimer;
+
+  void _scheduleRefresh() {
+    if (_playerCount == 0) return;
+    _retryTimer?.cancel();
+    _retryTimer = Timer(const Duration(seconds: 3), () {
+      _retryTimer = null;
+      if (_playerCount > 0) refreshPlayer();
+    });
+  }
   final Set<ValueChanged<Duration>> _positionListeners = {};
   final Set<ValueChanged<PlayerStatus>> _statusListeners = {};
 
@@ -1134,7 +1145,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           if (event.startsWith('tcp: ffurl_read returned ') ||
               event.startsWith("Failed to open https://") ||
               event.startsWith("Can not open external file https://")) {
-            Timer(const Duration(milliseconds: 3000), refreshPlayer);
+            _scheduleRefresh();
           }
           return;
         }
@@ -1146,7 +1157,34 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           EasyThrottle.throttle(
             'controllerStream.error.listen',
             const Duration(milliseconds: 10000),
-            () => Timer(const Duration(milliseconds: 3000), () {
+            () => _scheduleRefresh(),
+          );
+        } else if (event.startsWith('Could not open codec')) {
+          SmartDialog.showToast('无法加载解码器, $event，可能会切换至软解');
+        } else if (!onlyPlayAudio.value) {
+          if (event.startsWith("error running") ||
+              event.startsWith("Failed to open .") ||
+              event.startsWith("Cannot open") ||
+              event.startsWith("Can not open")) {
+            return;
+          }
+          if (!kDebugMode) {
+            Utils.reportError('$event\\n${player.state.playlist}');
+          }
+          // SmartDialog.showToast('视频加载错误, $event');
+        }
+      }),
+    ];
+  }
+
+  /// 移除事件监听
+  void _removeListeners() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _subscriptions?.forEach((e) => e.cancel());
+    _subscriptions?.clear();
+    _subscriptions = null;
+  }
               // if (kDebugMode) {
               //   debugPrint("isBuffering.value: ${isBuffering.value}");
               // }
@@ -1677,6 +1715,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       IOSPipHelper.dispose();
     }
     _timer?.cancel();
+    _timer = null;
+    volumeTimer?.cancel();
+    volumeTimer = null;
+    _retryTimer?.cancel();
+    _retryTimer = null;
     // _position.close();
     // _playerEventSubs?.cancel();
     // _sliderPosition.close();
