@@ -1106,9 +1106,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         }
       }),
       stream.buffering.listen((bool buffering) {
-        if (isBuffering.value != buffering) {
-          isBuffering.value = buffering;
-        }
+        if (isBuffering.value == buffering) return;
+
+        isBuffering.value = buffering;
         if (!playerStatus.isCompleted) {
           _stopWakeLockTimer();
           _updatePlaybackState();
