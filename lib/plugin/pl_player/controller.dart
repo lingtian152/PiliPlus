@@ -159,7 +159,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late DataSource dataSource;
 
   Timer? _timer;
-  Timer? _retryTimer;
 
   Box setting = GStorage.setting;
 
@@ -1169,7 +1168,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             return;
           }
           if (!kDebugMode) {
-            Utils.reportError('$event\\n${player.state.playlist}');
+            Utils.reportError('$event\n${player.state.playlist}');
           }
           // SmartDialog.showToast('视频加载错误, $event');
         }
@@ -1181,45 +1180,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   void _removeListeners() {
     _retryTimer?.cancel();
     _retryTimer = null;
-    _subscriptions?.forEach((e) => e.cancel());
-    _subscriptions?.clear();
-    _subscriptions = null;
-  }
-              // if (kDebugMode) {
-              //   debugPrint("isBuffering.value: ${isBuffering.value}");
-              // }
-              // if (kDebugMode) {
-              //   debugPrint("_buffered.value: ${_buffered.value}");
-              // }
-              if (isBuffering.value && buffered.value == 0) {
-                SmartDialog.showToast(
-                  '视频链接打开失败，重试中',
-                  displayTime: const Duration(milliseconds: 500),
-                );
-                refreshPlayer();
-              }
-            }),
-          );
-        } else if (event.startsWith('Could not open codec')) {
-          SmartDialog.showToast('无法加载解码器, $event，可能会切换至软解');
-        } else if (!onlyPlayAudio.value) {
-          if (event.startsWith("error running") ||
-              event.startsWith("Failed to open .") ||
-              event.startsWith("Cannot open") ||
-              event.startsWith("Can not open")) {
-            return;
-          }
-          if (!kDebugMode) {
-            Utils.reportError('$event\n${player.state.playlist}');
-          }
-          // SmartDialog.showToast('视频加载错误, $event');
-        }
-      }),
-    ];
-  }
-
-  /// 移除事件监听
-  void _removeListeners() {
     _subscriptions?.forEach((e) => e.cancel());
     _subscriptions?.clear();
     _subscriptions = null;
