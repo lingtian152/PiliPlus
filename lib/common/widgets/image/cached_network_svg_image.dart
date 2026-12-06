@@ -101,11 +101,12 @@ class _CachedNetworkSVGImageState extends State<CachedNetworkSVGImage> {
   Future<void> _loadImage() async {
     final generation = ++_loadGeneration;
     final requestWidget = widget;
+    final cacheKey = _cacheKey;
 
     try {
       final file = await CacheManager.manager.getSingleFile(
         requestWidget._url,
-        key: _cacheKey,
+        key: cacheKey,
         headers: requestWidget._headers ?? const {},
       );
       final svg = await file.readAsString();
