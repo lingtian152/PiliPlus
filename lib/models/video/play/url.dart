@@ -241,8 +241,16 @@ class Durl {
   }
 
   Iterable<String> get playUrls sync* {
-    if (url?.isNotEmpty == true) yield url!;
-    if (backupUrl?.isNotEmpty == true) yield* backupUrl!;
+    final seen = <String>{};
+    final primary = url;
+    if (primary != null && primary.isNotEmpty && seen.add(primary)) {
+      yield primary;
+    }
+    for (final candidate in backupUrl ?? const <String>[]) {
+      if (candidate.isNotEmpty && seen.add(candidate)) {
+        yield candidate;
+      }
+    }
   }
 }
 
@@ -295,8 +303,16 @@ abstract class BaseItem {
   }
 
   Iterable<String> get playUrls sync* {
-    if (baseUrl?.isNotEmpty == true) yield baseUrl!;
-    if (backupUrl?.isNotEmpty == true) yield* backupUrl!;
+    final seen = <String>{};
+    final primary = baseUrl;
+    if (primary != null && primary.isNotEmpty && seen.add(primary)) {
+      yield primary;
+    }
+    for (final candidate in backupUrl ?? const <String>[]) {
+      if (candidate.isNotEmpty && seen.add(candidate)) {
+        yield candidate;
+      }
+    }
   }
 }
 

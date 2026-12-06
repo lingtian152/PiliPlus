@@ -3,8 +3,7 @@
 import 'dart:developer';
 
 import 'package:PiliPlus/utils/cache_manager.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:flutter/scheduler.dart';
+import 'package:flutter/foundation.dart' show kDebugMode, mapEquals;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,23 +52,26 @@ class CachedNetworkSVGImage extends StatefulWidget {
 }
 
 class _CachedNetworkSVGImageState extends State<CachedNetworkSVGImage> {
-  bool _isLoading = false;
+  bool _isLoading = true;
   bool _isError = false;
   String? _svgString;
-  late final String _cacheKey;
+  late String _cacheKey;
   double? height;
   late TextScaler textScaler;
+  int _loadGeneration = 0;
 
   static final _sizeRegExp = RegExp(r'height="([\d\.]+)([c-x]{2})?"');
 
   @override
   void initState() {
     super.initState();
-    _cacheKey =
-        widget._cacheKey ??
-        CachedNetworkSVGImage._generateKeyFromUrl(widget._url);
+    _cacheKey = _resolveCacheKey(widget);
     _loadImage();
   }
+
+  String _resolveCacheKey(CachedNetworkSVGImage widget) =>
+      widget._cacheKey ??
+      CachedNetworkSVGImage._generateKeyFromUrl(widget._url);
 
   @override
   void didChangeDependencies() {
@@ -77,24 +79,50 @@ class _CachedNetworkSVGImageState extends State<CachedNetworkSVGImage> {
     textScaler = MediaQuery.textScalerOf(context);
   }
 
+  @override
+  void didUpdateWidget(covariant CachedNetworkSVGImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    final requestChanged =
+        oldWidget._url != widget._url ||
+        oldWidget._cacheKey != widget._cacheKey ||
+        !mapEquals(oldWidget._headers, widget._headers);
+
+    if (requestChanged) {
+      _cacheKey = _resolveCacheKey(widget);
+      _isLoading = true;
+      _isError = false;
+      _svgString = null;
+      height = null;
+      _loadImage();
+    }
+  }
+
   Future<void> _loadImage() async {
+    final generation = ++_loadGeneration;
+    final requestWidget = widget;
+    final cacheKey = _cacheKey;
+
     try {
       final file = await CacheManager.manager.getSingleFile(
-        widget._url,
-        key: _cacheKey,
-        headers: widget._headers ?? const {},
+        requestWidget._url,
+        key: cacheKey,
+        headers: requestWidget._headers ?? const {},
       );
       final svg = await file.readAsString();
-      _svgString = svg;
-      if (widget._width == null && widget._height == null) {
+
+      if (!mounted || generation != _loadGeneration) return;
+
+      double? imageHeight;
+      if (requestWidget._width == null && requestWidget._height == null) {
         final match = _sizeRegExp.firstMatch(svg);
         if (match != null) {
-          double h = double.parse(match.group(1)!);
+          imageHeight = double.parse(match.group(1)!);
           final suffix = match.group(2);
           if (suffix != null) {
-            h *= switch (suffix) {
-              'em' => textScaler.scale(widget._theme.fontSize),
-              'ex' => textScaler.scale(widget._theme.xHeight),
+            imageHeight *= switch (suffix) {
+              'em' => textScaler.scale(requestWidget._theme.fontSize),
+              'ex' => textScaler.scale(requestWidget._theme.xHeight),
               'pt' => 1.25,
               'pc' => 15.0,
               'mm' => 3.543307,
@@ -103,33 +131,31 @@ class _CachedNetworkSVGImageState extends State<CachedNetworkSVGImage> {
               _ => 1.0,
             };
           }
-          height = h;
         }
       }
 
-      _isLoading = false;
-
-      _setState();
+      setState(() {
+        _svgString = svg;
+        height = imageHeight;
+        _isLoading = false;
+        _isError = false;
+      });
     } catch (e) {
+      if (!mounted || generation != _loadGeneration) return;
       if (kDebugMode) log('CachedNetworkSVGImage: $e');
 
-      _isError = true;
-      _isLoading = false;
-
-      _setState();
+      setState(() {
+        _isError = true;
+        _isLoading = false;
+      });
     }
   }
 
-  void _setState() {
-    if (mounted) {
-      setState(() {});
-    } else {
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          setState(() {});
-        }
-      });
-    }
+  @override
+  void dispose() {
+    // Invalidate any in-flight request before the State is disposed.
+    _loadGeneration++;
+    super.dispose();
   }
 
   @override

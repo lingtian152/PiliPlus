@@ -102,7 +102,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   int durationInMilliseconds = 0;
 
   void updateDuration(Duration value) {
-    duration.value = value.inSeconds;
+    final seconds = value.inSeconds;
+    if (duration.value != seconds) {
+      duration.value = seconds;
+    }
     durationInMilliseconds = value.inMilliseconds;
   }
 
@@ -726,6 +729,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }) async {
     try {
       _processing = true;
+      _retryTimer?.cancel();
+      _retryTimer = null;
       this.isLive = isLive;
       _videoType = videoType ?? VideoType.ugc;
       this.width = width;
@@ -958,7 +963,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   Future<void>? refreshPlayer() {
-    if (dataSource is FileSource) {
+    if (_playerCount == 0 || dataSource is FileSource) {
       return null;
     }
     if (_videoPlayerController case final ctr? when (ctr.current.isNotEmpty)) {
@@ -988,6 +993,17 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   List<StreamSubscription>? _subscriptions;
+  Timer? _retryTimer;
+
+  void _scheduleRefresh() {
+    if (_playerCount == 0) return;
+    _retryTimer?.cancel();
+    _retryTimer = Timer(const Duration(seconds: 3), () {
+      _retryTimer = null;
+      if (_playerCount > 0) refreshPlayer();
+    });
+  }
+
   final Set<ValueChanged<Duration>> _positionListeners = {};
   final Set<ValueChanged<PlayerStatus>> _statusListeners = {};
 
@@ -1097,9 +1113,14 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         _updateIOSPip();
       }),
       stream.buffer.listen((Duration buffer) {
-        buffered.value = buffer.inSeconds;
+        final seconds = buffer.inSeconds;
+        if (buffered.value != seconds) {
+          buffered.value = seconds;
+        }
       }),
       stream.buffering.listen((bool buffering) {
+        if (isBuffering.value == buffering) return;
+
         isBuffering.value = buffering;
         if (!playerStatus.isCompleted) {
           _stopWakeLockTimer();
@@ -1126,7 +1147,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           if (event.startsWith('tcp: ffurl_read returned ') ||
               event.startsWith("Failed to open https://") ||
               event.startsWith("Can not open external file https://")) {
-            Timer(const Duration(milliseconds: 3000), refreshPlayer);
+            _scheduleRefresh();
           }
           return;
         }
@@ -1138,21 +1159,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           EasyThrottle.throttle(
             'controllerStream.error.listen',
             const Duration(milliseconds: 10000),
-            () => Timer(const Duration(milliseconds: 3000), () {
-              // if (kDebugMode) {
-              //   debugPrint("isBuffering.value: ${isBuffering.value}");
-              // }
-              // if (kDebugMode) {
-              //   debugPrint("_buffered.value: ${_buffered.value}");
-              // }
-              if (isBuffering.value && buffered.value == 0) {
-                SmartDialog.showToast(
-                  '视频链接打开失败，重试中',
-                  displayTime: const Duration(milliseconds: 500),
-                );
-                refreshPlayer();
-              }
-            }),
+            () => _scheduleRefresh(),
           );
         } else if (event.startsWith('Could not open codec')) {
           SmartDialog.showToast('无法加载解码器, $event，可能会切换至软解');
@@ -1174,6 +1181,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   /// 移除事件监听
   void _removeListeners() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
     _subscriptions?.forEach((e) => e.cancel());
     _subscriptions?.clear();
     _subscriptions = null;
@@ -1669,6 +1678,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       IOSPipHelper.dispose();
     }
     _timer?.cancel();
+    _timer = null;
+    volumeTimer?.cancel();
+    volumeTimer = null;
+    _retryTimer?.cancel();
+    _retryTimer = null;
     // _position.close();
     // _playerEventSubs?.cancel();
     // _sliderPosition.close();

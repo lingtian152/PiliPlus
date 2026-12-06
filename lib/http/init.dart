@@ -181,14 +181,16 @@ class Request {
       final (h11, connectionManager) = _createPool();
       if (connectionManager != null) {
         (dio.httpClientAdapter as Http2Adapter)
-          ..connectionManager.close(force: true)
+          // Let in-flight requests finish before retiring the old pool.
+          ..connectionManager.close(force: false)
           ..connectionManager = connectionManager
-          ..fallbackAdapter.close(force: true)
+          ..fallbackAdapter.close(force: false)
           ..fallbackAdapter = h11;
         _http11Dio?.httpClientAdapter = h11;
       } else {
+        // Keep active HTTP/1.1 requests alive while new requests use the new pool.
         dio
-          ..httpClientAdapter.close(force: true)
+          ..httpClientAdapter.close(force: false)
           ..httpClientAdapter = h11;
       }
     } catch (_) {}
