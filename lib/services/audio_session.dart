@@ -3,20 +3,22 @@ import 'package:PiliPlus/services/service_locator.dart';
 import 'package:audio_session/audio_session.dart';
 
 class AudioSessionHandler {
-  late AudioSession _session;
+  late final AudioSession _session;
+  late final Future<void> _initFuture;
   bool _shouldResume = false;
 
-  Future<bool> setActive(bool active) {
+  Future<bool> setActive(bool active) async {
+    await _initFuture;
     return _session.setActive(active);
   }
 
   AudioSessionHandler() {
-    initSession();
+    _initFuture = initSession();
   }
 
   Future<void> initSession() async {
     _session = await AudioSession.instance;
-    _session.configure(const AudioSessionConfiguration.music());
+    await _session.configure(const AudioSessionConfiguration.music());
 
     _session.interruptionEventStream.listen(_onInterrupted);
 
