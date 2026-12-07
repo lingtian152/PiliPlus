@@ -184,7 +184,7 @@ pub extern "C" fn pili_http_proxy_start() -> *mut c_char {
 /// Stop the loopback streaming proxy.
 #[no_mangle]
 pub extern "C" fn pili_http_proxy_stop() {
-    let _ = catch_unwind(AssertUnwindSafe(|| stream_proxy::stop()));
+    let _ = catch_unwind(AssertUnwindSafe(stream_proxy::stop));
 }
 
 /// Release a string returned by `pili_http_request` or `pili_http_proxy_start`.
