@@ -58,14 +58,6 @@ struct StreamQuery {
 }
 
 pub async fn start() -> Result<ProxyEndpoint, String> {
-    let mut slot = PROXY.lock().map_err(|_| "proxy lock poisoned")?;
-    if let Some(proxy) = slot.as_ref() {
-        return Ok(ProxyEndpoint {
-            port: proxy.port,
-            token: proxy.token.clone(),
-        });
-    }
-
     let listener = TcpListener::bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0))
         .await
         .map_err(|error| format!("failed to bind video proxy: {error}"))?;
@@ -73,6 +65,14 @@ pub async fn start() -> Result<ProxyEndpoint, String> {
         .local_addr()
         .map_err(|error| format!("failed to read proxy address: {error}"))?
         .port();
+
+    let mut slot = PROXY.lock().map_err(|_| "proxy lock poisoned")?;
+    if let Some(proxy) = slot.as_ref() {
+        return Ok(ProxyEndpoint {
+            port: proxy.port,
+            token: proxy.token.clone(),
+        });
+    }
     let token = Uuid::new_v4().to_string();
     let state = ProxyState {
         token: token.clone(),
