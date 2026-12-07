@@ -1,0 +1,228 @@
+use std::{
+    collections::BTreeMap,
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+    sync::Mutex,
+};
+
+use axum::{
+    body::Body,
+    extract::{Path, Query, State},
+    http::{header, HeaderMap, Method, Request, StatusCode},
+    response::{IntoResponse, Response},
+    routing::get,
+    Json, Router,
+};
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use futures_util::TryStreamExt;
+use once_cell::sync::Lazy;
+use reqwest::Url;
+use serde::{Deserialize, Serialize};
+use tokio::{net::TcpListener, task::JoinHandle};
+use uuid::Uuid;
+
+static PROXY: Lazy<Mutex<Option<ProxyHandle>>> = Lazy::new(|| Mutex::new(None));
+
+#[derive(Clone)]
+struct ProxyState {
+    token: String,
+}
+
+struct ProxyHandle {
+    port: u16,
+    token: String,
+    task: JoinHandle<()>,
+}
+
+#[derive(Serialize)]
+pub struct ProxyEndpoint {
+    pub port: u16,
+    pub token: String,
+}
+
+#[derive(Deserialize)]
+struct StreamQuery {
+    url: String,
+    headers: Option<String>,
+}
+
+pub async fn start() -> Result<ProxyEndpoint, String> {
+    let mut slot = PROXY.lock().map_err(|_| "proxy lock poisoned")?;
+    if let Some(proxy) = slot.as_ref() {
+        return Ok(ProxyEndpoint {
+            port: proxy.port,
+            token: proxy.token.clone(),
+        });
+    }
+
+    let listener = TcpListener::bind(SocketAddr::new(
+        IpAddr::V4(Ipv4Addr::LOCALHOST),
+        0,
+    ))
+    .await
+    .map_err(|error| format!("failed to bind video proxy: {error}"))?;
+    let port = listener
+        .local_addr()
+        .map_err(|error| format!("failed to read proxy address: {error}"))?
+        .port();
+    let token = Uuid::new_v4().to_string();
+    let state = ProxyState {
+        token: token.clone(),
+    };
+    let app = Router::new()
+        .route("/stream/:token", get(stream_handler).head(stream_handler))
+        .with_state(state);
+    let task = tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+
+    *slot = Some(ProxyHandle {
+        port,
+        token: token.clone(),
+        task,
+    });
+
+    Ok(ProxyEndpoint { port, token })
+}
+
+pub fn stop() -> Result<(), String> {
+    let mut slot = PROXY.lock().map_err(|_| "proxy lock poisoned")?;
+    if let Some(proxy) = slot.take() {
+        proxy.task.abort();
+    }
+    Ok(())
+}
+
+async fn stream_handler(
+    Path(token): Path<String>,
+    Query(query): Query<StreamQuery>,
+    State(state): State<ProxyState>,
+    request: Request<Body>,
+) -> Response {
+    if token != state.token {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+
+    let url = match Url::parse(&query.url) {
+        Ok(url) if matches!(url.scheme(), "http" | "https") && url.host_str().is_some() => url,
+        _ => return (StatusCode::BAD_REQUEST, "invalid upstream URL").into_response(),
+    };
+    if let Some(host) = url.host_str() {
+        if host.eq_ignore_ascii_case("localhost")
+            || host.ends_with(".localhost")
+            || host.ends_with(".local")
+            || host.parse::<IpAddr>().is_ok_and(is_private_ip)
+        {
+            return (StatusCode::FORBIDDEN, "local upstream addresses are blocked").into_response();
+        }
+    }
+
+    let mut headers = HeaderMap::new();
+    if let Some(encoded) = query.headers {
+        let decoded = match BASE64.decode(encoded) {
+            Ok(value) => value,
+            Err(_) => return (StatusCode::BAD_REQUEST, "invalid headers encoding").into_response(),
+        };
+        let custom: BTreeMap<String, String> = match serde_json::from_slice(&decoded) {
+            Ok(value) => value,
+            Err(_) => return (StatusCode::BAD_REQUEST, "invalid headers JSON").into_response(),
+        };
+        for (name, value) in custom {
+            let Ok(name) = name.parse::<header::HeaderName>() else {
+                continue;
+            };
+            if matches!(
+                name,
+                header::HOST
+                    | header::CONTENT_LENGTH
+                    | header::CONNECTION
+                    | header::TRANSFER_ENCODING
+                    | header::ACCEPT_ENCODING
+            ) {
+                continue;
+            }
+            if let Ok(value) = value.parse::<header::HeaderValue>() {
+                headers.insert(name, value);
+            }
+        }
+    }
+
+    for name in [header::RANGE, header::IF_RANGE, header::IF_NONE_MATCH, header::IF_MODIFIED_SINCE] {
+        if let Some(value) = request.headers().get(&name) {
+            headers.insert(name, value.clone());
+        }
+    }
+
+    let method = if request.method() == Method::HEAD {
+        Method::HEAD
+    } else {
+        Method::GET
+    };
+
+    let client = match reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(15))
+        .pool_idle_timeout(std::time::Duration::from_secs(90))
+        .redirect(reqwest::redirect::Policy::limited(8))
+        .no_gzip()
+        .no_brotli()
+        .no_deflate()
+        .build()
+    {
+        Ok(client) => client,
+        Err(_) => return StatusCode::BAD_GATEWAY.into_response(),
+    };
+
+    let upstream = match client.request(method, url).headers(headers).send().await {
+        Ok(response) => response,
+        Err(_) => return StatusCode::BAD_GATEWAY.into_response(),
+    };
+
+    let status = StatusCode::from_u16(upstream.status().as_u16())
+        .unwrap_or(StatusCode::BAD_GATEWAY);
+    let mut builder = Response::builder().status(status);
+    if let Some(target) = builder.headers_mut() {
+        for name in [
+            header::CONTENT_TYPE,
+            header::CONTENT_LENGTH,
+            header::CONTENT_RANGE,
+            header::ACCEPT_RANGES,
+            header::ETAG,
+            header::LAST_MODIFIED,
+            header::CACHE_CONTROL,
+            header::EXPIRES,
+            header::CONTENT_ENCODING,
+        ] {
+            if let Some(value) = upstream.headers().get(&name) {
+                target.insert(name, value.clone());
+            }
+        }
+    }
+
+    let body = if method == Method::HEAD || status == StatusCode::NOT_MODIFIED {
+        Body::empty()
+    } else {
+        Body::from_stream(upstream.bytes_stream().map_err(std::io::Error::other))
+    };
+    builder.body(body).unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response())
+}
+
+fn is_private_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => {
+            ip.is_private()
+                || ip.is_loopback()
+                || ip.is_link_local()
+                || ip.is_broadcast()
+                || ip.is_unspecified()
+                || ip.octets()[0] == 0
+        }
+        IpAddr::V6(ip) => {
+            ip.is_loopback()
+                || ip.is_unspecified()
+                || ip.is_unique_local()
+                || ip.is_unicast_link_local()
+                || ip.to_ipv4_mapped().is_some_and(|v4| {
+                    v4.is_private() || v4.is_loopback() || v4.is_link_local()
+                })
+        }
+    }
+}
