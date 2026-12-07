@@ -425,7 +425,7 @@ class AudioController extends GetxController
       _playerStatus,
       false,
       false,
-      position: position ?? player!.state.position,
+      position: position ?? player?.state.position ?? Duration.zero,
       speed: speed,
       debugLabel: debugLabel,
     );
@@ -771,8 +771,10 @@ class AudioController extends GetxController
             final nextPart = parts[nextIndex];
             oid = nextPart.oid;
             this.subId = [nextPart.subId];
-            _queryPlayUrl().then((res) {
-              if (res) {
+            final request = _queryPlayUrl();
+            final requestGeneration = _playRequestGeneration;
+            request.then((res) {
+              if (res && requestGeneration == _playRequestGeneration) {
                 _videoDetailController = null;
               }
             });
@@ -804,8 +806,10 @@ class AudioController extends GetxController
         subId ??
         (item.subId.isNotEmpty ? item.subId : [audioItem.parts.first.subId]);
     itemType = item.itemType;
-    _queryPlayUrl().then((res) {
-      if (res) {
+    final request = _queryPlayUrl();
+    final requestGeneration = _playRequestGeneration;
+    request.then((res) {
+      if (res && requestGeneration == _playRequestGeneration) {
         _videoDetailController = null;
         _updateCurrItem(audioItem);
       }
