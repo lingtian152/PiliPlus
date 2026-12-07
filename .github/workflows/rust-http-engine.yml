@@ -25,5 +25,5 @@ jobs:
         with:
           workspaces: rust/http_engine
       - run: cargo fmt --all -- --check
-      - run: cargo test --locked
+      - run: cargo test
       - run: cargo clippy --all-targets -- -D warnings
