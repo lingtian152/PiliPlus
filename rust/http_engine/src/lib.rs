@@ -67,8 +67,8 @@ fn execute(spec: RequestSpec) -> Result<Value, String> {
     for (name, value) in spec.headers {
         let name = HeaderName::from_bytes(name.as_bytes())
             .map_err(|e| format!("invalid header name: {e}"))?;
-        let value = HeaderValue::from_str(&value)
-            .map_err(|e| format!("invalid header value: {e}"))?;
+        let value =
+            HeaderValue::from_str(&value).map_err(|e| format!("invalid header value: {e}"))?;
         headers.insert(name, value);
     }
 
@@ -133,12 +133,16 @@ pub extern "C" fn pili_http_request(input: *const c_char) -> *mut c_char {
         let input = unsafe { CStr::from_ptr(input) };
         let input = match input.to_str() {
             Ok(input) => input,
-            Err(error) => return json!({"error": format!("input is not UTF-8: {error}")}).to_string(),
+            Err(error) => {
+                return json!({"error": format!("input is not UTF-8: {error}")}).to_string()
+            }
         };
 
         let spec = match serde_json::from_str::<RequestSpec>(input) {
             Ok(spec) => spec,
-            Err(error) => return json!({"error": format!("invalid request JSON: {error}")}).to_string(),
+            Err(error) => {
+                return json!({"error": format!("invalid request JSON: {error}")}).to_string()
+            }
         };
 
         match execute(spec) {
@@ -172,10 +176,8 @@ mod tests {
 
     #[test]
     fn request_spec_has_defaults() {
-        let spec: RequestSpec = serde_json::from_str(
-            r#"{"method":"GET","url":"https://example.com"}"#,
-        )
-        .unwrap();
+        let spec: RequestSpec =
+            serde_json::from_str(r#"{"method":"GET","url":"https://example.com"}"#).unwrap();
         assert_eq!(spec.timeout_ms, 30_000);
         assert!(spec.headers.is_empty());
         assert!(spec.query.is_none());
