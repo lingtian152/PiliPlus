@@ -37,8 +37,8 @@ class RustHttpResponse {
 
 /// Low-level FFI adapter for the Rust HTTP engine.
 ///
-/// This adapter is deliberately not wired into [Request] / Dio yet. The native
-/// library must be packaged for the current target before requests can run.
+/// This adapter is used by the player streaming bridge when the native library
+/// is packaged for the current target. General API requests still use Dio.
 abstract final class RustHttpEngine {
   static DynamicLibrary? _library;
   static _RequestDart? _request;
@@ -144,7 +144,8 @@ abstract final class RustHttpEngine {
         if (error != null) {
           throw StateError(error.toString());
         }
-        final headers = (decoded['headers'] as Map?)?.map(
+        final headers =
+            (decoded['headers'] as Map?)?.map(
               (key, value) => MapEntry(key.toString(), value.toString()),
             ) ??
             const <String, String>{};
