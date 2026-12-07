@@ -939,7 +939,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       'referer': HttpString.baseUrl,
     };
     final sourceVideo = dataSource.videoSource;
-    final String video = dataSource is NetworkSource
+    String video = dataSource is NetworkSource
         ? RustHttpEngine.proxyUrl(sourceVideo, headers: mediaHeaders) ??
               sourceVideo
         : sourceVideo;
@@ -1173,7 +1173,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           EasyThrottle.throttle(
             'controllerStream.error.listen',
             const Duration(milliseconds: 10000),
-            () => _scheduleRefresh(),
+            _scheduleRefresh,
           );
         } else if (event.startsWith('Could not open codec')) {
           SmartDialog.showToast('无法加载解码器, $event，可能会切换至软解');
