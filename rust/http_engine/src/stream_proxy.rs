@@ -66,10 +66,7 @@ pub async fn start() -> Result<ProxyEndpoint, String> {
         });
     }
 
-    let listener = TcpListener::bind(SocketAddr::new(
-        IpAddr::V4(Ipv4Addr::LOCALHOST),
-        0,
-    ))
+    let listener = TcpListener::bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0))
     .await
     .map_err(|error| format!("failed to bind video proxy: {error}"))?;
     let port = listener
@@ -124,7 +121,11 @@ async fn stream_handler(
             || host.ends_with(".local")
             || host.parse::<IpAddr>().is_ok_and(is_private_ip)
         {
-            return (StatusCode::FORBIDDEN, "local upstream addresses are blocked").into_response();
+            return (
+                StatusCode::FORBIDDEN,
+                "local upstream addresses are blocked",
+            )
+                .into_response();
         }
     }
 
@@ -156,7 +157,12 @@ async fn stream_handler(
         }
     }
 
-    for name in [header::RANGE, header::IF_RANGE, header::IF_NONE_MATCH, header::IF_MODIFIED_SINCE] {
+    for name in [
+        header::RANGE,
+        header::IF_RANGE,
+        header::IF_NONE_MATCH,
+        header::IF_MODIFIED_SINCE,
+    ] {
         if let Some(value) = request.headers().get(&name) {
             headers.insert(name, value.clone());
         }
@@ -173,8 +179,8 @@ async fn stream_handler(
         Err(_) => return StatusCode::BAD_GATEWAY.into_response(),
     };
 
-    let status = StatusCode::from_u16(upstream.status().as_u16())
-        .unwrap_or(StatusCode::BAD_GATEWAY);
+    let status =
+        StatusCode::from_u16(upstream.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
     let mut builder = Response::builder().status(status);
     if let Some(target) = builder.headers_mut() {
         for name in [
@@ -199,7 +205,9 @@ async fn stream_handler(
     } else {
         Body::from_stream(upstream.bytes_stream().map_err(std::io::Error::other))
     };
-    builder.body(body).unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response())
+    builder
+        .body(body)
+        .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response())
 }
 
 fn is_private_ip(ip: IpAddr) -> bool {
@@ -217,9 +225,9 @@ fn is_private_ip(ip: IpAddr) -> bool {
                 || ip.is_unspecified()
                 || ip.is_unique_local()
                 || ip.is_unicast_link_local()
-                || ip.to_ipv4_mapped().is_some_and(|v4| {
-                    v4.is_private() || v4.is_loopback() || v4.is_link_local()
-                })
+                || ip
+                    .to_ipv4_mapped()
+                    .is_some_and(|v4| v4.is_private() || v4.is_loopback() || v4.is_link_local())
         }
     }
 }
