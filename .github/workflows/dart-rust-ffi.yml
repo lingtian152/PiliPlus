@@ -1,0 +1,27 @@
+name: Dart Rust FFI Adapter
+
+on:
+  pull_request:
+    paths:
+      - "lib/http/rust_http_engine.dart"
+      - "pubspec.yaml"
+      - ".github/workflows/dart-rust-ffi.yml"
+  push:
+    paths:
+      - "lib/http/rust_http_engine.dart"
+      - "pubspec.yaml"
+      - ".github/workflows/dart-rust-ffi.yml"
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib/http/rust_http_engine.dart
+      - run: flutter analyze lib/http/rust_http_engine.dart
