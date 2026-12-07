@@ -18,11 +18,13 @@ abstract final class BiliPlaybackUa {
       try {
         final info = await DeviceInfoPlugin().iosInfo;
         final version = info.systemVersion.replaceAll('.', '_');
-        return 'Mozilla/5.0 (iPhone; CPU iPhone OS $version like Mac OS X) '
+        final device = DeviceUtils.isTablet ? 'iPad' : 'iPhone';
+        final osName = DeviceUtils.isTablet ? 'CPU OS' : 'CPU iPhone OS';
+        return 'Mozilla/5.0 ($device; $osName $version like Mac OS X) '
             'AppleWebKit/605.1.15 (KHTML, like Gecko) '
             'Version/18.0 Mobile/15E148 Safari/604.1';
       } catch (_) {
-        return BrowserUa.mob;
+        return BrowserUa.pc;
       }
     }
     if (!Platform.isAndroid) return BrowserUa.platform;
