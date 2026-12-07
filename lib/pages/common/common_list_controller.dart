@@ -5,7 +5,6 @@ import 'package:get/get.dart';
 abstract class CommonListController<R, T> extends CommonController<R, T> {
   int page = 1;
   bool isEnd = false;
-  int _queryGeneration = 0;
   bool get endIfNullOrEmpty => true;
   bool get hasFooter => false;
 
@@ -23,50 +22,39 @@ abstract class CommonListController<R, T> extends CommonController<R, T> {
 
   @override
   Future<void> queryData([bool isRefresh = true]) async {
-    if ((isLoading && !isRefresh) || (!isRefresh && isEnd)) return;
-
-    // A refresh supersedes any in-flight pagination request. The old response
-    // must not overwrite the refreshed list when it eventually completes.
-    final generation = isRefresh ? ++_queryGeneration : _queryGeneration;
+    if (isLoading || (!isRefresh && isEnd)) return;
     isLoading = true;
-
-    try {
-      final LoadingState<R> res = await customGetData();
-      if (isClosed || generation != _queryGeneration) return;
-
-      if (res case Success(:final response)) {
-        if (!customHandleResponse(isRefresh, res)) {
-          final dataList = getDataList(response);
-          if (dataList == null || dataList.isEmpty) {
-            if (endIfNullOrEmpty) isEnd = true;
-            if (isRefresh) {
-              loadingState.value = Success(dataList);
-            } else if (hasFooter) {
-              loadingState.refresh();
-            }
-            return;
-          }
-
-          handleListResponse(dataList);
+    final LoadingState<R> res = await customGetData();
+    if (res case Success(:final response)) {
+      if (!customHandleResponse(isRefresh, res)) {
+        final dataList = getDataList(response);
+        if (dataList == null || dataList.isEmpty) {
+          if (endIfNullOrEmpty) isEnd = true;
           if (isRefresh) {
-            checkIsEnd(dataList.length);
             loadingState.value = Success(dataList);
-          } else if (loadingState.value case Success(:final response)) {
-            response!.addAll(dataList);
-            checkIsEnd(response.length);
+          } else if (hasFooter) {
             loadingState.refresh();
           }
+          isLoading = false;
+          return;
         }
-        page++;
-      } else if (isRefresh &&
-          !handleError(res is Error ? res.errMsg : null)) {
+        handleListResponse(dataList);
+        if (isRefresh) {
+          checkIsEnd(dataList.length);
+          loadingState.value = Success(dataList);
+        } else if (loadingState.value case Success(:final response)) {
+          response!.addAll(dataList);
+          checkIsEnd(response.length);
+          loadingState.refresh();
+        }
+      }
+      page++;
+    } else {
+      if (isRefresh && !handleError(res is Error ? res.errMsg : null)) {
         loadingState.value = res as Error;
       }
-    } finally {
-      if (generation == _queryGeneration) {
-        isLoading = false;
-      }
     }
+    isLoading = false;
   }
 
   @override
