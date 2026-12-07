@@ -65,9 +65,12 @@ class NetworkImgLayer extends StatelessWidget {
     required bool isAvatar,
   }) {
     int? memCacheWidth, memCacheHeight;
-    if (cacheWidth ?? width <= height) {
+    if (cacheWidth == true) {
       memCacheWidth = width.cacheSize(context);
+    } else if (cacheWidth == false) {
+      memCacheHeight = height.cacheSize(context);
     } else {
+      memCacheWidth = width.cacheSize(context);
       memCacheHeight = height.cacheSize(context);
     }
     return CachedNetworkImage(
