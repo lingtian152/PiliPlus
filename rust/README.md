@@ -57,8 +57,7 @@ final response = await RustHttpEngine.request(
 ```
 
 `RustHttpEngine.isAvailable` can be used to check whether the native library
-and both exported symbols are present. The adapter is intentionally not wired
-into `Request` or Dio in this milestone.
+and both exported symbols are present. The adapter is not wired into the general `Request`/Dio API layer in this milestone.
 
 ## Build and test the core
 
@@ -73,6 +72,39 @@ The crate produces a `cdylib` as well as an `rlib`. The app build still needs
 target-specific Rust artifacts and packaging before the adapter can load on
 Android, iOS, macOS, Linux and Windows. This repository change does not claim
 that those native libraries are already bundled.
+
+
+## Video streaming proxy
+
+The player continues to use `media_kit`/mpv for decoding, hardware
+acceleration, audio/video synchronization, subtitles and playback controls.
+For remote `NetworkSource` media, the Dart player now attempts to rewrite the
+video and separate DASH audio URLs to a loopback Rust streaming proxy. If the
+native library or proxy symbols are unavailable, it keeps the original CDN
+URLs and mpv's existing direct networking path.
+
+The Rust proxy:
+
+- Binds only to `127.0.0.1` on an ephemeral port and uses a per-process token.
+- Streams upstream response chunks instead of buffering complete media files.
+- Forwards HTTP `Range`, `If-Range`, conditional request headers and configured
+  User-Agent/Referer headers.
+- Preserves status codes and media headers such as `Content-Range`,
+  `Accept-Ranges`, `Content-Length`, `ETag` and `Last-Modified`.
+- Restricts upstream URLs to HTTP(S) and blocks obvious localhost/private IP
+  literals.
+
+The C ABI adds `pili_http_proxy_start()` and `pili_http_proxy_stop()`.
+The Dart player uses the proxy only when the native library exports these
+symbols. This is an opt-in-by-availability migration path, not proof that
+native libraries are already packaged in app builds.
+
+Known next steps before calling video migration complete: build/package the
+Rust cdylib for each Flutter target, test CDN range seeking and retries on real
+Bilibili DASH URLs, verify redirects and DNS/private-address handling, handle
+HLS playlist child URLs if used by live playback, and test PiP/background
+playback and all supported platforms. mpv remains the decoder and its own
+internal network stack remains the fallback when Rust is not available.
 
 ## Migration boundary
 
