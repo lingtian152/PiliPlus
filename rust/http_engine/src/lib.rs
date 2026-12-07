@@ -1,3 +1,5 @@
+mod stream_proxy;
+
 use std::{
     collections::BTreeMap,
     ffi::{c_char, CStr, CString},
@@ -161,7 +163,30 @@ pub unsafe extern "C" fn pili_http_request(input: *const c_char) -> *mut c_char 
         .into_raw()
 }
 
-/// Release a string returned by `pili_http_request`.
+/// Start the loopback streaming proxy used by mpv for remote media.
+#[no_mangle]
+pub extern "C" fn pili_http_proxy_start() -> *mut c_char {
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        match RUNTIME.block_on(stream_proxy::start()) {
+            Ok(endpoint) => serde_json::to_string(&endpoint)
+                .unwrap_or_else(|_| json!({"error": "proxy response serialization failed"}).to_string()),
+            Err(error) => json!({"error": error}).to_string(),
+        }
+    }))
+    .unwrap_or_else(|_| json!({"error": "Rust video proxy panicked"}).to_string());
+
+    CString::new(result)
+        .unwrap_or_else(|_| CString::new("{\"error\":\"invalid proxy response\"}").unwrap())
+        .into_raw()
+}
+
+/// Stop the loopback streaming proxy.
+#[no_mangle]
+pub extern "C" fn pili_http_proxy_stop() {
+    let _ = catch_unwind(AssertUnwindSafe(|| stream_proxy::stop()));
+}
+
+/// Release a string returned by `pili_http_request` or `pili_http_proxy_start`.
 ///
 /// # Safety
 /// `value` must be null or a pointer previously returned by
