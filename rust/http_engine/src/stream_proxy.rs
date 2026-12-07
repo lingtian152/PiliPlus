@@ -1,6 +1,6 @@
 use std::{
     collections::BTreeMap,
-    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+    net::{IpAddr, Ipv4Addr, SocketAddr},
     sync::Mutex,
     time::Duration,
 };
@@ -174,6 +174,7 @@ async fn stream_handler(
         Method::GET
     };
 
+    let is_head = method == Method::HEAD;
     let upstream = match CLIENT.request(method, url).headers(headers).send().await {
         Ok(response) => response,
         Err(_) => return StatusCode::BAD_GATEWAY.into_response(),
@@ -200,7 +201,7 @@ async fn stream_handler(
         }
     }
 
-    let body = if method == Method::HEAD || status == StatusCode::NOT_MODIFIED {
+    let body = if is_head || status == StatusCode::NOT_MODIFIED {
         Body::empty()
     } else {
         Body::from_stream(upstream.bytes_stream().map_err(std::io::Error::other))
