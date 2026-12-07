@@ -18,7 +18,7 @@ abstract final class BiliPlaybackUa {
 
     try {
       final info = await DeviceInfoPlugin().androidInfo;
-      final model = info.model.trim().replaceAll(RegExp(r'\\s+'), '_');
+      final model = info.model.trim().replaceAll(RegExp(r'\s+'), '_');
       final osVersion = info.version.release;
       final isTablet = DeviceUtils.isTablet;
       final app = isTablet ? 'android_hd' : 'android';
