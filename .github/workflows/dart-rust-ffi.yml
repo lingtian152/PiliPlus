@@ -4,11 +4,13 @@ on:
   pull_request:
     paths:
       - "lib/http/rust_http_engine.dart"
+      - "test/http/rust_http_engine_test.dart"
       - "pubspec.yaml"
       - ".github/workflows/dart-rust-ffi.yml"
   push:
     paths:
       - "lib/http/rust_http_engine.dart"
+      - "test/http/rust_http_engine_test.dart"
       - "pubspec.yaml"
       - ".github/workflows/dart-rust-ffi.yml"
 
@@ -23,5 +25,6 @@ jobs:
           flutter-version-file: pubspec.yaml
           cache: true
       - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed lib/http/rust_http_engine.dart
-      - run: flutter analyze lib/http/rust_http_engine.dart
+      - run: dart format --output=none --set-exit-if-changed lib/http/rust_http_engine.dart test/http/rust_http_engine_test.dart
+      - run: flutter analyze lib/http/rust_http_engine.dart test/http/rust_http_engine_test.dart
+      - run: flutter test test/http/rust_http_engine_test.dart
