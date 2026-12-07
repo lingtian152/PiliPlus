@@ -67,8 +67,8 @@ pub async fn start() -> Result<ProxyEndpoint, String> {
     }
 
     let listener = TcpListener::bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0))
-    .await
-    .map_err(|error| format!("failed to bind video proxy: {error}"))?;
+        .await
+        .map_err(|error| format!("failed to bind video proxy: {error}"))?;
     let port = listener
         .local_addr()
         .map_err(|error| format!("failed to read proxy address: {error}"))?
