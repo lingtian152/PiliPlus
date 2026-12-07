@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/http/rust_http_engine.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/models/common/audio_normalization.dart';
@@ -933,8 +934,21 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       'video-rotate': ?rotate?.toString(),
     };
 
-    String video = dataSource.videoSource;
-    if (dataSource.audioSource case final audio? when (audio.isNotEmpty)) {
+    const mediaHeaders = {
+      'user-agent': BrowserUa.pc,
+      'referer': HttpString.baseUrl,
+    };
+    final sourceVideo = dataSource.videoSource;
+    final String video = dataSource is NetworkSource
+        ? RustHttpEngine.proxyUrl(sourceVideo, headers: mediaHeaders) ??
+              sourceVideo
+        : sourceVideo;
+    final sourceAudio = dataSource.audioSource;
+    final audioUrl = dataSource is NetworkSource && sourceAudio != null
+        ? RustHttpEngine.proxyUrl(sourceAudio, headers: mediaHeaders) ??
+              sourceAudio
+        : sourceAudio;
+    if (audioUrl case final audio? when (audio.isNotEmpty)) {
       if (onlyPlayAudio.value) {
         video = audio;
       } else {
