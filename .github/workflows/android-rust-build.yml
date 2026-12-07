@@ -1,0 +1,81 @@
+name: Android Rust APK
+
+on:
+  pull_request:
+    paths:
+      - "rust/http_engine/**"
+      - "lib/http/rust_http_engine.dart"
+      - "lib/plugin/pl_player/controller.dart"
+      - "android/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/android-rust-build.yml"
+  push:
+    paths:
+      - "rust/http_engine/**"
+      - "lib/http/rust_http_engine.dart"
+      - "lib/plugin/pl_player/controller.dart"
+      - "android/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/android-rust-build.yml"
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build Rust shared libraries
+        working-directory: rust/http_engine
+        run: |
+          cargo ndk \
+            -t arm64-v8a \
+            -t armeabi-v7a \
+            -t x86_64 \
+            -o ../../android/app/src/main/jniLibs \
+            build --release
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - name: Accept Android SDK licenses
+        run: yes | flutter doctor --android-licenses
+
+      - run: flutter pub get
+
+      - name: Build debug APKs
+        run: flutter build apk --debug --target-platform android-arm,android-arm64,android-x64
+
+      - name: Verify Rust libraries are packaged
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-debug.apk"
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            ENTRY="lib/${ABI}/libpiliplus_http_engine.so"
+            if ! unzip -l "$APK" | grep -Fq "$ENTRY"; then
+              echo "Missing Rust library in APK: $ENTRY"
+              exit 1
+            fi
+            echo "Verified $ENTRY"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: piliplus-android-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
