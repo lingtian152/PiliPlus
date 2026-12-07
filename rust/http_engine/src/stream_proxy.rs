@@ -238,7 +238,15 @@ mod tests {
 
     #[test]
     fn rejects_private_and_loopback_ip_literals() {
-        for address in ["127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.1.1", "::1", "fc00::1"] {
+        for address in [
+            "127.0.0.1",
+            "10.0.0.1",
+            "172.16.0.1",
+            "192.168.1.1",
+            "169.254.1.1",
+            "::1",
+            "fc00::1",
+        ] {
             assert!(is_private_ip(address.parse().unwrap()), "{address}");
         }
     }
