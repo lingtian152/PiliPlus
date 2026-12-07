@@ -122,8 +122,12 @@ fn execute(spec: RequestSpec) -> Result<Value, String> {
 /// Returns a JSON string. The response body is base64 encoded so binary data
 /// is preserved without assuming a text encoding. The caller owns the returned
 /// pointer and must release it with `pili_http_string_free`.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string
+/// readable for the duration of this call.
 #[no_mangle]
-pub extern "C" fn pili_http_request(input: *const c_char) -> *mut c_char {
+pub unsafe extern "C" fn pili_http_request(input: *const c_char) -> *mut c_char {
     let result = catch_unwind(AssertUnwindSafe(|| {
         if input.is_null() {
             return json!({"error": "request input is null"}).to_string();
