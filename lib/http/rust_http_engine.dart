@@ -164,7 +164,10 @@ abstract final class RustHttpEngine {
   }
 
   static (_RequestDart, _FreeDart) _bindings() {
-    if (_request != null && _free != null) {
+    if (_request != null &&
+        _free != null &&
+        _proxyStart != null &&
+        _proxyStop != null) {
       return (_request!, _free!);
     }
 
