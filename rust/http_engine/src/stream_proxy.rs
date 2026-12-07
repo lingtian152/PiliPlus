@@ -2,6 +2,7 @@ use std::{
     collections::BTreeMap,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     sync::Mutex,
+    time::Duration,
 };
 
 use axum::{
@@ -21,6 +22,17 @@ use tokio::{net::TcpListener, task::JoinHandle};
 use uuid::Uuid;
 
 static PROXY: Lazy<Mutex<Option<ProxyHandle>>> = Lazy::new(|| Mutex::new(None));
+static CLIENT: Lazy<reqwest::Client> = Lazy::new(|| {
+    reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(15))
+        .pool_idle_timeout(Duration::from_secs(90))
+        .redirect(reqwest::redirect::Policy::limited(8))
+        .no_gzip()
+        .no_brotli()
+        .no_deflate()
+        .build()
+        .expect("failed to create streaming HTTP client")
+});
 
 #[derive(Clone)]
 struct ProxyState {
@@ -130,14 +142,12 @@ async fn stream_handler(
             let Ok(name) = name.parse::<header::HeaderName>() else {
                 continue;
             };
-            if matches!(
-                name,
-                header::HOST
-                    | header::CONTENT_LENGTH
-                    | header::CONNECTION
-                    | header::TRANSFER_ENCODING
-                    | header::ACCEPT_ENCODING
-            ) {
+            if name == header::HOST
+                || name == header::CONTENT_LENGTH
+                || name == header::CONNECTION
+                || name == header::TRANSFER_ENCODING
+                || name == header::ACCEPT_ENCODING
+            {
                 continue;
             }
             if let Ok(value) = value.parse::<header::HeaderValue>() {
@@ -158,20 +168,7 @@ async fn stream_handler(
         Method::GET
     };
 
-    let client = match reqwest::Client::builder()
-        .connect_timeout(std::time::Duration::from_secs(15))
-        .pool_idle_timeout(std::time::Duration::from_secs(90))
-        .redirect(reqwest::redirect::Policy::limited(8))
-        .no_gzip()
-        .no_brotli()
-        .no_deflate()
-        .build()
-    {
-        Ok(client) => client,
-        Err(_) => return StatusCode::BAD_GATEWAY.into_response(),
-    };
-
-    let upstream = match client.request(method, url).headers(headers).send().await {
+    let upstream = match CLIENT.request(method, url).headers(headers).send().await {
         Ok(response) => response,
         Err(_) => return StatusCode::BAD_GATEWAY.into_response(),
     };
