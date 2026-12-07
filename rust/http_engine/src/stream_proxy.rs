@@ -231,3 +231,22 @@ fn is_private_ip(ip: IpAddr) -> bool {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_private_and_loopback_ip_literals() {
+        for address in ["127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.1.1", "::1", "fc00::1"] {
+            assert!(is_private_ip(address.parse().unwrap()), "{address}");
+        }
+    }
+
+    #[test]
+    fn allows_public_ip_literals() {
+        for address in ["1.1.1.1", "8.8.8.8", "2606:4700:4700::1111"] {
+            assert!(!is_private_ip(address.parse().unwrap()), "{address}");
+        }
+    }
+}
