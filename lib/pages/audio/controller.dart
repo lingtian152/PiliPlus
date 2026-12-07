@@ -14,7 +14,6 @@ import 'package:PiliPlus/grpc/bilibili/app/listener/v1.pb.dart'
         ListOrder,
         DashItem,
         ResponseUrl;
-import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/audio_normalization.dart';
@@ -183,7 +182,7 @@ class AudioController extends GetxController
       _querySponsorBlock();
       _onOpenMedia(
         audioUrl,
-        ua: BrowserUa.pc,
+        ua: Constants.userAgentApp,
         referer: HttpString.baseUrl,
         volume: _videoDetailController?.volume,
       );
