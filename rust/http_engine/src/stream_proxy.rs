@@ -11,7 +11,7 @@ use axum::{
     http::{header, HeaderMap, Method, Request, StatusCode},
     response::{IntoResponse, Response},
     routing::get,
-    Json, Router,
+    Router,
 };
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use futures_util::TryStreamExt;
