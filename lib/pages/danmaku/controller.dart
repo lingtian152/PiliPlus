@@ -27,16 +27,19 @@ class PlDanmakuController {
   late final _isLogin = Accounts.main.isLogin;
 
   final Map<int, List<DanmakuElem>> _dmSegMap = HashMap();
+  bool _disposed = false;
   // 已请求的段落标记
   late final Set<int> _requestedSeg = HashSet();
 
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     _dmSegMap.clear();
     _requestedSeg.clear();
   }
 
   Future<void> queryDanmaku(int segmentIndex) async {
-    if (_isFileSource) {
+    if (_disposed || _isFileSource) {
       return;
     }
     if (_requestedSeg.contains(segmentIndex)) {
@@ -47,6 +50,7 @@ class PlDanmakuController {
       cid: _cid,
       segmentIndex: segmentIndex + 1,
     );
+    if (_disposed) return;
 
     if (res case Success(:final response)) {
       if (response.state == 1) {
@@ -59,7 +63,7 @@ class PlDanmakuController {
   }
 
   void handleDanmaku(List<DanmakuElem> elems) {
-    if (elems.isEmpty) return;
+    if (_disposed || elems.isEmpty) return;
     final uniques = HashMap<String, DanmakuElem>();
 
     final filters = _plPlayerController.filters;
@@ -106,7 +110,7 @@ class PlDanmakuController {
   bool _fileDmLoaded = false;
 
   void initFileDmIfNeeded() {
-    if (_fileDmLoaded) return;
+    if (_disposed || _fileDmLoaded) return;
     _fileDmLoaded = true;
     _initFileDm();
   }
@@ -123,6 +127,7 @@ class PlDanmakuController {
       if (!file.existsSync()) return;
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty) return;
+      if (_disposed) return;
       final elem = DmSegMobileReply.fromBuffer(bytes).elems;
       handleDanmaku(elem);
     } catch (e, s) {

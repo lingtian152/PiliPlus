@@ -14,8 +14,8 @@ class NetworkImgLayer extends StatelessWidget {
     required this.width,
     required this.height,
     this.type = .def,
-    this.fadeOutDuration = const Duration(milliseconds: 120),
-    this.fadeInDuration = const Duration(milliseconds: 120),
+    this.fadeOutDuration = Duration.zero,
+    this.fadeInDuration = Duration.zero,
     this.quality = 1,
     this.borderRadius = Style.mdRadius,
     this.getPlaceHolder,
@@ -65,9 +65,12 @@ class NetworkImgLayer extends StatelessWidget {
     required bool isAvatar,
   }) {
     int? memCacheWidth, memCacheHeight;
-    if (cacheWidth ?? width <= height) {
+    if (cacheWidth == true) {
       memCacheWidth = width.cacheSize(context);
+    } else if (cacheWidth == false) {
+      memCacheHeight = height.cacheSize(context);
     } else {
+      memCacheWidth = width.cacheSize(context);
       memCacheHeight = height.cacheSize(context);
     }
     return CachedNetworkImage(

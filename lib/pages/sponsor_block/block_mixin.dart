@@ -44,6 +44,7 @@ mixin BlockMixin on GetxController {
   late final RxList<Segment> segmentProgressList = <Segment>[].obs;
 
   Timer? _skipTimer;
+  int _blockQueryGeneration = 0;
   late final listKey = GlobalKey<AnimatedListState>();
   late final List<Object> listData = [];
 
@@ -64,8 +65,10 @@ mixin BlockMixin on GetxController {
     required int cid,
   }) async {
     resetBlock();
+    final requestGeneration = ++_blockQueryGeneration;
 
     final result = await SponsorBlock.getSkipSegments(bvid: bvid, cid: cid);
+    if (isClosed || requestGeneration != _blockQueryGeneration) return;
     switch (result) {
       case Success<List<SegmentItemModel>>(:final response):
         handleSBData(response);
@@ -158,6 +161,9 @@ mixin BlockMixin on GetxController {
                 },
               ),
         );
+        // Keep segment lookup ordered; the position listener relies on this
+        // order when it stops at the first matching segment.
+        _segmentList.sort();
 
         // _segmentProgressList
         segmentProgressList.addAll(
@@ -444,6 +450,7 @@ mixin BlockMixin on GetxController {
   }
 
   void resetBlock() {
+    ++_blockQueryGeneration;
     cancelBlockListener();
     _lastBlockPos = null;
     videoLabel?.value = '';
