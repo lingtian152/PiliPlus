@@ -10,6 +10,10 @@ typedef _RequestNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _RequestDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _FreeNative = Void Function(Pointer<Utf8>);
 typedef _FreeDart = void Function(Pointer<Utf8>);
+typedef _ProxyStartNative = Pointer<Utf8> Function();
+typedef _ProxyStartDart = Pointer<Utf8> Function();
+typedef _ProxyStopNative = Void Function();
+typedef _ProxyStopDart = void Function();
 
 /// Raw response returned by the Rust HTTP engine.
 class RustHttpResponse {
@@ -39,6 +43,9 @@ abstract final class RustHttpEngine {
   static DynamicLibrary? _library;
   static _RequestDart? _request;
   static _FreeDart? _free;
+  static _ProxyStartDart? _proxyStart;
+  static _ProxyStopDart? _proxyStop;
+  static ({int port, String token})? _proxyEndpoint;
 
   /// Whether the Rust cdylib is present and exports the expected C ABI.
   static bool get isAvailable {
@@ -48,6 +55,54 @@ abstract final class RustHttpEngine {
     } on Object {
       return false;
     }
+  }
+
+  /// Rewrites a remote media URL to the local Rust streaming proxy.
+  ///
+  /// Returns null when the native engine is unavailable; callers must retain
+  /// the original URL as a safe fallback.
+  static String? proxyUrl(
+    String url, {
+    Map<String, String> headers = const {},
+  }) {
+    try {
+      _bindings();
+      var endpoint = _proxyEndpoint;
+      if (endpoint == null) {
+        final output = _proxyStart!();
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          endpoint = (
+            port: decoded['port'] as int,
+            token: decoded['token'] as String,
+          );
+          _proxyEndpoint = endpoint;
+        } finally {
+          _free!(output);
+        }
+      }
+
+      final encodedHeaders = base64Encode(utf8.encode(jsonEncode(headers)));
+      return Uri(
+        scheme: 'http',
+        host: '127.0.0.1',
+        port: endpoint.port,
+        path: '/stream/${endpoint.token}',
+        queryParameters: {'url': url, 'headers': encodedHeaders},
+      ).toString();
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Stops the local proxy. Reserved for application shutdown.
+  static void stopStreamingProxy() {
+    _proxyStop?.call();
+    _proxyEndpoint = null;
   }
 
   /// Sends a JSON-compatible request on a worker isolate so the synchronous
@@ -118,6 +173,12 @@ abstract final class RustHttpEngine {
     );
     _free = library.lookupFunction<_FreeNative, _FreeDart>(
       'pili_http_string_free',
+    );
+    _proxyStart = library.lookupFunction<_ProxyStartNative, _ProxyStartDart>(
+      'pili_http_proxy_start',
+    );
+    _proxyStop = library.lookupFunction<_ProxyStopNative, _ProxyStopDart>(
+      'pili_http_proxy_stop',
     );
     return (_request!, _free!);
   }
