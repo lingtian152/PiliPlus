@@ -108,11 +108,11 @@ jobs:
                   from pathlib import Path
 
                   def escape(value: str) -> str:
-                      return (value.replace("\\\\", "\\\\\\\\")
-                                   .replace("\\n", "\\\\n")
-                                   .replace("\\r", "\\\\r")
-                                   .replace(":", "\\\\:")
-                                   .replace("=", "\\\\="))
+                      return (value.replace("\\", "\\\\")
+                                   .replace("\n", "\\n")
+                                   .replace("\r", "\\r")
+                                   .replace(":", "\\:")
+                                   .replace("=", "\\="))
 
                   values = {
                       "storeFile": "key.jks",
@@ -121,7 +121,7 @@ jobs:
                       "keyPassword": os.environ["KEY_PASSWORD"],
                   }
                   Path("android/key.properties").write_text(
-                      "".join(f"{key}={escape(value)}\\n" for key, value in values.items()),
+                      "".join(f"{key}={escape(value)}\n" for key, value in values.items()),
                       encoding="utf-8",
                   )
                   PY
