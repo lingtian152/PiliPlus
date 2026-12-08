@@ -1,18 +1,10 @@
 name: Dart Rust FFI Adapter
 
 on:
-  pull_request:
-    paths:
-      - "lib/http/rust_http_engine.dart"
-      - "lib/http/video.dart"
-      - "lib/plugin/pl_player/controller.dart"
-      - "lib/plugin/pl_player/utils/playback_media.dart"
-      - "lib/utils/wbi_sign.dart"
-      - "test/http/rust_http_engine_test.dart"
-      - "test/plugin/pl_player/playback_media_test.dart"
-      - "pubspec.yaml"
-      - ".github/workflows/dart-rust-ffi.yml"
+  workflow_dispatch:
   push:
+    branches:
+      - main
     paths:
       - "lib/http/rust_http_engine.dart"
       - "lib/http/video.dart"
