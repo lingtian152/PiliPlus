@@ -282,47 +282,61 @@ abstract final class VideoHttp {
     try {
       final apiPath = fallback ? videoType.fallbackApi : videoType.api;
       final apiUrl = Uri.parse(HttpString.apiBaseUrl).resolve(apiPath);
-      final RustVideoUrlResponse? rustResponse;
+      RustVideoUrlResponse? rustResponse;
       if (RustHttpEngine.isAvailable &&
           !Pref.enableSystemProxy &&
           !Pref.badCertificateCallback) {
-        final account = Accounts.video;
-        final cookies = await account.cookieJar.loadForRequest(apiUrl);
-        final headers = <String, String>{
-          for (final entry in Request.dio.options.headers.entries)
-            if (entry.key.toLowerCase() != 'connection')
-              entry.key.toLowerCase(): entry.value.toString(),
-          ...account.headers.map(
-            (key, value) => MapEntry(key.toLowerCase(), value),
-          ),
-          'referer': HttpString.baseUrl,
-          HttpHeaders.cookieHeader: AccountManager.getCookies(cookies),
-        };
-        rustResponse = await RustHttpEngine.videoUrl(
-          url: apiUrl.toString(),
-          params: params,
-          mixinKey: await WbiSign.getWbiKeys(),
-          headers: headers,
-          timeout:
-              Request.dio.options.receiveTimeout ?? const Duration(seconds: 10),
-          retryCount: Pref.retryCount,
-          retryDelay: Duration(milliseconds: Pref.retryDelay),
-        );
-        if (rustResponse.setCookies.isNotEmpty) {
-          await account.cookieJar.saveFromResponse(
-            Uri.parse(rustResponse.url),
-            rustResponse.setCookies.map(Cookie.fromSetCookieValue).toList(),
+        try {
+          final account = Accounts.video;
+          final cookies = await account.cookieJar.loadForRequest(apiUrl);
+          const skippedHeaders = {
+            'connection',
+            'accept-encoding',
+            'content-length',
+            'host',
+            'transfer-encoding',
+            'keep-alive',
+            'proxy-connection',
+            'te',
+            'trailer',
+            'upgrade',
+          };
+          final headers = <String, String>{
+            for (final entry in Request.dio.options.headers.entries)
+              if (!skippedHeaders.contains(entry.key.toLowerCase()))
+                entry.key.toLowerCase(): entry.value.toString(),
+            ...account.headers.map(
+              (key, value) => MapEntry(key.toLowerCase(), value),
+            ),
+            'referer': HttpString.baseUrl,
+            HttpHeaders.cookieHeader: AccountManager.getCookies(cookies),
+          };
+          final response = await RustHttpEngine.videoUrl(
+            url: apiUrl.toString(),
+            params: params,
+            mixinKey: await WbiSign.getWbiKeys(),
+            headers: headers,
+            timeout:
+                Request.dio.options.receiveTimeout ??
+                const Duration(seconds: 10),
+            retryCount: Pref.retryCount,
+            retryDelay: Duration(milliseconds: Pref.retryDelay),
           );
-          await account.onChange();
+          if (response.statusCode >= 200 && response.statusCode < 300) {
+            rustResponse = response;
+            if (response.setCookies.isNotEmpty) {
+              await account.cookieJar.saveFromResponse(
+                Uri.parse(response.url),
+                response.setCookies.map(Cookie.fromSetCookieValue).toList(),
+              );
+              await account.onChange();
+            }
+          }
+        } on Object {
+          // The Dio path below is the compatibility fallback. Rust transport,
+          // signing and parsing failures must not break playback.
+          rustResponse = null;
         }
-        if (rustResponse.statusCode < 200 || rustResponse.statusCode >= 300) {
-          return Error(
-            rustResponse.data['message']?.toString() ??
-                'HTTP ${rustResponse.statusCode}',
-          );
-        }
-      } else {
-        rustResponse = null;
       }
 
       final Map<String, dynamic> responseData;
