@@ -108,6 +108,8 @@ abstract final class WbiSign {
     }
   }
 
+  static Future<String> getMixinKey() async => await getWbiKeys();
+
   static Future<Map<String, Object>> makSign(
     Map<String, Object> params,
   ) async {

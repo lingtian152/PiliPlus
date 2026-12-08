@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show Cookie, HttpHeaders;
 
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
@@ -8,6 +9,7 @@ import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/http/rust_http_engine.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
@@ -28,6 +30,7 @@ import 'package:PiliPlus/models_new/video/video_play_info/data.dart';
 import 'package:PiliPlus/models_new/video/video_relation/data.dart';
 import 'package:PiliPlus/models_new/video/video_shot/data.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/accounts/account_manager/account_mgr.dart';
 import 'package:PiliPlus/utils/app_sign.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
@@ -249,9 +252,7 @@ abstract final class VideoHttp {
     bool voiceBalance = false,
     bool fallback = false,
   }) async {
-    final dmImgStr = Utils.base64EncodeRandomString(16, 64);
-    final dmCoverImgStr = Utils.base64EncodeRandomString(32, 128);
-    final params = await WbiSign.makSign({
+    final params = <String, Object>{
       'avid': ?avid,
       'bvid': ?bvid,
       'ep_id': ?epid,
@@ -275,28 +276,81 @@ abstract final class VideoHttp {
       },
       // 免登录查看1080p
       if (tryLook) 'try_look': 1,
-      'dm_img_list': '[]',
-      'dm_img_str': dmImgStr,
-      'dm_cover_img_str': dmCoverImgStr,
-      'dm_img_inter': '{"ds":[],"wh":[0,0,0],"of":[0,0,0]}',
       'cur_language': ?language,
-    });
+    };
 
     try {
-      final res = await Request().get(
-        fallback ? videoType.fallbackApi : videoType.api,
-        queryParameters: params,
-      );
+      final apiPath = fallback ? videoType.fallbackApi : videoType.api;
+      final apiUrl = Uri.parse(HttpString.apiBaseUrl).resolve(apiPath);
+      final RustVideoUrlResponse? rustResponse;
+      if (RustHttpEngine.isAvailable &&
+          !Pref.enableSystemProxy &&
+          !Pref.badCertificateCallback) {
+        final account = Accounts.video;
+        final cookies = await account.cookieJar.loadForRequest(apiUrl);
+        final headers = <String, String>{
+          for (final entry in Request.dio.options.headers.entries)
+            if (entry.key.toLowerCase() != 'connection')
+            entry.key.toLowerCase(): entry.value.toString(),
+          ...account.headers.map(
+            (key, value) => MapEntry(key.toLowerCase(), value),
+          ),
+          'referer': HttpString.baseUrl,
+          HttpHeaders.cookieHeader: AccountManager.getCookies(cookies),
+        };
+        rustResponse = await RustHttpEngine.videoUrl(
+          url: apiUrl.toString(),
+          params: params,
+          mixinKey: await WbiSign.getMixinKey(),
+          headers: headers,
+          timeout: Request.dio.options.receiveTimeout ??
+              const Duration(seconds: 10),
+          retryCount: Pref.retryCount,
+          retryDelay: Duration(milliseconds: Pref.retryDelay),
+        );
+        if (rustResponse.setCookies.isNotEmpty) {
+          await account.cookieJar.saveFromResponse(
+            Uri.parse(rustResponse.url),
+            rustResponse.setCookies.map(Cookie.fromSetCookieValue).toList(),
+          );
+          await account.onChange();
+        }
+        if (rustResponse.statusCode < 200 || rustResponse.statusCode >= 300) {
+          return Error(
+            rustResponse.data['message']?.toString() ??
+                'HTTP ${rustResponse.statusCode}',
+          );
+        }
+      } else {
+        rustResponse = null;
+      }
 
-      if (res.data['code'] == 0) {
+      final Map<String, dynamic> responseData;
+      if (rustResponse case final response?) {
+        responseData = response.data;
+      } else {
+        final res = await Request().get(
+          apiPath,
+          queryParameters: await WbiSign.makSign({
+            ...params,
+            'dm_img_list': '[]',
+            'dm_img_str': Utils.base64EncodeRandomString(16, 64),
+            'dm_cover_img_str': Utils.base64EncodeRandomString(32, 128),
+            'dm_img_inter': '{"ds":[],"wh":[0,0,0],"of":[0,0,0]}',
+          }),
+        );
+        responseData = (res.data as Map).cast<String, dynamic>();
+      }
+
+      if (responseData['code'] == 0) {
         late PlayUrlModel data;
         switch (videoType) {
           case .ugc:
-            data = PlayUrlModel.fromJson(res.data['data']);
+            data = PlayUrlModel.fromJson(responseData['data']);
 
           // ogv
           case .pgc || .pugv when !fallback:
-            final result = res.data['data'];
+            final result = responseData['data'];
             final videoInfo = result['video_info'];
             if (videoInfo != null) {
               data = PlayUrlModel.fromJson(videoInfo);
@@ -330,13 +384,13 @@ abstract final class VideoHttp {
             }
 
           case .pgc:
-            final result = res.data['result'];
+            final result = responseData['result'];
             data = PlayUrlModel.fromJson(result['video_info'])
               ..lastPlayTime =
                   result['play_view_business_info']?['user_status']?['watch_progress']?['current_watch_progress'];
 
           case .pugv:
-            final result = res.data['data'];
+            final result = responseData['data'];
             data = PlayUrlModel.fromJson(result)
               ..lastPlayTime =
                   result['play_view_business_info']?['user_status']?['watch_progress']?['current_watch_progress'];
@@ -357,7 +411,9 @@ abstract final class VideoHttp {
           fallback: fallback,
         );
       }
-      return Error(_parseVideoErr(res.data['code'], res.data['message']));
+      return Error(
+        _parseVideoErr(responseData['code'], responseData['message']),
+      );
     } catch (e, s) {
       return Error('$e\n\n$s');
     }
