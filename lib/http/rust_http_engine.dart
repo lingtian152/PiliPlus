@@ -8,8 +8,14 @@ import 'package:ffi/ffi.dart';
 
 typedef _RequestNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _RequestDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _VideoUrlNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _VideoUrlDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _FreeNative = Void Function(Pointer<Utf8>);
 typedef _FreeDart = void Function(Pointer<Utf8>);
+typedef _ProxyStartNative = Pointer<Utf8> Function();
+typedef _ProxyStartDart = Pointer<Utf8> Function();
+typedef _ProxyStopNative = Void Function();
+typedef _ProxyStopDart = void Function();
 
 /// Raw response returned by the Rust HTTP engine.
 class RustHttpResponse {
@@ -31,14 +37,34 @@ class RustHttpResponse {
   Object? bodyJson() => jsonDecode(bodyText());
 }
 
+/// Play URL API response returned by the Rust request/signing path.
+class RustVideoUrlResponse {
+  const RustVideoUrlResponse({
+    required this.statusCode,
+    required this.url,
+    required this.setCookies,
+    required this.data,
+  });
+
+  final int statusCode;
+  final String url;
+  final List<String> setCookies;
+  final Map<String, dynamic> data;
+}
+
 /// Low-level FFI adapter for the Rust HTTP engine.
 ///
-/// This adapter is deliberately not wired into [Request] / Dio yet. The native
-/// library must be packaged for the current target before requests can run.
+/// This adapter handles play URL requests and remote player streams when the
+/// native library is packaged for the current target. Other API requests use
+/// Dio.
 abstract final class RustHttpEngine {
   static DynamicLibrary? _library;
   static _RequestDart? _request;
+  static _VideoUrlDart? _videoUrl;
   static _FreeDart? _free;
+  static _ProxyStartDart? _proxyStart;
+  static _ProxyStopDart? _proxyStop;
+  static ({int port, String token})? _proxyEndpoint;
 
   /// Whether the Rust cdylib is present and exports the expected C ABI.
   static bool get isAvailable {
@@ -48,6 +74,113 @@ abstract final class RustHttpEngine {
     } on Object {
       return false;
     }
+  }
+
+  /// Rewrites a remote media URL to the local Rust streaming proxy.
+  ///
+  /// Returns null when the native engine is unavailable; callers must retain
+  /// the original URL as a safe fallback.
+  static String? proxyUrl(
+    String url, {
+    Map<String, String> headers = const {},
+  }) {
+    try {
+      _bindings();
+      var endpoint = _proxyEndpoint;
+      if (endpoint == null) {
+        final output = _proxyStart!();
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          endpoint = (
+            port: decoded['port'] as int,
+            token: decoded['token'] as String,
+          );
+          _proxyEndpoint = endpoint;
+        } finally {
+          _free!(output);
+        }
+      }
+
+      final encodedHeaders = base64Encode(utf8.encode(jsonEncode(headers)));
+      return Uri(
+        scheme: 'http',
+        host: '127.0.0.1',
+        port: endpoint.port,
+        path: '/stream/${endpoint.token}',
+        queryParameters: {'url': url, 'headers': encodedHeaders},
+      ).toString();
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Signs and fetches a Bilibili play URL response in Rust.
+  static Future<RustVideoUrlResponse> videoUrl({
+    required String url,
+    required Map<String, Object> params,
+    required String mixinKey,
+    required Map<String, String> headers,
+    Duration timeout = const Duration(seconds: 10),
+    int retryCount = 0,
+    Duration retryDelay = Duration.zero,
+  }) {
+    return Isolate.run(
+      () => _videoUrlOnWorker({
+        'url': url,
+        'params': params,
+        'mixin_key': mixinKey,
+        'headers': headers,
+        'timeout_ms': timeout.inMilliseconds,
+        'retry_count': retryCount,
+        'retry_delay_ms': retryDelay.inMilliseconds,
+      }),
+    );
+  }
+
+  static RustVideoUrlResponse _videoUrlOnWorker(Map<String, Object?> spec) {
+    _bindings();
+    final input = jsonEncode(spec).toNativeUtf8(allocator: calloc);
+    try {
+      final output = _videoUrl!(input);
+      if (output == nullptr) {
+        throw StateError('Rust HTTP engine returned a null play URL response');
+      }
+      try {
+        final decoded = jsonDecode(output.toDartString());
+        if (decoded is! Map<String, dynamic>) {
+          throw const FormatException('Invalid Rust play URL response');
+        }
+        final error = decoded['error'];
+        if (error != null) throw StateError(error.toString());
+        final data = decoded['body'];
+        if (data is! Map<String, dynamic>) {
+          throw const FormatException('Invalid play URL API body');
+        }
+        return RustVideoUrlResponse(
+          statusCode: decoded['status'] as int,
+          url: decoded['url'] as String,
+          setCookies: (decoded['set_cookie'] as List?)
+                  ?.map((value) => value.toString())
+                  .toList(growable: false) ??
+              const <String>[],
+          data: data,
+        );
+      } finally {
+        _free!(output);
+      }
+    } finally {
+      calloc.free(input);
+    }
+  }
+
+  /// Stops the local proxy. Reserved for application shutdown.
+  static void stopStreamingProxy() {
+    _proxyStop?.call();
+    _proxyEndpoint = null;
   }
 
   /// Sends a JSON-compatible request on a worker isolate so the synchronous
@@ -89,7 +222,8 @@ abstract final class RustHttpEngine {
         if (error != null) {
           throw StateError(error.toString());
         }
-        final headers = (decoded['headers'] as Map?)?.map(
+        final headers =
+            (decoded['headers'] as Map?)?.map(
               (key, value) => MapEntry(key.toString(), value.toString()),
             ) ??
             const <String, String>{};
@@ -108,7 +242,11 @@ abstract final class RustHttpEngine {
   }
 
   static (_RequestDart, _FreeDart) _bindings() {
-    if (_request != null && _free != null) {
+    if (_request != null &&
+        _videoUrl != null &&
+        _free != null &&
+        _proxyStart != null &&
+        _proxyStop != null) {
       return (_request!, _free!);
     }
 
@@ -116,8 +254,17 @@ abstract final class RustHttpEngine {
     _request = library.lookupFunction<_RequestNative, _RequestDart>(
       'pili_http_request',
     );
+    _videoUrl = library.lookupFunction<_VideoUrlNative, _VideoUrlDart>(
+      'pili_http_video_url',
+    );
     _free = library.lookupFunction<_FreeNative, _FreeDart>(
       'pili_http_string_free',
+    );
+    _proxyStart = library.lookupFunction<_ProxyStartNative, _ProxyStartDart>(
+      'pili_http_proxy_start',
+    );
+    _proxyStop = library.lookupFunction<_ProxyStopNative, _ProxyStopDart>(
+      'pili_http_proxy_stop',
     );
     return (_request!, _free!);
   }

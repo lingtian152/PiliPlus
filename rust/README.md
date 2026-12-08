@@ -18,6 +18,9 @@ low-level integration point and is not enabled for application requests yet.
 The C ABI is:
 
 - `pili_http_request(const char *request_json) -> char *`
+- `pili_http_video_url(const char *request_json) -> char *`
+- `pili_http_proxy_start() -> char *`
+- `pili_http_proxy_stop()`
 - `pili_http_string_free(char *value)`
 
 Request JSON:
@@ -35,6 +38,12 @@ Request JSON:
 
 The response is JSON with `status`, `url`, `headers` and `body_base64`.
 Errors are returned as an object containing `error`.
+
+The play URL operation accepts an endpoint, unsigned query parameters, a WBI
+mixin key and request headers. Rust creates the play URL signing fields and
+DM parameters, retries transient connection failures, and returns the decoded
+API JSON plus response cookies. Dart supplies the account-specific cookie
+header and continues to map the API result into the existing playback model.
 
 ## Dart FFI adapter
 
@@ -57,8 +66,8 @@ final response = await RustHttpEngine.request(
 ```
 
 `RustHttpEngine.isAvailable` can be used to check whether the native library
-and both exported symbols are present. The adapter is intentionally not wired
-into `Request` or Dio in this milestone.
+exports the request, string-free and streaming-proxy symbols. The adapter is
+not wired into the general `Request`/Dio API layer in this milestone.
 
 ## Build and test the core
 
@@ -69,10 +78,60 @@ cargo test
 cargo build --release
 ```
 
-The crate produces a `cdylib` as well as an `rlib`. The app build still needs
-target-specific Rust artifacts and packaging before the adapter can load on
-Android, iOS, macOS, Linux and Windows. This repository change does not claim
-that those native libraries are already bundled.
+The crate produces a `cdylib` as well as an `rlib`. The Android Rust APK
+workflow and the Android release workflow compile and package the Rust library
+for arm64-v8a, armeabi-v7a and x86_64. iOS, macOS, Linux and Windows still need
+their own target builds and packaging before Rust paths are available there.
+
+
+## Video streaming proxy
+
+The play URL API request and remote media streaming bridge now use Rust when
+the native library is available. The player continues to use `media_kit`/mpv
+for decoding, hardware acceleration, audio/video synchronization, subtitles
+and playback controls.
+For remote `NetworkSource` media, the Dart player now attempts to rewrite the
+video and separate DASH audio URLs to a loopback Rust streaming proxy. If the
+native library or proxy symbols are unavailable, it keeps the original CDN
+URLs and mpv's existing direct networking path.
+
+The Rust proxy:
+
+- Binds only to `127.0.0.1` on an ephemeral port and uses a per-process token.
+- Streams upstream response chunks instead of buffering complete media files.
+- Forwards HTTP `Range`, `If-Range`, conditional request headers and configured
+  User-Agent/Referer headers.
+- Preserves status codes and media headers such as `Content-Range`,
+  `Accept-Ranges`, `Content-Length`, `ETag` and `Last-Modified`.
+- Restricts upstream URLs to HTTP(S) and blocks obvious localhost/private IP
+  literals.
+
+The C ABI adds `pili_http_proxy_start()` and `pili_http_proxy_stop()`.
+The Dart player uses the proxy only when the native library exports these
+symbols. This is an opt-in-by-availability migration path, not proof that
+native libraries are already packaged in app builds.
+
+## Signed Android build
+
+Run the `Android Rust APK` workflow manually and enable `signed_release` to
+build ABI-split release APKs. Configure these repository Actions secrets first:
+
+- `ANDROID_KEYSTORE_BASE64`: the keystore file encoded as one base64 line.
+- `ANDROID_KEY_ALIAS`: the signing key alias.
+- `ANDROID_STORE_PASSWORD`: the keystore password.
+- `ANDROID_KEY_PASSWORD`: the key password.
+
+The workflow writes the keystore and `android/key.properties` only on the
+runner, builds release APKs with the Rust libraries, verifies their signatures,
+and uploads all three ABI APKs. Pull request builds continue to use the debug
+APK validation path.
+
+Known next steps before calling video migration complete: build/package the
+Rust cdylib for each Flutter target, test CDN range seeking and retries on real
+Bilibili DASH URLs, verify redirects and DNS/private-address handling, handle
+HLS playlist child URLs if used by live playback, and test PiP/background
+playback and all supported platforms. mpv remains the decoder and its own
+internal network stack remains the fallback when Rust is not available.
 
 ## Migration boundary
 

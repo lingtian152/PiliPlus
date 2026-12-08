@@ -1,0 +1,196 @@
+name: Android Rust APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      signed_release:
+        description: Build signed release APKs
+        required: true
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - "rust/http_engine/**"
+      - "lib/http/rust_http_engine.dart"
+      - "lib/http/video.dart"
+      - "lib/plugin/pl_player/controller.dart"
+      - "lib/utils/wbi_sign.dart"
+      - "android/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/android-rust-build.yml"
+  push:
+    paths:
+      - "rust/http_engine/**"
+      - "lib/http/rust_http_engine.dart"
+      - "lib/http/video.dart"
+      - "lib/plugin/pl_player/controller.dart"
+      - "lib/utils/wbi_sign.dart"
+      - "android/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/android-rust-build.yml"
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+          cache: gradle
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            ndk;27.0.12077973
+
+      - name: Configure Android NDK
+        run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build Rust shared libraries
+        working-directory: rust/http_engine
+        run: |
+          cargo ndk \
+            -t arm64-v8a \
+            -t armeabi-v7a \
+            -t x86_64 \
+            -o ../../android/app/src/main/jniLibs \
+            build --release
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - name: Accept Android SDK licenses
+        run: |
+          set +o pipefail
+          yes | flutter doctor --android-licenses
+
+      - run: flutter pub get
+
+      - name: Build debug APKs
+        run: flutter build apk --debug --target-platform android-arm,android-arm64,android-x64
+
+      - name: Verify Rust libraries are packaged
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-debug.apk"
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            ENTRY="lib/${ABI}/libpiliplus_http_engine.so"
+            if ! unzip -l "$APK" | grep -Fq "$ENTRY"; then
+              echo "Missing Rust library in APK: $ENTRY"
+              exit 1
+            fi
+            echo "Verified $ENTRY"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: piliplus-android-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Configure Android signing key
+        if: ${{ inputs.signed_release }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          required = (
+              "ANDROID_KEYSTORE_BASE64",
+              "ANDROID_KEY_ALIAS",
+              "ANDROID_KEY_PASSWORD",
+              "ANDROID_STORE_PASSWORD",
+          )
+          missing = [name for name in required if not os.environ.get(name)]
+          if missing:
+              raise SystemExit("Missing required GitHub Actions secrets: " + ", ".join(missing))
+
+          app_dir = Path("android/app")
+          (app_dir / "release-keystore.jks").write_bytes(
+              base64.b64decode(os.environ["ANDROID_KEYSTORE_BASE64"], validate=True)
+          )
+
+          def escape(value):
+              return (value.replace("\\", "\\\\")
+                           .replace("\n", "\\n")
+                           .replace("\r", "\\r")
+                           .replace("=", "\\=")
+                           .replace(":", "\\:"))
+
+          properties = {
+              "storeFile": "release-keystore.jks",
+              "storePassword": os.environ["ANDROID_STORE_PASSWORD"],
+              "keyAlias": os.environ["ANDROID_KEY_ALIAS"],
+              "keyPassword": os.environ["ANDROID_KEY_PASSWORD"],
+          }
+          Path("android/key.properties").write_text(
+              "".join(f"{key}={escape(value)}\n" for key, value in properties.items()),
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Build signed release APKs
+        if: ${{ inputs.signed_release }}
+        run: flutter build apk --release --split-per-abi --no-pub
+
+      - name: Verify signatures and Rust libraries
+        if: ${{ inputs.signed_release }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          APKS=(build/app/outputs/flutter-apk/app-*-release.apk)
+          if [ ${#APKS[@]} -ne 3 ]; then
+            echo "Expected three ABI-split release APKs, found ${#APKS[@]}"
+            exit 1
+          fi
+          APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "Android SDK apksigner was not found"
+            exit 1
+          fi
+          for APK in "${APKS[@]}"; do
+            "$APKSIGNER" verify --verbose "$APK"
+            case "$APK" in
+              *arm64-v8a*) ABI=arm64-v8a ;;
+              *armeabi-v7a*) ABI=armeabi-v7a ;;
+              *x86_64*) ABI=x86_64 ;;
+              *) echo "Unexpected APK ABI: $APK"; exit 1 ;;
+            esac
+            unzip -l "$APK" | grep -Fq "lib/${ABI}/libpiliplus_http_engine.so"
+            echo "Verified signed APK and Rust library: $APK"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.signed_release }}
+        with:
+          name: piliplus-android-signed-release-apks
+          path: build/app/outputs/flutter-apk/app-*-release.apk
+          if-no-files-found: error
+          retention-days: 14
