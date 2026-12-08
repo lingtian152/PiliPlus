@@ -92,14 +92,8 @@ fn execute_video_url(spec: VideoUrlSpec) -> Result<Value, String> {
         .filter(|(_, value)| !value.is_null())
         .map(|(key, value)| (key, query_value(&value)))
         .collect::<BTreeMap<_, _>>();
-    params.insert(
-        "dm_img_str".to_owned(),
-        random_dm_string(16, 64),
-    );
-    params.insert(
-        "dm_cover_img_str".to_owned(),
-        random_dm_string(32, 128),
-    );
+    params.insert("dm_img_str".to_owned(), random_dm_string(16, 64));
+    params.insert("dm_cover_img_str".to_owned(), random_dm_string(32, 128));
     params.insert("dm_img_list".to_owned(), "[]".to_owned());
     params.insert(
         "dm_img_inter".to_owned(),
@@ -121,11 +115,7 @@ fn execute_video_url(spec: VideoUrlSpec) -> Result<Value, String> {
                 .chars()
                 .filter(|character| !matches!(*character, '!' | '\'' | '(' | ')' | '*'))
                 .collect::<String>();
-            format!(
-                "{}={}",
-                encode_component(key),
-                encode_component(&value)
-            )
+            format!("{}={}", encode_component(key), encode_component(&value))
         })
         .collect::<Vec<_>>()
         .join("&");
@@ -154,7 +144,9 @@ fn execute_video_url(spec: VideoUrlSpec) -> Result<Value, String> {
                 .await
             {
                 Ok(response) => break response,
-                Err(error) if retries < spec.retry_count && (error.is_connect() || error.is_timeout()) => {
+                Err(error)
+                    if retries < spec.retry_count && (error.is_connect() || error.is_timeout()) =>
+                {
                     retries += 1;
                     tokio::time::sleep(Duration::from_millis(
                         spec.retry_delay_ms.saturating_mul(u64::from(retries)),

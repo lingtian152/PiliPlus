@@ -291,7 +291,7 @@ abstract final class VideoHttp {
         final headers = <String, String>{
           for (final entry in Request.dio.options.headers.entries)
             if (entry.key.toLowerCase() != 'connection')
-            entry.key.toLowerCase(): entry.value.toString(),
+              entry.key.toLowerCase(): entry.value.toString(),
           ...account.headers.map(
             (key, value) => MapEntry(key.toLowerCase(), value),
           ),
@@ -301,10 +301,10 @@ abstract final class VideoHttp {
         rustResponse = await RustHttpEngine.videoUrl(
           url: apiUrl.toString(),
           params: params,
-          mixinKey: await WbiSign.getMixinKey(),
+          mixinKey: await WbiSign.getWbiKeys(),
           headers: headers,
-          timeout: Request.dio.options.receiveTimeout ??
-              const Duration(seconds: 10),
+          timeout:
+              Request.dio.options.receiveTimeout ?? const Duration(seconds: 10),
           retryCount: Pref.retryCount,
           retryDelay: Duration(milliseconds: Pref.retryDelay),
         );

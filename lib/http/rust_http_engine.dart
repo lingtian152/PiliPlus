@@ -163,7 +163,8 @@ abstract final class RustHttpEngine {
         return RustVideoUrlResponse(
           statusCode: decoded['status'] as int,
           url: decoded['url'] as String,
-          setCookies: (decoded['set_cookie'] as List?)
+          setCookies:
+              (decoded['set_cookie'] as List?)
                   ?.map((value) => value.toString())
                   .toList(growable: false) ??
               const <String>[],

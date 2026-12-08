@@ -944,7 +944,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
               sourceVideo
         : sourceVideo;
     final sourceAudio = dataSource.audioSource;
-    final audioUrl = dataSource is NetworkSource && sourceAudio != null
+    final audioUrl =
+        dataSource is NetworkSource &&
+            sourceAudio != null &&
+            sourceAudio.isNotEmpty
         ? RustHttpEngine.proxyUrl(sourceAudio, headers: mediaHeaders) ??
               sourceAudio
         : sourceAudio;
