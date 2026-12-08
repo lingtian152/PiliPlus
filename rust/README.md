@@ -78,11 +78,19 @@ cargo test
 cargo build --release
 ```
 
-The crate produces a `cdylib` as well as an `rlib`. The `Build` workflow
-compiles and packages the Rust library for arm64-v8a, armeabi-v7a and x86_64 on
-Android pull requests, pushes and release builds. iOS, macOS, Linux and Windows
-still need their own target builds and packaging before Rust paths are available
-there.
+The crate produces a `cdylib` as well as an `rlib`. Native packaging is wired
+up for these targets:
+
+- Android: the `Build` workflow uses `cargo ndk` for arm64-v8a, armeabi-v7a and
+  x86_64 and packages the `.so` files from `android/app/src/main/jniLibs`.
+- Windows: `win_x64.yml` runs `cargo build --release`; `windows/CMakeLists.txt`
+  copies `piliplus_http_engine.dll` next to the executable.
+- Linux: `linux_x64.yml` runs `cargo build --release`; `linux/CMakeLists.txt`
+  copies `libpiliplus_http_engine.so` into the bundle's `lib/` directory.
+
+iOS and macOS still need static-library or framework packaging before the Rust
+paths can be enabled there; the adapter falls back to direct mpv playback when
+the dynamic library cannot be loaded.
 
 
 ## Video streaming proxy
@@ -131,7 +139,7 @@ repository Actions secrets first:
 
 The workflow writes the keystore and `android/key.properties` only on the
 runner, builds release APKs with the Rust libraries, verifies their signatures,
-and uploads all three ABI APKs. Pull request and push builds use the debug APK
+and uploads all three ABI APKs. Push builds on `main` use the debug APK
 validation path instead: they build `app-debug.apk`, verify that the Rust
 library is packaged for every ABI, and upload the
 `piliplus-android-debug-apk` artifact.
