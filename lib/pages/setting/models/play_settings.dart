@@ -67,7 +67,10 @@ List<SettingsModel> get playSettings => [
     leading: const Icon(Icons.graphic_eq),
     getSubtitle: () =>
         '当前:「${AudioEffectStore.instance.config.preset.label}」\n自定义 10 段 EQ、演唱会、影院等预设',
-    onTap: (context, setState) => Get.toNamed('/audioEffect'),
+    onTap: (context, setState) async {
+      await Get.toNamed('/audioEffect');
+      setState();
+    },
   ),
   NormalModel(
     title: '超分辨率',
