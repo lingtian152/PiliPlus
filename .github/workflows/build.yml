@@ -65,6 +65,8 @@ jobs:
         name: Android
         runs-on: ubuntu-latest
         permissions: write-all
+        env:
+            ANDROID_NDK_VERSION: 28.2.13676358
 
         steps:
             - name: 代码迁出
@@ -77,18 +79,33 @@ jobs:
               with:
                   targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
 
+            - name: Cache Rust build
+              uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: rust/http_engine -> target
+                  key: android-ndk-${{ env.ANDROID_NDK_VERSION }}
+
+            - name: Cache Android NDK
+              uses: actions/cache@v4
+              with:
+                  path: /usr/local/lib/android/sdk/ndk/${{ env.ANDROID_NDK_VERSION }}
+                  key: android-ndk-${{ runner.os }}-${{ env.ANDROID_NDK_VERSION }}
+
             - name: Install Android NDK
               uses: android-actions/setup-android@v4
               with:
                   # `packages` is space-separated; newlines become part of the
                   # package name and make sdkmanager fail.
-                  packages: "platform-tools ndk;28.2.13676358"
+                  packages: "platform-tools ndk;${{ env.ANDROID_NDK_VERSION }}"
 
             - name: Configure Android NDK
-              run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+              run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${{ env.ANDROID_NDK_VERSION }}" >> "$GITHUB_ENV"
 
             - name: Install cargo-ndk
-              run: cargo install cargo-ndk --locked
+              run: |
+                  if ! command -v cargo-ndk >/dev/null 2>&1; then
+                    cargo install cargo-ndk --locked
+                  fi
 
             - name: Build Rust shared libraries
               working-directory: rust/http_engine
