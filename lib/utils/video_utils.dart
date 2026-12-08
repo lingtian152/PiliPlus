@@ -1,3 +1,8 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:PiliPlus/http/browser_ua.dart';
+import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
@@ -29,6 +34,10 @@ abstract final class VideoUtils {
     bool isAudio = false,
   }) {
     defaultCDNService ??= cdnService;
+
+    if (defaultCDNService == CDNService.auto) {
+      return urls.first;
+    }
 
     if (defaultCDNService == CDNService.baseUrl) {
       return urls.first;
@@ -102,6 +111,128 @@ abstract final class VideoUtils {
         : Uri.parse(mcdnUpgcxcode)
               .replace(host: defaultCDNService.host ?? CDNService.ali.host)
               .toString();
+  }
+
+  static const _autoCandidates = <CDNService>[
+    CDNService.baseUrl,
+    CDNService.backupUrl,
+    CDNService.ali,
+    CDNService.cos,
+    CDNService.hw,
+    CDNService.tf_hw,
+    CDNService.tf_tx,
+    CDNService.akamai,
+  ];
+
+  static CDNService? _autoService;
+  static DateTime? _autoServiceAt;
+  static const _autoServiceTtl = Duration(minutes: 10);
+
+  /// Picks the fastest CDN for [urls] when [CDNService.auto] is selected.
+  ///
+  /// Falls back to the API URL when probing fails. The chosen service is
+  /// cached for a short time so playback only pays the probe cost once.
+  static Future<String> getOptimizedCdnUrl(
+    Iterable<String> urls, {
+    CDNService? defaultCDNService,
+    bool isAudio = false,
+    bool forceRefresh = false,
+  }) async {
+    final service = defaultCDNService ?? cdnService;
+    final urlList = urls.toList();
+    if (urlList.isEmpty) return '';
+    if (service != CDNService.auto ||
+        Pref.enableSystemProxy ||
+        Pref.badCertificateCallback) {
+      return getCdnUrl(
+        urlList,
+        defaultCDNService: service,
+        isAudio: isAudio,
+      );
+    }
+
+    final cached = _autoService;
+    if (!forceRefresh &&
+        cached != null &&
+        _autoServiceAt != null &&
+        DateTime.now().difference(_autoServiceAt!) < _autoServiceTtl) {
+      return getCdnUrl(
+        urlList,
+        defaultCDNService: cached,
+        isAudio: isAudio,
+      );
+    }
+
+    final candidates = <CDNService, String>{};
+    for (final candidate in _autoCandidates) {
+      final url = getCdnUrl(
+        urlList,
+        defaultCDNService: candidate,
+        isAudio: isAudio,
+      );
+      if (url.isNotEmpty && !candidates.containsValue(url)) {
+        candidates[candidate] = url;
+      }
+    }
+
+    final results = await Future.wait(
+      candidates.entries.map((entry) async {
+        final score = await _probeCdn(entry.value);
+        return (service: entry.key, score: score);
+      }),
+    );
+
+    CDNService? fastest;
+    var fastestScore = 0.0;
+    for (final result in results) {
+      if (result.score > fastestScore) {
+        fastestScore = result.score;
+        fastest = result.service;
+      }
+    }
+
+    if (fastest != null) {
+      _autoService = fastest;
+      _autoServiceAt = DateTime.now();
+      return candidates[fastest]!;
+    }
+
+    return getCdnUrl(
+      urlList,
+      defaultCDNService: CDNService.backupUrl,
+      isAudio: isAudio,
+    );
+  }
+
+  /// Returns bytes/millisecond from the first 64 KiB of a CDN response.
+  static Future<double> _probeCdn(String url) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
+    final stopwatch = Stopwatch()..start();
+    try {
+      final request = await client.getUrl(Uri.parse(url));
+      request.headers
+        ..set(HttpHeaders.userAgentHeader, BrowserUa.pc)
+        ..set(HttpHeaders.refererHeader, HttpString.baseUrl)
+        ..set(HttpHeaders.rangeHeader, 'bytes=0-65535');
+      final response = await request.close().timeout(
+        const Duration(seconds: 3),
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) return 0;
+
+      const limit = 64 * 1024;
+      var received = 0;
+      await for (final chunk in response.timeout(const Duration(seconds: 3))) {
+        received += chunk.length;
+        if (received >= limit || stopwatch.elapsedMilliseconds >= 1500) break;
+      }
+      if (received == 0) return 0;
+      final elapsed = stopwatch.elapsedMilliseconds.clamp(1, 1 << 31);
+      return received / elapsed;
+    } on Object {
+      return 0;
+    } finally {
+      client.close(force: true);
+    }
   }
 
   static String getLiveCdnUrl(CodecItem e, {int index = 0}) {

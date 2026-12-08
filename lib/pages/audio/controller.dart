@@ -362,7 +362,7 @@ class AudioController extends GetxController
         position.value = 0;
         final audio = audios.findTargetMedia((e) => e.id, cacheAudioQa);
         return _onOpenMedia(
-          VideoUtils.getCdnUrl(audio.playUrls),
+          await VideoUtils.getOptimizedCdnUrl(audio.playUrls),
           volume: volume,
           requestGeneration: requestGeneration,
         );
@@ -375,7 +375,7 @@ class AudioController extends GetxController
         final durl = durls.first;
         position.value = 0;
         return _onOpenMedia(
-          VideoUtils.getCdnUrl(durl.playUrls),
+          await VideoUtils.getOptimizedCdnUrl(durl.playUrls),
           volume: volume,
           requestGeneration: requestGeneration,
         );

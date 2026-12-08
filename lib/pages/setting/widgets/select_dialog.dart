@@ -150,6 +150,7 @@ class _CdnSelectDialogState extends State<CdnSelectDialog> {
 
   Future<void> _testAllCdnServices(BaseItem videoItem) async {
     for (final item in CDNService.values) {
+      if (item == CDNService.auto) continue;
       if (!mounted) break;
       await _testSingleCdn(item, videoItem);
     }
@@ -249,6 +250,12 @@ class _CdnSelectDialogState extends State<CdnSelectDialog> {
       value: VideoUtils.cdnService,
       subtitleBuilder: _cdnSpeedTest
           ? (context, index, type) {
+              if (type == CDNService.auto) {
+                return const Text(
+                  '自动选择最快节点',
+                  style: TextStyle(fontSize: 13),
+                );
+              }
               final item = _cdnResList[index];
               return ValueListenableBuilder(
                 valueListenable: item,
