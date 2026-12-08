@@ -26,3 +26,19 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo test
       - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo build --release
+
+  build-windows:
+    name: Windows build
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: rust/http_engine
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/http_engine
+      - run: cargo test
+      - run: cargo build --release

@@ -275,10 +275,23 @@ abstract final class RustHttpEngine {
       // Apple targets can statically link the Rust library into the app binary.
       return DynamicLibrary.process();
     }
-    if (Platform.isAndroid || Platform.isLinux) {
+    if (Platform.isAndroid) {
+      return DynamicLibrary.open('libpiliplus_http_engine.so');
+    }
+    if (Platform.isLinux) {
+      final executableDir = File(Platform.resolvedExecutable).parent.path;
+      final bundled = File('$executableDir/lib/libpiliplus_http_engine.so');
+      if (bundled.existsSync()) {
+        return DynamicLibrary.open(bundled.path);
+      }
       return DynamicLibrary.open('libpiliplus_http_engine.so');
     }
     if (Platform.isWindows) {
+      final executableDir = File(Platform.resolvedExecutable).parent.path;
+      final bundled = File('$executableDir/piliplus_http_engine.dll');
+      if (bundled.existsSync()) {
+        return DynamicLibrary.open(bundled.path);
+      }
       return DynamicLibrary.open('piliplus_http_engine.dll');
     }
     throw UnsupportedError('Rust HTTP engine is unsupported on this platform');
