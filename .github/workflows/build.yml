@@ -55,6 +55,7 @@ on:
             - "lib/models/common/audio_effect.dart"
             - "lib/pages/setting/models/play_settings.dart"
             - "lib/pages/setting/pages/audio_effect.dart"
+            - "lib/pages/video/widgets/header_control.dart"
             - "lib/plugin/pl_player/controller.dart"
             - "lib/plugin/pl_player/mixins/audio_effect_mixin.dart"
             - "lib/router/app_pages.dart"
