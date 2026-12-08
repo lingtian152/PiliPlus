@@ -11,7 +11,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/rust_http_engine.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
-import 'package:PiliPlus/models/common/audio_normalization.dart';
+import 'package:PiliPlus/plugin/pl_player/mixins/audio_effect_mixin.dart';
 import 'package:PiliPlus/models/common/super_resolution_type.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/user/danmaku_rule.dart';
@@ -75,7 +75,7 @@ import 'package:window_manager/window_manager.dart';
 typedef PlayCallback = Future<void>? Function();
 typedef PlayOwner = ({String tag, Type? type});
 
-class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
+class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   Player? _videoPlayerController;
   VideoController? _videoController;
 
@@ -1812,6 +1812,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
 
     _removeListeners();
+    unbindAudioEffect();
     _positionListeners.clear();
     _statusListeners.clear();
     _stopWakeLockTimer();

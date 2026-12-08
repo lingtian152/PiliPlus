@@ -482,6 +482,9 @@ abstract final class Pref {
   static String get audioNormalization =>
       _setting.get(SettingBoxKey.audioNormalization, defaultValue: '0');
 
+  static String get audioEffect =>
+      _setting.get(SettingBoxKey.audioEffect, defaultValue: '');
+
   static String get fallbackNormalization =>
       _setting.get(SettingBoxKey.fallbackNormalization, defaultValue: '0');
 
