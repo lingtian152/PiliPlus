@@ -1,5 +1,5 @@
 import 'dart:async' show StreamSubscription, Timer;
-import 'dart:convert' show ascii, utf8;
+import 'dart:convert' show ascii;
 import 'dart:io' show Platform;
 import 'dart:math' show max, min;
 import 'dart:ui' as ui;
@@ -30,6 +30,7 @@ import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
+import 'package:PiliPlus/plugin/pl_player/utils/playback_media.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
@@ -77,6 +78,10 @@ typedef PlayOwner = ({String tag, Type? type});
 class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   Player? _videoPlayerController;
   VideoController? _videoController;
+
+  _PlaybackRequest? _playbackRequest;
+  bool _proxyFallback = false;
+  bool _proxyFallbackPending = false;
 
   static PlPlayerController? _instance;
 
@@ -934,56 +939,137 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       'video-rotate': ?rotate?.toString(),
     };
 
-    const mediaHeaders = {
-      'user-agent': BrowserUa.pc,
-      'referer': HttpString.baseUrl,
-    };
-    final sourceVideo = dataSource.videoSource;
-    String video = dataSource is NetworkSource
-        ? RustHttpEngine.proxyUrl(sourceVideo, headers: mediaHeaders) ??
-              sourceVideo
-        : sourceVideo;
     final sourceAudio = dataSource.audioSource;
-    final audioUrl =
-        dataSource is NetworkSource &&
-            sourceAudio != null &&
-            sourceAudio.isNotEmpty
-        ? RustHttpEngine.proxyUrl(sourceAudio, headers: mediaHeaders) ??
-              sourceAudio
-        : sourceAudio;
-    if (audioUrl case final audio? when (audio.isNotEmpty)) {
-      if (onlyPlayAudio.value) {
-        video = audio;
-      } else {
-        // dely_open need provide length
-        video =
-            ('edl://'
-            '!no_chapters;'
-            // '!delay_open,media_type=video;'
-            '%${isFileSource ? utf8.encode(video).length : video.length}%$video;'
-            '!new_stream;!no_chapters;'
-            // '!delay_open,media_type=audio;'
-            '%${isFileSource ? utf8.encode(audio).length : audio.length}%$audio');
-      }
+    if (sourceAudio != null && sourceAudio.isNotEmpty) {
       audioFilterExtras(volume, map: extras);
     }
 
+    final request = _PlaybackRequest(
+      dataSource: dataSource,
+      extras: extras,
+      seekTo: seekTo,
+      onlyPlayAudio: onlyPlayAudio.value,
+      isLive: isLive,
+      isFileSource: dataSource is FileSource,
+    );
+    _playbackRequest = request;
+    _proxyFallback = false;
+    _proxyFallbackPending = false;
+
     assert(!isLive || seekTo == null);
-    await player.open(
-      Media(
-        video,
-        start: seekTo,
-        extras: extras.isEmpty ? null : extras,
+    try {
+      await player.open(
+        _buildMedia(request, useProxy: false, start: seekTo),
+        play: false,
+      );
+    } on Object {
+      await _retryWithProxy();
+    }
+  }
+
+  static const _mediaHeaders = {
+    'user-agent': BrowserUa.pc,
+    'referer': HttpString.baseUrl,
+  };
+
+  /// Builds the media played by mpv. Network sources start with their direct
+  /// CDN URL; [useProxy] is only used for the one-shot proxy fallback.
+  Media _buildMedia(
+    _PlaybackRequest request, {
+    required bool useProxy,
+    Duration? start,
+  }) {
+    var video = request.dataSource.videoSource;
+    var audio = request.dataSource.audioSource;
+    if (useProxy && !request.isLive && !PlaybackMedia.isHls(video)) {
+      final hasAudio = audio != null && audio.isNotEmpty;
+      if (!request.onlyPlayAudio || !hasAudio) {
+        final proxiedVideo = RustHttpEngine.proxyUrl(
+          video,
+          headers: _mediaHeaders,
+        );
+        if (proxiedVideo == null) {
+          throw StateError('Rust streaming proxy is unavailable');
+        }
+        video = proxiedVideo;
+      }
+      if (hasAudio) {
+        final proxiedAudio = RustHttpEngine.proxyUrl(
+          audio,
+          headers: _mediaHeaders,
+        );
+        if (proxiedAudio == null) {
+          throw StateError('Rust streaming proxy is unavailable');
+        }
+        audio = proxiedAudio;
+      }
+    }
+
+    return Media(
+      PlaybackMedia.combine(
+        video: video,
+        audio: audio,
+        onlyPlayAudio: request.onlyPlayAudio,
+        isFileSource: request.isFileSource,
       ),
-      play: false,
+      start: start,
+      extras: request.extras.isEmpty ? null : request.extras,
     );
   }
+
+  bool _shouldTryProxy(String event) {
+    if (_proxyFallback || _proxyFallbackPending) return false;
+    final request = _playbackRequest;
+    if (request == null || request.isLive) return false;
+    if (request.dataSource is! NetworkSource) return false;
+    if (PlaybackMedia.isHls(request.dataSource.videoSource)) return false;
+    if (!RustHttpEngine.isAvailable) return false;
+    return event.startsWith('Failed to open https://') ||
+        event.startsWith('Can not open external file https://') ||
+        event.startsWith('tcp: ffurl_read returned ');
+  }
+
+  Future<void> _retryWithProxy() async {
+    final request = _playbackRequest;
+    final player = _videoPlayerController;
+    if (request == null || player == null) return;
+    if (_proxyFallback || _proxyFallbackPending) return;
+
+    _proxyFallback = true;
+    _proxyFallbackPending = true;
+    try {
+      final position = player.state.position;
+      final start = position > Duration.zero ? position : request.seekTo;
+      await player.open(
+        _buildMedia(request, useProxy: true, start: start),
+        play: true,
+      );
+    } on Object {
+      // The proxy could not be started or built; retry the direct path.
+      _scheduleRefresh();
+    } finally {
+      _proxyFallbackPending = false;
+    }
+  }
+
+  static bool _isProxyOpenFailure(String event) =>
+      event.startsWith('Failed to open http://127.0.0.1:') ||
+      event.startsWith('Can not open external file http://127.0.0.1:');
 
   Future<void>? refreshPlayer() {
     if (_playerCount == 0 || dataSource is FileSource) {
       return null;
     }
     if (_videoPlayerController case final ctr? when (ctr.current.isNotEmpty)) {
+      final request = _playbackRequest;
+      if (request != null) {
+        _proxyFallback = false;
+        final start = isLive ? null : ctr.state.position;
+        return ctr.open(
+          _buildMedia(request, useProxy: false, start: start),
+          play: true,
+        );
+      }
       var media = ctr.current.last;
       if (!isLive) media = media.copyWith(start: ctr.state.position);
       return ctr.open(media, play: true);
@@ -1168,8 +1254,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           }
           return;
         }
+        if (_shouldTryProxy(event)) {
+          _retryWithProxy();
+          return;
+        }
         if (event.startsWith("Failed to open https://") ||
             event.startsWith("Can not open external file https://") ||
+            _isProxyOpenFailure(event) ||
             //tcp: ffurl_read returned 0xdfb9b0bb
             //tcp: ffurl_read returned 0xffffff99
             event.startsWith('tcp: ffurl_read returned ')) {
@@ -1203,6 +1294,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     _subscriptions?.forEach((e) => e.cancel());
     _subscriptions?.clear();
     _subscriptions = null;
+    _playbackRequest = null;
+    _proxyFallback = false;
+    _proxyFallbackPending = false;
   }
 
   /// 跳转至指定位置
@@ -1912,4 +2006,22 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
     Get.back();
   }
+}
+
+class _PlaybackRequest {
+  const _PlaybackRequest({
+    required this.dataSource,
+    required this.extras,
+    required this.seekTo,
+    required this.onlyPlayAudio,
+    required this.isLive,
+    required this.isFileSource,
+  });
+
+  final DataSource dataSource;
+  final Map<String, String> extras;
+  final Duration? seekTo;
+  final bool onlyPlayAudio;
+  final bool isLive;
+  final bool isFileSource;
 }

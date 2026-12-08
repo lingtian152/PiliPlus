@@ -6,8 +6,10 @@ on:
       - "lib/http/rust_http_engine.dart"
       - "lib/http/video.dart"
       - "lib/plugin/pl_player/controller.dart"
+      - "lib/plugin/pl_player/utils/playback_media.dart"
       - "lib/utils/wbi_sign.dart"
       - "test/http/rust_http_engine_test.dart"
+      - "test/plugin/pl_player/playback_media_test.dart"
       - "pubspec.yaml"
       - ".github/workflows/dart-rust-ffi.yml"
   push:
@@ -15,8 +17,10 @@ on:
       - "lib/http/rust_http_engine.dart"
       - "lib/http/video.dart"
       - "lib/plugin/pl_player/controller.dart"
+      - "lib/plugin/pl_player/utils/playback_media.dart"
       - "lib/utils/wbi_sign.dart"
       - "test/http/rust_http_engine_test.dart"
+      - "test/plugin/pl_player/playback_media_test.dart"
       - "pubspec.yaml"
       - ".github/workflows/dart-rust-ffi.yml"
 
@@ -24,7 +28,7 @@ jobs:
   analyze:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Linux native build dependencies
         run: |
           sudo apt-get update
@@ -35,6 +39,25 @@ jobs:
           flutter-version-file: pubspec.yaml
           cache: true
       - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed lib/http/rust_http_engine.dart lib/http/video.dart lib/plugin/pl_player/controller.dart lib/utils/wbi_sign.dart test/http/rust_http_engine_test.dart
-      - run: flutter analyze lib/http/rust_http_engine.dart lib/http/video.dart lib/plugin/pl_player/controller.dart lib/utils/wbi_sign.dart test/http/rust_http_engine_test.dart
-      - run: flutter test test/http/rust_http_engine_test.dart
+      - run: >-
+          dart format --output=none --set-exit-if-changed
+          lib/http/rust_http_engine.dart
+          lib/http/video.dart
+          lib/plugin/pl_player/controller.dart
+          lib/plugin/pl_player/utils/playback_media.dart
+          lib/utils/wbi_sign.dart
+          test/http/rust_http_engine_test.dart
+          test/plugin/pl_player/playback_media_test.dart
+      - run: >-
+          flutter analyze
+          lib/http/rust_http_engine.dart
+          lib/http/video.dart
+          lib/plugin/pl_player/controller.dart
+          lib/plugin/pl_player/utils/playback_media.dart
+          lib/utils/wbi_sign.dart
+          test/http/rust_http_engine_test.dart
+          test/plugin/pl_player/playback_media_test.dart
+      - run: >-
+          flutter test
+          test/http/rust_http_engine_test.dart
+          test/plugin/pl_player/playback_media_test.dart

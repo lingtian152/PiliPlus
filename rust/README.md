@@ -91,10 +91,16 @@ The play URL API request and remote media streaming bridge now use Rust when
 the native library is available. The player continues to use `media_kit`/mpv
 for decoding, hardware acceleration, audio/video synchronization, subtitles
 and playback controls.
-For remote `NetworkSource` media, the Dart player now attempts to rewrite the
-video and separate DASH audio URLs to a loopback Rust streaming proxy. If the
-native library or proxy symbols are unavailable, it keeps the original CDN
-URLs and mpv's existing direct networking path.
+For remote `NetworkSource` media, the Dart player opens the direct CDN URLs
+first. If mpv reports that the media cannot be opened, it retries the same
+video and DASH audio URLs through the loopback Rust streaming proxy when that
+proxy is available and the source is not an HLS/live playlist. HLS playlists
+stay on the direct path because their child segment URLs are relative to the
+playlist and cannot be rewritten by the proxy.
+
+The Rust play URL request also falls back to the Dio request path when the
+native call fails, so a native transport or signing error does not prevent
+playback.
 
 The Rust proxy:
 
@@ -108,9 +114,9 @@ The Rust proxy:
   literals.
 
 The C ABI adds `pili_http_proxy_start()` and `pili_http_proxy_stop()`.
-The Dart player uses the proxy only when the native library exports these
-symbols. This is an opt-in-by-availability migration path, not proof that
-native libraries are already packaged in app builds.
+The Dart player only uses the proxy as a fallback and only when the native
+library exports these symbols. This is an opt-in-by-availability migration
+path, not proof that native libraries are already packaged in app builds.
 
 ## Signed Android build
 
@@ -131,11 +137,11 @@ library is packaged for every ABI, and upload the
 `piliplus-android-debug-apk` artifact.
 
 Known next steps before calling video migration complete: build/package the
-Rust cdylib for each Flutter target, test CDN range seeking and retries on real
-Bilibili DASH URLs, verify redirects and DNS/private-address handling, handle
-HLS playlist child URLs if used by live playback, and test PiP/background
-playback and all supported platforms. mpv remains the decoder and its own
-internal network stack remains the fallback when Rust is not available.
+Rust cdylib for each Flutter target, exercise the direct-to-proxy playback
+fallback on real Bilibili DASH URLs, verify redirects and DNS/private-address
+handling, and test PiP/background playback and all supported platforms. Direct
+mpv playback remains the primary path; the Rust proxy is only a fallback for
+open failures.
 
 ## Migration boundary
 
