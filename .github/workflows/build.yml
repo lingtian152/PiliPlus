@@ -212,10 +212,12 @@ jobs:
               if: ${{ github.event_name != 'workflow_dispatch' }}
               uses: actions/upload-artifact@v7
               with:
-                  archive: false
+                  # Keep archive mode enabled so the artifact keeps this name;
+                  # with `archive: false` upload-artifact uses the file name.
                   name: piliplus-android-debug-apk
                   path: build/app/outputs/flutter-apk/app-debug.apk
                   if-no-files-found: error
+                  retention-days: 14
 
             - name: Flutter Build Release Apk
               if: ${{ github.event_name == 'workflow_dispatch' }}
