@@ -78,10 +78,11 @@ cargo test
 cargo build --release
 ```
 
-The crate produces a `cdylib` as well as an `rlib`. The Android Rust APK
-workflow and the Android release workflow compile and package the Rust library
-for arm64-v8a, armeabi-v7a and x86_64. iOS, macOS, Linux and Windows still need
-their own target builds and packaging before Rust paths are available there.
+The crate produces a `cdylib` as well as an `rlib`. The `Build` workflow
+compiles and packages the Rust library for arm64-v8a, armeabi-v7a and x86_64 on
+Android pull requests, pushes and release builds. iOS, macOS, Linux and Windows
+still need their own target builds and packaging before Rust paths are available
+there.
 
 
 ## Video streaming proxy
@@ -113,8 +114,9 @@ native libraries are already packaged in app builds.
 
 ## Signed Android build
 
-Run the `Android Rust APK` workflow manually and enable `signed_release` to
-build ABI-split release APKs. Configure these repository Actions secrets first:
+Run the `Build` workflow manually with `build_android` enabled and
+`signed_release` enabled to build ABI-split release APKs. Configure these
+repository Actions secrets first:
 
 - `ANDROID_KEYSTORE_BASE64`: the keystore file encoded as one base64 line.
 - `ANDROID_KEY_ALIAS`: the signing key alias.
@@ -123,8 +125,10 @@ build ABI-split release APKs. Configure these repository Actions secrets first:
 
 The workflow writes the keystore and `android/key.properties` only on the
 runner, builds release APKs with the Rust libraries, verifies their signatures,
-and uploads all three ABI APKs. Pull request builds continue to use the debug
-APK validation path.
+and uploads all three ABI APKs. Pull request and push builds use the debug APK
+validation path instead: they build `app-debug.apk`, verify that the Rust
+library is packaged for every ABI, and upload the
+`piliplus-android-debug-apk` artifact.
 
 Known next steps before calling video migration complete: build/package the
 Rust cdylib for each Flutter target, test CDN range seeking and retries on real

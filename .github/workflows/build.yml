@@ -1,20 +1,18 @@
 name: Build
 
 on:
-    # pull_request:
-    #     types:
-    #         - opened
-    #         - synchronize
-    #         - reopened
-    #         - ready_for_review
-    #     paths-ignore:
-    #         - "**.md"
     workflow_dispatch:
         inputs:
             build_android:
                 description: "Build Android"
                 required: false
                 default: true
+                type: boolean
+
+            signed_release:
+                description: "Build signed Android release APKs"
+                required: false
+                default: false
                 type: boolean
 
             build_ios:
@@ -47,10 +45,34 @@ on:
                 default: ""
                 type: string
 
+    pull_request:
+        paths:
+            - "rust/http_engine/**"
+            - "lib/http/rust_http_engine.dart"
+            - "lib/http/video.dart"
+            - "lib/plugin/pl_player/controller.dart"
+            - "lib/utils/wbi_sign.dart"
+            - "android/**"
+            - "pubspec.yaml"
+            - "pubspec.lock"
+            - ".github/workflows/build.yml"
+
+    push:
+        paths:
+            - "rust/http_engine/**"
+            - "lib/http/rust_http_engine.dart"
+            - "lib/http/video.dart"
+            - "lib/plugin/pl_player/controller.dart"
+            - "lib/utils/wbi_sign.dart"
+            - "android/**"
+            - "pubspec.yaml"
+            - "pubspec.lock"
+            - ".github/workflows/build.yml"
+
 jobs:
     android:
-        if: ${{ (github.event_name == 'pull_request' && github.repository == 'bggRGjQaUbCoE/PiliPlus') || github.event.inputs.build_android == 'true' }}
-        name: Release Android
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_android }}
+        name: Android
         runs-on: ubuntu-latest
         permissions: write-all
 
@@ -110,21 +132,125 @@ jobs:
               shell: pwsh
               run: lib/scripts/patch.ps1 android
 
+            - name: Flutter pub get
+              run: flutter pub get
+
             - name: Set and Extract version
               if: ${{ github.event_name == 'workflow_dispatch' }}
               shell: pwsh
               run: lib/scripts/build.ps1 android
 
+            - name: Configure Android signing key
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
+              env:
+                  ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+                  ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+                  ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+                  ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  python3 - <<'PY'
+                  import base64
+                  import os
+                  from pathlib import Path
+
+                  required = (
+                      "ANDROID_KEYSTORE_BASE64",
+                      "ANDROID_KEY_ALIAS",
+                      "ANDROID_KEY_PASSWORD",
+                      "ANDROID_STORE_PASSWORD",
+                  )
+                  missing = [name for name in required if not os.environ.get(name)]
+                  if missing:
+                      raise SystemExit("Missing required GitHub Actions secrets: " + ", ".join(missing))
+
+                  app_dir = Path("android/app")
+                  (app_dir / "release-keystore.jks").write_bytes(
+                      base64.b64decode(os.environ["ANDROID_KEYSTORE_BASE64"], validate=True)
+                  )
+
+                  def escape(value):
+                      return (value.replace("\\", "\\\\")
+                                   .replace("\n", "\\n")
+                                   .replace("\r", "\\r")
+                                   .replace("=", "\\=")
+                                   .replace(":", "\\:"))
+
+                  properties = {
+                      "storeFile": "release-keystore.jks",
+                      "storePassword": os.environ["ANDROID_STORE_PASSWORD"],
+                      "keyAlias": os.environ["ANDROID_KEY_ALIAS"],
+                      "keyPassword": os.environ["ANDROID_KEY_PASSWORD"],
+                  }
+                  Path("android/key.properties").write_text(
+                      "".join(f"{key}={escape(value)}\n" for key, value in properties.items()),
+                      encoding="utf-8",
+                  )
+                  PY
+
+            - name: Flutter Build Debug Apk
+              if: ${{ github.event_name != 'workflow_dispatch' }}
+              run: flutter build apk --debug --target-platform android-arm,android-arm64,android-x64 --no-pub
+
+            - name: Verify Rust libraries are packaged
+              if: ${{ github.event_name != 'workflow_dispatch' }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  APK="build/app/outputs/flutter-apk/app-debug.apk"
+                  for ABI in arm64-v8a armeabi-v7a x86_64; do
+                    ENTRY="lib/${ABI}/libpiliplus_http_engine.so"
+                    if ! unzip -l "$APK" | grep -Fq "$ENTRY"; then
+                      echo "Missing Rust library in APK: $ENTRY"
+                      exit 1
+                    fi
+                    echo "Verified $ENTRY"
+                  done
+
+            - name: Upload debug APK
+              if: ${{ github.event_name != 'workflow_dispatch' }}
+              uses: actions/upload-artifact@v7
+              with:
+                  archive: false
+                  name: piliplus-android-debug-apk
+                  path: build/app/outputs/flutter-apk/app-debug.apk
+                  if-no-files-found: error
+
             - name: Flutter Build Release Apk
               if: ${{ github.event_name == 'workflow_dispatch' }}
               run: flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json --no-pub
 
-            - name: Flutter Build Dev Apk
-              if: ${{ github.event_name == 'pull_request' }}
+            - name: Verify signatures and Rust libraries
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
+              shell: bash
               run: |
-                  flutter build apk --release --split-per-abi --android-project-arg dev=1 --no-pub
+                  set -euo pipefail
+                  shopt -s nullglob
+                  APKS=(build/app/outputs/flutter-apk/app-*-release.apk)
+                  if [ ${#APKS[@]} -ne 3 ]; then
+                    echo "Expected three ABI-split release APKs, found ${#APKS[@]}"
+                    exit 1
+                  fi
+                  APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+                  if [ -z "$APKSIGNER" ]; then
+                    echo "Android SDK apksigner was not found"
+                    exit 1
+                  fi
+                  for APK in "${APKS[@]}"; do
+                    "$APKSIGNER" verify --verbose "$APK"
+                    case "$APK" in
+                      *arm64-v8a*) ABI=arm64-v8a ;;
+                      *armeabi-v7a*) ABI=armeabi-v7a ;;
+                      *x86_64*) ABI=x86_64 ;;
+                      *) echo "Unexpected APK ABI: $APK"; exit 1 ;;
+                    esac
+                    unzip -l "$APK" | grep -Fq "lib/${ABI}/libpiliplus_http_engine.so"
+                    echo "Verified signed APK and Rust library: $APK"
+                  done
 
             - name: Rename
+              if: ${{ github.event_name == 'workflow_dispatch' }}
               run: |
                   for file in build/app/outputs/flutter-apk/app-*-release.apk; do
                     abi=$(echo "$file" | sed -E 's|.*app-(.*)-release\.apk|\1|')
@@ -141,6 +267,7 @@ jobs:
                   files: PiliPlus_android_*.apk
 
             - name: 上传
+              if: ${{ github.event_name == 'workflow_dispatch' }}
               uses: actions/upload-artifact@v7
               with:
                   archive: false
@@ -148,6 +275,7 @@ jobs:
                   path: PiliPlus_android_*_arm64-v8a.apk
 
             - name: 上传
+              if: ${{ github.event_name == 'workflow_dispatch' }}
               uses: actions/upload-artifact@v7
               with:
                   archive: false
@@ -155,6 +283,7 @@ jobs:
                   path: PiliPlus_android_*_armeabi-v7a.apk
 
             - name: 上传
+              if: ${{ github.event_name == 'workflow_dispatch' }}
               uses: actions/upload-artifact@v7
               with:
                   archive: false
