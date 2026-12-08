@@ -118,9 +118,12 @@ mixin AudioEffectMixin {
 
     final equalizer = AudioEffectStore.instance.config.filter;
     final boost = _boostAf(_effectVolume);
+    final limiter =
+        boost ??
+        (equalizer.isEmpty ? null : 'alimiter=level_in=1:limit=1:level=0');
     final chain = [
       if (equalizer.isNotEmpty) equalizer,
-      ?boost,
+      ?limiter,
     ].join(',');
 
     try {
