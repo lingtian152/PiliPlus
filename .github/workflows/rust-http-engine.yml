@@ -1,11 +1,10 @@
 name: Rust HTTP Engine
 
 on:
+  workflow_dispatch:
   push:
-    paths:
-      - "rust/http_engine/**"
-      - ".github/workflows/rust-http-engine.yml"
-  pull_request:
+    branches:
+      - main
     paths:
       - "rust/http_engine/**"
       - ".github/workflows/rust-http-engine.yml"
@@ -17,7 +16,7 @@ jobs:
       run:
         working-directory: rust/http_engine
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy

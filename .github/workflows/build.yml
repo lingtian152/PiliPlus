@@ -45,19 +45,9 @@ on:
                 default: ""
                 type: string
 
-    pull_request:
-        paths:
-            - "rust/http_engine/**"
-            - "lib/http/rust_http_engine.dart"
-            - "lib/http/video.dart"
-            - "lib/plugin/pl_player/controller.dart"
-            - "lib/utils/wbi_sign.dart"
-            - "android/**"
-            - "pubspec.yaml"
-            - "pubspec.lock"
-            - ".github/workflows/build.yml"
-
     push:
+        branches:
+            - main
         paths:
             - "rust/http_engine/**"
             - "lib/http/rust_http_engine.dart"
