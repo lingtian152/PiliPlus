@@ -17,7 +17,7 @@ import 'package:PiliPlus/grpc/bilibili/app/listener/v1.pb.dart'
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
-import 'package:PiliPlus/models/common/audio_normalization.dart';
+import 'package:PiliPlus/plugin/pl_player/mixins/audio_effect_mixin.dart';
 import 'package:PiliPlus/models/video/play/url.dart' as http_model show Volume;
 import 'package:PiliPlus/pages/common/common_intro_controller.dart'
     show FavMixin;
@@ -59,7 +59,7 @@ class AudioController extends GetxController
         FavMixin,
         BlockConfigMixin,
         BlockMixin,
-        AudioNormalizationMixin {
+        AudioEffectMixin {
   late Int64 id;
   late Int64 oid;
   late List<Int64> subId;
@@ -892,6 +892,7 @@ class AudioController extends GetxController
     _subscriptions?.forEach((e) => e.cancel());
     _subscriptions?.clear();
     _subscriptions = null;
+    unbindAudioEffect();
     player?.dispose();
     player = null;
     animController.dispose();

@@ -8,10 +8,16 @@ on:
     paths:
       - "lib/http/rust_http_engine.dart"
       - "lib/http/video.dart"
+      - "lib/models/common/audio_effect.dart"
+      - "lib/pages/setting/models/play_settings.dart"
+      - "lib/pages/setting/pages/audio_effect.dart"
       - "lib/plugin/pl_player/controller.dart"
+      - "lib/plugin/pl_player/mixins/audio_effect_mixin.dart"
       - "lib/plugin/pl_player/utils/playback_media.dart"
+      - "lib/utils/audio_effect_store.dart"
       - "lib/utils/wbi_sign.dart"
       - "test/http/rust_http_engine_test.dart"
+      - "test/models/audio_effect_test.dart"
       - "test/plugin/pl_player/playback_media_test.dart"
       - "pubspec.yaml"
       - ".github/workflows/dart-rust-ffi.yml"
@@ -35,21 +41,34 @@ jobs:
           dart format --output=none --set-exit-if-changed
           lib/http/rust_http_engine.dart
           lib/http/video.dart
+          lib/models/common/audio_effect.dart
+          lib/pages/setting/models/play_settings.dart
+          lib/pages/setting/pages/audio_effect.dart
           lib/plugin/pl_player/controller.dart
+          lib/plugin/pl_player/mixins/audio_effect_mixin.dart
           lib/plugin/pl_player/utils/playback_media.dart
+          lib/utils/audio_effect_store.dart
           lib/utils/wbi_sign.dart
           test/http/rust_http_engine_test.dart
+          test/models/audio_effect_test.dart
           test/plugin/pl_player/playback_media_test.dart
       - run: >-
           flutter analyze
           lib/http/rust_http_engine.dart
           lib/http/video.dart
+          lib/models/common/audio_effect.dart
+          lib/pages/setting/models/play_settings.dart
+          lib/pages/setting/pages/audio_effect.dart
           lib/plugin/pl_player/controller.dart
+          lib/plugin/pl_player/mixins/audio_effect_mixin.dart
           lib/plugin/pl_player/utils/playback_media.dart
+          lib/utils/audio_effect_store.dart
           lib/utils/wbi_sign.dart
           test/http/rust_http_engine_test.dart
+          test/models/audio_effect_test.dart
           test/plugin/pl_player/playback_media_test.dart
       - run: >-
           flutter test
           test/http/rust_http_engine_test.dart
+          test/models/audio_effect_test.dart
           test/plugin/pl_player/playback_media_test.dart
