@@ -18,6 +18,22 @@ typedef _ProxyStopNative = Void Function();
 typedef _ProxyStopDart = void Function();
 typedef _DanmakuSelectNative = Int32 Function(Pointer<Utf8>);
 typedef _DanmakuSelectDart = int Function(Pointer<Utf8>);
+typedef _CacheOperationNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _CacheOperationDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _FileWriterOpenNative = Pointer<Void> Function(Pointer<Utf8>, Int32);
+typedef _FileWriterOpenDart = Pointer<Void> Function(Pointer<Utf8>, int);
+typedef _FileWriterWriteNative = Int32 Function(
+  Pointer<Void>,
+  Pointer<Uint8>,
+  IntPtr,
+);
+typedef _FileWriterWriteDart = int Function(
+  Pointer<Void>,
+  Pointer<Uint8>,
+  int,
+);
+typedef _FileWriterCloseNative = Int32 Function(Pointer<Void>);
+typedef _FileWriterCloseDart = int Function(Pointer<Void>);
 
 /// Raw response returned by the Rust HTTP engine.
 class RustHttpResponse {
@@ -67,6 +83,11 @@ abstract final class RustHttpEngine {
   static _ProxyStartDart? _proxyStart;
   static _ProxyStopDart? _proxyStop;
   static _DanmakuSelectDart? _danmakuSelect;
+  static _CacheOperationDart? _cacheMeasure;
+  static _CacheOperationDart? _cacheClear;
+  static _FileWriterOpenDart? _fileWriterOpen;
+  static _FileWriterWriteDart? _fileWriterWrite;
+  static _FileWriterCloseDart? _fileWriterClose;
   static ({int port, String token})? _proxyEndpoint;
 
   /// Whether the Rust cdylib is present and exports the expected C ABI.
@@ -280,6 +301,97 @@ abstract final class RustHttpEngine {
     }
   }
 
+  /// Computes the size of files below [directory], excluding [exclude] when
+  /// it is a direct child. Returns null if the Rust library is unavailable.
+  static Future<int?> measureCacheDirectory(
+    String directory, {
+    String? exclude,
+  }) => Isolate.run(
+    () => _cacheCall({
+      'path': directory,
+      'exclude': ?exclude,
+    }, clear: false),
+  );
+
+  /// Deletes direct children of [directory], preserving [exclude].
+  static Future<bool> clearCacheDirectory(
+    String directory, {
+    String? exclude,
+  }) async =>
+      await Isolate.run(
+        () => _cacheCall({
+          'path': directory,
+          'exclude': ?exclude,
+        }, clear: true),
+      ) !=
+      null;
+
+  static int? _cacheCall(Map<String, Object?> spec, {required bool clear}) {
+    try {
+      final library = _library ??= _openLibrary();
+      final operation = clear
+          ? (_cacheClear ??= library
+                .lookupFunction<_CacheOperationNative, _CacheOperationDart>(
+                  'pili_cache_clear',
+                ))
+          : (_cacheMeasure ??= library
+                .lookupFunction<_CacheOperationNative, _CacheOperationDart>(
+                  'pili_cache_measure',
+                ));
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode(spec).toNativeUtf8(allocator: calloc);
+      try {
+        final output = operation(input);
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          return clear ? 0 : (decoded['bytes'] as num).toInt();
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Opens a Rust-owned file writer, returning null when the native library is
+  /// unavailable. The caller must close the writer exactly once.
+  static RustFileWriter? openFileWriter(String path, {required bool append}) {
+    try {
+      final library = _library ??= _openLibrary();
+      final open = _fileWriterOpen ??= library
+          .lookupFunction<_FileWriterOpenNative, _FileWriterOpenDart>(
+            'pili_file_writer_open',
+          );
+      final write = _fileWriterWrite ??= library
+          .lookupFunction<_FileWriterWriteNative, _FileWriterWriteDart>(
+            'pili_file_writer_write',
+          );
+      final close = _fileWriterClose ??= library
+          .lookupFunction<_FileWriterCloseNative, _FileWriterCloseDart>(
+            'pili_file_writer_close',
+          );
+      final nativePath = path.toNativeUtf8(allocator: calloc);
+      try {
+        final handle = open(nativePath, append ? 1 : 0);
+        if (handle == nullptr) return null;
+        return RustFileWriter._(handle, write, close);
+      } finally {
+        calloc.free(nativePath);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
   static (_RequestDart, _FreeDart) _bindings() {
     if (_request != null &&
         _videoUrl != null &&
@@ -333,5 +445,33 @@ abstract final class RustHttpEngine {
       return DynamicLibrary.open('piliplus_http_engine.dll');
     }
     throw UnsupportedError('Rust HTTP engine is unsupported on this platform');
+  }
+}
+
+/// Owns a file handle opened by Rust and releases it on [close].
+class RustFileWriter {
+  RustFileWriter._(this._handle, this._write, this._close);
+
+  Pointer<Void> _handle;
+  final _FileWriterWriteDart _write;
+  final _FileWriterCloseDart _close;
+
+  bool write(Uint8List bytes) {
+    if (_handle == nullptr) return false;
+    if (bytes.isEmpty) return true;
+    final nativeBytes = calloc<Uint8>(bytes.length);
+    try {
+      nativeBytes.asTypedList(bytes.length).setAll(0, bytes);
+      return _write(_handle, nativeBytes, bytes.length) == 0;
+    } finally {
+      calloc.free(nativeBytes);
+    }
+  }
+
+  bool close() {
+    final handle = _handle;
+    if (handle == nullptr) return true;
+    _handle = nullptr;
+    return _close(handle) == 0;
   }
 }
