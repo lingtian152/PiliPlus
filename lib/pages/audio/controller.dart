@@ -399,15 +399,15 @@ class AudioController extends GetxController
       return false;
     }
     final currentPlayer = player!;
-    currentPlayer.setMediaHeader(
-      userAgent: ua,
-      // mpv cannot clear referer option
-      headers: {'Referer': ?referer},
-    );
-    await currentPlayer.open(
-      Media(url, start: _start, extras: audioFilterExtras(volume)),
-      play: false,
-    );
+    await (currentPlayer..setMediaHeader(
+          userAgent: ua,
+          // mpv cannot clear referer option
+          headers: {'Referer': ?referer},
+        ))
+        .open(
+          Media(url, start: _start, extras: audioFilterExtras(volume)),
+          play: false,
+        );
     if (isClosed ||
         !identical(player, currentPlayer) ||
         (requestGeneration != null &&
