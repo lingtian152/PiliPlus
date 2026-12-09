@@ -16,6 +16,8 @@ typedef _ProxyStartNative = Pointer<Utf8> Function();
 typedef _ProxyStartDart = Pointer<Utf8> Function();
 typedef _ProxyStopNative = Void Function();
 typedef _ProxyStopDart = void Function();
+typedef _DanmakuSelectNative = Int32 Function(Pointer<Utf8>);
+typedef _DanmakuSelectDart = int Function(Pointer<Utf8>);
 
 /// Raw response returned by the Rust HTTP engine.
 class RustHttpResponse {
@@ -64,6 +66,7 @@ abstract final class RustHttpEngine {
   static _FreeDart? _free;
   static _ProxyStartDart? _proxyStart;
   static _ProxyStopDart? _proxyStop;
+  static _DanmakuSelectDart? _danmakuSelect;
   static ({int port, String token})? _proxyEndpoint;
 
   /// Whether the Rust cdylib is present and exports the expected C ABI.
@@ -175,6 +178,41 @@ abstract final class RustHttpEngine {
       }
     } finally {
       calloc.free(input);
+    }
+  }
+
+  /// Asks the Rust layout engine to choose a scroll track.
+  ///
+  /// Returns null when the native library is unavailable or rejects the
+  /// request; callers must fall back to their Dart layout.
+  static int? selectDanmakuTrack({
+    required List<({double x, double width})?> tracks,
+    required double viewWidth,
+    required double newWidth,
+    required bool fixedVelocity,
+  }) {
+    try {
+      final library = _library ??= _openLibrary();
+      final select = _danmakuSelect ??= library
+          .lookupFunction<_DanmakuSelectNative, _DanmakuSelectDart>(
+            'pili_danmaku_select_track',
+          );
+      final input = jsonEncode({
+        'tracks': [
+          for (final track in tracks)
+            if (track == null) null else {'x': track.x, 'width': track.width},
+        ],
+        'view_width': viewWidth,
+        'new_width': newWidth,
+        'fixed_velocity': fixedVelocity,
+      }).toNativeUtf8(allocator: calloc);
+      try {
+        return select(input);
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return null;
     }
   }
 

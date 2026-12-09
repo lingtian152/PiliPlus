@@ -56,3 +56,26 @@ class AudioEffectStore extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+/// Last values applied to mpv, shown by the in-player audio debug panel.
+abstract final class AudioEffectDebug {
+  static String chain = '';
+  static double volume = 1;
+  static String normalization = '';
+
+  static void update({
+    required String chain,
+    required double volume,
+  }) {
+    AudioEffectDebug.chain = chain;
+    AudioEffectDebug.volume = volume;
+    normalization = Pref.audioNormalization;
+  }
+
+  static String get summary => [
+    'preset: ${AudioEffectStore.instance.config.preset.name}',
+    'af: ${chain.isEmpty ? '(empty)' : chain}',
+    'volume: ${(volume * 100).toStringAsFixed(0)}%',
+    'normalization: ${normalization == '0' ? 'off' : normalization}',
+  ].join('\n');
+}

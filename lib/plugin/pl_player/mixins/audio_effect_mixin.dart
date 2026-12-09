@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:PiliPlus/models/video/play/url.dart' show Volume;
 import 'package:PiliPlus/utils/audio_effect_store.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:media_kit/media_kit.dart' show Player;
 
 enum AudioNormalization {
@@ -125,6 +126,13 @@ mixin AudioEffectMixin {
       if (equalizer.isNotEmpty) equalizer,
       ?limiter,
     ].join(',');
+    AudioEffectDebug.update(chain: chain, volume: _effectVolume);
+    if (kDebugMode) {
+      debugPrint(
+        '[AudioEffect] af=$chain volume=${_effectVolume.toStringAsFixed(2)} '
+        'normalization=${Pref.audioNormalization}',
+      );
+    }
 
     try {
       if (chain.isEmpty) {

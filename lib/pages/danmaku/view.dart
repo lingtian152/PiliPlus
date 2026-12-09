@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:PiliPlus/grpc/bilibili/community/service/dm/v1.pb.dart';
+import 'package:PiliPlus/http/rust_http_engine.dart';
 import 'package:PiliPlus/pages/danmaku/controller.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
@@ -46,6 +47,18 @@ class _PlDanmakuState extends State<PlDanmaku> {
   @override
   void initState() {
     super.initState();
+    DanmakuScreen.nativeTrackSelector =
+        (
+          tracks,
+          viewWidth,
+          newWidth,
+          fixedVelocity,
+        ) => RustHttpEngine.selectDanmakuTrack(
+          tracks: tracks,
+          viewWidth: viewWidth,
+          newWidth: newWidth,
+          fixedVelocity: fixedVelocity,
+        );
     _plDanmakuController = PlDanmakuController(
       widget.cid,
       playerController,
