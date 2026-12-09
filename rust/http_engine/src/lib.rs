@@ -1,3 +1,4 @@
+mod danmaku;
 mod stream_proxy;
 
 use std::{
@@ -271,6 +272,34 @@ fn execute(spec: RequestSpec) -> Result<Value, String> {
         body_base64: BASE64.encode(bytes),
     })
     .expect("response serialization cannot fail"))
+}
+
+/// Select the first free scroll-danmaku track for a new item.
+///
+/// Input JSON:
+/// `{"tracks":[{"x":120.0,"width":80.0},null],"view_width":1080.0,`
+/// `"new_width":140.0,"fixed_velocity":false}`
+///
+/// Returns the track index, or -1 when no track is available or the input is
+/// invalid.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string
+/// readable for the duration of this call.
+#[no_mangle]
+pub unsafe extern "C" fn pili_danmaku_select_track(input: *const c_char) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        if input.is_null() {
+            return -1;
+        }
+        // SAFETY: the C caller must provide a valid NUL-terminated UTF-8 string.
+        let input = unsafe { CStr::from_ptr(input) };
+        let Ok(input) = input.to_str() else {
+            return -1;
+        };
+        danmaku::select_scroll_track_json(input).unwrap_or(-1)
+    }))
+    .unwrap_or(-1)
 }
 
 /// Execute one HTTP request.

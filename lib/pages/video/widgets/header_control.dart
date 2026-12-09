@@ -25,6 +25,7 @@ import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/setting/models/play_settings.dart'
     show showPlayerVolumeDialog;
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
+import 'package:PiliPlus/pages/setting/widgets/audio_effect_panel.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/local/controller.dart';
@@ -514,8 +515,17 @@ class HeaderControlState extends State<HeaderControl>
                     style: subTitleStyle,
                   ),
                   onTap: () {
+                    final sheetContext = context;
                     Get.back();
-                    Get.toNamed('/audioEffect');
+                    showModalBottomSheet(
+                      context: sheetContext,
+                      isScrollControlled: true,
+                      useSafeArea: true,
+                      builder: (_) => const FractionallySizedBox(
+                        heightFactor: 0.9,
+                        child: AudioEffectPanel(showDebug: true),
+                      ),
+                    );
                   },
                 ),
                 if (!isFileSource)
