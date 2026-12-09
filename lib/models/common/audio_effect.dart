@@ -60,8 +60,6 @@ class AudioEffectConfig {
 
   List<double> get gains => preset.gains ?? customGains;
 
-  bool get isEnabled => gains.any((gain) => gain.abs() >= 0.5);
-
   /// mpv/FFmpeg `af` filter chain for the current curve.
   String get filter {
     final filters = <String>[];

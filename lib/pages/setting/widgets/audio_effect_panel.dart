@@ -7,11 +7,9 @@ class AudioEffectPanel extends StatefulWidget {
   const AudioEffectPanel({
     super.key,
     this.showDebug = false,
-    this.padding = const EdgeInsets.all(14),
   });
 
   final bool showDebug;
-  final EdgeInsets padding;
 
   @override
   State<AudioEffectPanel> createState() => _AudioEffectPanelState();
@@ -43,8 +41,11 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
     final theme = Theme.of(context);
     final gains = _config.gains;
     return ListView(
-      padding: widget.padding.copyWith(
-        bottom: MediaQuery.viewPaddingOf(context).bottom + 30,
+      padding: EdgeInsets.fromLTRB(
+        14,
+        14,
+        14,
+        MediaQuery.viewPaddingOf(context).bottom + 30,
       ),
       children: [
         Row(

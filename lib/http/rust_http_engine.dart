@@ -237,12 +237,6 @@ abstract final class RustHttpEngine {
     }
   }
 
-  /// Stops the local proxy. Reserved for application shutdown.
-  static void stopStreamingProxy() {
-    _proxyStop?.call();
-    _proxyEndpoint = null;
-  }
-
   /// Sends a JSON-compatible request on a worker isolate so the synchronous
   /// C ABI call does not block Flutter's UI isolate.
   static Future<RustHttpResponse> request({
