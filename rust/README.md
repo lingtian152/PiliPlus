@@ -22,6 +22,12 @@ The C ABI is:
 - `pili_http_proxy_start() -> char *`
 - `pili_http_proxy_stop()`
 - `pili_http_string_free(char *value)`
+- `pili_danmaku_select_track(const char *layout_json) -> int`
+- `pili_cache_measure(const char *request_json) -> char *`
+- `pili_cache_clear(const char *request_json) -> char *`
+- `pili_file_writer_open(const char *path, int append) -> void *`
+- `pili_file_writer_write(void *writer, const unsigned char *data, size_t len) -> int`
+- `pili_file_writer_close(void *writer) -> int`
 
 Request JSON:
 
@@ -125,6 +131,14 @@ The C ABI adds `pili_http_proxy_start()` and `pili_http_proxy_stop()`.
 The Dart player only uses the proxy as a fallback and only when the native
 library exports these symbols. This is an opt-in-by-availability migration
 path, not proof that native libraries are already packaged in app builds.
+
+## Resource manager
+
+`CacheManager` asks Rust to measure and clear the platform temporary/cache
+directory, and `DownloadManager` writes downloaded chunks through a Rust-owned
+file handle when the native library exports the resource symbols. Both paths
+fall back to the existing Dart file/cache implementation when the library or a
+symbol is unavailable.
 
 ## Signed Android build
 

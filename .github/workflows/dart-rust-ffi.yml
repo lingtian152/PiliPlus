@@ -16,7 +16,9 @@ on:
       - "lib/plugin/pl_player/controller.dart"
       - "lib/plugin/pl_player/mixins/audio_effect_mixin.dart"
       - "lib/plugin/pl_player/utils/playback_media.dart"
+      - "lib/services/download/download_manager.dart"
       - "lib/utils/audio_effect_store.dart"
+      - "lib/utils/cache_manager.dart"
       - "lib/utils/wbi_sign.dart"
       - "test/http/rust_http_engine_test.dart"
       - "test/models/audio_effect_test.dart"
@@ -52,7 +54,9 @@ jobs:
           lib/plugin/pl_player/controller.dart
           lib/plugin/pl_player/mixins/audio_effect_mixin.dart
           lib/plugin/pl_player/utils/playback_media.dart
+          lib/services/download/download_manager.dart
           lib/utils/audio_effect_store.dart
+          lib/utils/cache_manager.dart
           lib/utils/wbi_sign.dart
           test/http/rust_http_engine_test.dart
           test/models/audio_effect_test.dart
@@ -70,7 +74,9 @@ jobs:
           lib/plugin/pl_player/controller.dart
           lib/plugin/pl_player/mixins/audio_effect_mixin.dart
           lib/plugin/pl_player/utils/playback_media.dart
+          lib/services/download/download_manager.dart
           lib/utils/audio_effect_store.dart
+          lib/utils/cache_manager.dart
           lib/utils/wbi_sign.dart
           test/http/rust_http_engine_test.dart
           test/models/audio_effect_test.dart

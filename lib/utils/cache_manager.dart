@@ -1,6 +1,7 @@
 import 'dart:io' show Directory, File;
 
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/http/rust_http_engine.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
@@ -39,6 +40,11 @@ abstract final class CacheManager {
 
       final Directory tempDirectory = await getTemporaryDirectory();
       if (tempDirectory.existsSync()) {
+        final rustSize = await RustHttpEngine.measureCacheDirectory(
+          tempDirectory.path,
+          exclude: manager.cacheDir,
+        );
+        if (rustSize != null) return rustSize + manager.getTotalLength();
         return await getTotalSizeOfFilesInDir(tempDirectory);
       }
     } catch (_) {}
@@ -76,6 +82,11 @@ abstract final class CacheManager {
 
       final tempDirectory = await getTemporaryDirectory();
       if (tempDirectory.existsSync()) {
+        final cleared = await RustHttpEngine.clearCacheDirectory(
+          tempDirectory.path,
+          exclude: manager.cacheDir,
+        );
+        if (cleared) return;
         await for (final file in tempDirectory.list(recursive: false)) {
           if (file is Directory && path.equals(file.path, manager.cacheDir)) {
             continue;

@@ -1,4 +1,6 @@
 mod danmaku;
+mod file_resource;
+mod resource_cache;
 mod stream_proxy;
 
 use std::{
@@ -347,6 +349,63 @@ pub unsafe extern "C" fn pili_http_request(input: *const c_char) -> *mut c_char 
 
     CString::new(result)
         .unwrap_or_else(|_| CString::new("{\"error\":\"invalid response string\"}").unwrap())
+        .into_raw()
+}
+
+/// Measure files below a directory, optionally excluding one direct child.
+/// Input: {"path":"...","exclude":"..."}; returns {"bytes":N}.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string
+/// readable for the duration of this call.
+#[no_mangle]
+pub unsafe extern "C" fn pili_cache_measure(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "cache input is null", |input| {
+        let spec: resource_cache::MeasureSpec = serde_json::from_str(input)
+            .map_err(|error| format!("invalid cache measure JSON: {error}"))?;
+        let bytes = resource_cache::measure(&spec.path, spec.exclude.as_deref())?;
+        Ok(json!({"bytes": bytes}))
+    })
+}
+
+/// Clear direct children of a directory, preserving the named child.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string
+/// readable for the duration of this call.
+#[no_mangle]
+pub unsafe extern "C" fn pili_cache_clear(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "cache input is null", |input| {
+        let spec: resource_cache::MeasureSpec = serde_json::from_str(input)
+            .map_err(|error| format!("invalid cache clear JSON: {error}"))?;
+        resource_cache::clear_children(&spec.path, spec.exclude.as_deref())?;
+        Ok(json!({"ok": true}))
+    })
+}
+
+fn ffi_json<F>(input: *const c_char, null_error: &str, operation: F) -> *mut c_char
+where
+    F: FnOnce(&str) -> Result<Value, String>,
+{
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        if input.is_null() {
+            return json!({"error": null_error}).to_string();
+        }
+        // SAFETY: caller provides a valid NUL-terminated UTF-8 string.
+        let input = match unsafe { CStr::from_ptr(input) }.to_str() {
+            Ok(input) => input,
+            Err(error) => {
+                return json!({"error": format!("input is not UTF-8: {error}")}).to_string()
+            }
+        };
+        match operation(input) {
+            Ok(value) => value.to_string(),
+            Err(error) => json!({"error": error}).to_string(),
+        }
+    }))
+    .unwrap_or_else(|_| json!({"error":"Rust cache operation panicked"}).to_string());
+    CString::new(result)
+        .unwrap_or_else(|_| CString::new("{\"error\":\"invalid cache response\"}").unwrap())
         .into_raw()
 }
 

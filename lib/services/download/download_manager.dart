@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:PiliPlus/http/init.dart';
+import 'package:PiliPlus/http/rust_http_engine.dart';
 import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
@@ -39,13 +40,20 @@ class DownloadManager {
       received = 0;
     }
 
-    final sink = file.openWrite(
-      mode: received == 0 ? FileMode.writeOnly : FileMode.writeOnlyAppend,
-    );
+    final writer = RustHttpEngine.openFileWriter(path, append: received != 0);
+    final IOSink? sink = writer == null
+        ? file.openWrite(
+            mode: received == 0 ? FileMode.writeOnly : FileMode.writeOnlyAppend,
+          )
+        : null;
 
     Future<void> onError(Object e, {bool delete = false}) async {
       try {
-        await sink.close();
+        if (writer != null) {
+          writer.close();
+        } else {
+          await sink!.close();
+        }
       } catch (_) {}
       if (_status == DownloadStatus.downloading) {
         _status = DownloadStatus.failDownload;
@@ -83,7 +91,11 @@ class DownloadManager {
     int? last;
     try {
       await for (final chunk in data.stream) {
-        sink.add(chunk);
+        final written = writer?.write(chunk);
+        if (writer != null && written != true) {
+          throw FileSystemException('Failed to write download chunk', path);
+        }
+        sink?.add(chunk);
         received += chunk.length;
         final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         if (last != now) {
@@ -91,7 +103,13 @@ class DownloadManager {
           onReceiveProgress?.call(received, contentLength);
         }
       }
-      await sink.close();
+      if (writer != null) {
+        if (!writer.close()) {
+          throw FileSystemException('Failed to close downloaded file', path);
+        }
+      } else {
+        await sink!.close();
+      }
       _status = DownloadStatus.completed;
       onDone();
     } catch (e) {
