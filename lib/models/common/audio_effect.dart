@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-/// Built-in equalizer curves, ordered by [AudioEffectConfig.frequencies].
+/// Built-in EQ curves, ordered by [AudioEffectConfig.frequencies].
 enum AudioEffectPreset {
   off('关闭', <double>[0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
   concert('演唱会', <double>[4, 3, 2, 0, -1, -1, 0, 2, 3, 4]),
@@ -11,19 +11,16 @@ enum AudioEffectPreset {
   custom('自定义', null);
 
   const AudioEffectPreset(this.label, this.gains);
+
   final String label;
   final List<double>? gains;
 }
 
-/// Shared settings for the real-time audio DSP chain.
+/// Persisted equalizer configuration shared by all playback instances.
 class AudioEffectConfig {
   const AudioEffectConfig({
     this.preset = AudioEffectPreset.off,
     this.customGains = _flatGains,
-    this.bassGain = 0,
-    this.compressorEnabled = false,
-    this.compressorThreshold = -18,
-    this.compressorRatio = 3,
   });
 
   static const frequencies = <int>[
@@ -33,14 +30,10 @@ class AudioEffectConfig {
 
   final AudioEffectPreset preset;
   final List<double> customGains;
-  final double bassGain;
-  final bool compressorEnabled;
-  final double compressorThreshold;
-  final double compressorRatio;
 
   List<double> get gains => preset.gains ?? customGains;
 
-  /// EQ-only filter chain, kept for compatibility with existing callers.
+  /// Generate the mpv audio-filter chain for the selected EQ curve.
   String get filter {
     final filters = <String>[];
     for (var i = 0; i < frequencies.length; i++) {
@@ -53,29 +46,19 @@ class AudioEffectConfig {
     return filters.join(',');
   }
 
+  bool get needsPeakProtection => gains.any((gain) => gain > 0.5);
+
   AudioEffectConfig copyWith({
     AudioEffectPreset? preset,
     List<double>? customGains,
-    double? bassGain,
-    bool? compressorEnabled,
-    double? compressorThreshold,
-    double? compressorRatio,
   }) => AudioEffectConfig(
     preset: preset ?? this.preset,
     customGains: customGains ?? this.customGains,
-    bassGain: bassGain ?? this.bassGain,
-    compressorEnabled: compressorEnabled ?? this.compressorEnabled,
-    compressorThreshold: compressorThreshold ?? this.compressorThreshold,
-    compressorRatio: compressorRatio ?? this.compressorRatio,
   );
 
   Map<String, Object> toJson() => {
     'preset': preset.name,
     'custom': customGains,
-    'bassGain': bassGain,
-    'compressorEnabled': compressorEnabled,
-    'compressorThreshold': compressorThreshold,
-    'compressorRatio': compressorRatio,
   };
 
   factory AudioEffectConfig.fromJson(Object? raw) {
@@ -91,19 +74,9 @@ class AudioEffectConfig {
         (item) => item.name == raw['preset'],
         orElse: () => AudioEffectPreset.off,
       );
-      double number(String key, double fallback, double min, double max) {
-        final value = raw[key];
-        return value is num
-            ? value.toDouble().clamp(min, max).toDouble()
-            : fallback;
-      }
       return AudioEffectConfig(
         preset: preset,
         customGains: _normalizeGains(raw['custom']),
-        bassGain: number('bassGain', 0, -12, 12),
-        compressorEnabled: raw['compressorEnabled'] == true,
-        compressorThreshold: number('compressorThreshold', -18, -40, 0),
-        compressorRatio: number('compressorRatio', 3, 1, 20),
       );
     }
     return const AudioEffectConfig();
