@@ -1,5 +1,5 @@
 #[path = "../../audio_dsp/src/lib.rs"]
-mod audio_dsp;
+pub mod audio_dsp;
 
 mod danmaku;
 mod file_resource;
