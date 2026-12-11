@@ -77,7 +77,10 @@ mixin AudioEffectMixin {
     Volume? volume, {
     Map<String, String>? map,
   }) {
-    if (!enableAudioNormalization) return map;
+    if (!enableAudioNormalization ||
+        AudioEffectStore.instance.config.dynamicEnabled) {
+      return map;
+    }
     var audioNormalization = AudioNormalization.parse(volume, _param);
     if (audioNormalization.isEmpty) return map;
     audioNormalization = '"[aid1] $audioNormalization [ao]"';
