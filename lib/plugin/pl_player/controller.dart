@@ -179,7 +179,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   double get longPressSpeed => _longPressSpeed.value;
 
   /// [videoPlayerController] instance of Player
-  Player? get videoPlayerController => _videoPlayerController;
+  NativePlayer? get videoPlayerController => _videoPlayerController;
 
   /// [videoController] instance of Player
   VideoController? get videoController => _videoController;
