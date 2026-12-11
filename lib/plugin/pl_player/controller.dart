@@ -311,8 +311,8 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     final nativeapi.Size size;
     final nativeapi.Size minimumSize;
     final state = videoPlayerController!.state;
-    int width = state.width ?? 0;
-    int height = state.height ?? 0;
+    int width = state.width;
+    int height = state.height;
     if (width == 0) width = this.width ?? 16;
     if (height == 0) height = this.height ?? 9;
     final aspectRatio = width / height;
@@ -839,7 +839,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           ),
         ]);
       case SuperResolutionType.quality:
-        return pp.command([
+        return player.command([
           'change-list',
           'glsl-shaders',
           'set',
