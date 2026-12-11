@@ -77,7 +77,10 @@ mixin AudioEffectMixin {
     Volume? volume, {
     Map<String, String>? map,
   }) {
-    if (!enableAudioNormalization) return map;
+    if (!enableAudioNormalization ||
+        AudioEffectStore.instance.config.dynamicEnabled) {
+      return map;
+    }
     var audioNormalization = AudioNormalization.parse(volume, _param);
     if (audioNormalization.isEmpty) return map;
     audioNormalization = '"[aid1] $audioNormalization [ao]"';
@@ -113,19 +116,60 @@ mixin AudioEffectMixin {
     _applyAudioFilters().catchError((Object _) {});
   }
 
+  /// Build a real FFmpeg filter graph inside mpv's lavfi wrapper.
+  /// dynaudnorm analyzes rolling audio windows and continuously adjusts gain.
   Future<void> _applyAudioFilters() async {
     final player = _effectPlayer;
     if (player == null) return;
 
-    final equalizer = AudioEffectStore.instance.config.filter;
+    final config = AudioEffectStore.instance.config;
+    final filters = <String>[
+      if (config.filter.isNotEmpty) config.filter,
+      if (config.bassGain.abs() >= 0.5)
+        'bass=g=${config.bassGain.toStringAsFixed(1)}:f=100:w=0.5',
+    ];
+    final lavfi = <String>[];
+    if (config.compressorEnabled) {
+      final threshold = math.pow(10, config.compressorThreshold / 20);
+      lavfi.add(
+        'acompressor=threshold=${threshold.toStringAsFixed(5)}'
+        ':ratio=${config.compressorRatio.toStringAsFixed(1)}'
+        ':attack=20:release=250:makeup=1',
+      );
+    }
+    if (config.dynamicEnabled) {
+      // Three Linkwitz-Riley bands: bass (<180 Hz), body (180-4 kHz),
+      // and presence/treble (>4 kHz). Commas inside mcompand's points
+      // syntax are escaped for the FFmpeg filtergraph parser.
+      lavfi.add(
+        r"mcompand='0.01\,0.12 6 -80/-80\,-24/-18\,0/-3 180 | "
+        r"0.005\,0.10 6 -80/-80\,-20/-15\,0/-3 4000 | "
+        r"0.003\,0.06 6 -80/-80\,-18/-14\,0/-2 22000'",
+      );
+      lavfi.add(
+        'dynaudnorm=framelen=500:gausssize=31:peak=0.95'
+        ':maxgain=${math.pow(10, config.dynamicMaxGain / 20).toStringAsFixed(2)}'
+        ':targetrms=0.25:coupling=1:correctdc=1',
+      );
+    }
+
     final boost = _boostAf(_effectVolume);
-    final limiter =
-        boost ??
-        (equalizer.isEmpty ? null : 'alimiter=level_in=1:limit=1:level=0');
-    final chain = [
-      if (equalizer.isNotEmpty) equalizer,
-      ?limiter,
-    ].join(',');
+    if (boost != null) {
+      lavfi.add(
+        'alimiter=level_in=${_boostLinearGain(_effectVolume).toStringAsFixed(3)}'
+        ':limit=0.95:level=0',
+      );
+    } else if (config.dynamicEnabled ||
+        config.compressorEnabled ||
+        config.filter.isNotEmpty ||
+        config.bassGain > 0) {
+      lavfi.add('alimiter=limit=0.95:level=0');
+    }
+    if (lavfi.isNotEmpty) {
+      filters.add('lavfi=[${lavfi.join(',')}]');
+    }
+
+    final chain = filters.join(',');
     AudioEffectDebug.update(chain: chain, volume: _effectVolume);
     if (kDebugMode) {
       debugPrint(
@@ -137,11 +181,11 @@ mixin AudioEffectMixin {
     try {
       if (chain.isEmpty) {
         if (_afChain != null) {
-          player.setProperty('af', '');
+          await player.setProperty('af', '');
           _afChain = null;
         }
       } else if (_afChain != chain) {
-        player.setProperty('af', chain);
+        await player.setProperty('af', chain);
         _afChain = chain;
       }
       await player.setVolume(boost == null ? _effectVolume * 100 : 100);
@@ -149,6 +193,15 @@ mixin AudioEffectMixin {
       // The player may already have been disposed.
     }
   }
+
+  static double _boostLinearGain(double volume) {
+    if (volume <= 1) return 1;
+    final db = 30 * math.log(volume) / math.ln10;
+    return math.pow(10, db / 20).toDouble();
+  }
+
+  static String? _boostAf(double volume) =>
+      volume > 1 ? 'alimiter=limit=0.95:level=0' : null;
 
   /// Stops listening to global EQ changes. Call from controller disposal.
   void unbindAudioEffect() {
