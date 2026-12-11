@@ -824,10 +824,10 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         setting.put(SettingBoxKey.superResolutionType, type.index);
       }
     }
-    pp ??= _videoPlayerController!;
+    final player = pp ?? _videoPlayerController!;
     switch (type) {
       case SuperResolutionType.disable:
-        return pp.command(const ['change-list', 'glsl-shaders', 'clr', '']);
+        return player.command(const ['change-list', 'glsl-shaders', 'clr', '']);
       case SuperResolutionType.efficiency:
         return pp.command([
           'change-list',
