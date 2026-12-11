@@ -117,14 +117,15 @@ mixin AudioEffectMixin {
     final player = _effectPlayer;
     if (player == null) return;
 
-    final equalizer = AudioEffectStore.instance.config.filter;
+    final config = AudioEffectStore.instance.config;
     final boost = _boostAf(_effectVolume);
-    final limiter =
-        boost ??
-        (equalizer.isEmpty ? null : 'alimiter=level_in=1:limit=1:level=0');
     final chain = [
-      if (equalizer.isNotEmpty) equalizer,
-      ?limiter,
+      if (config.filter.isNotEmpty) config.filter,
+      if (config.bassGain.abs() >= 0.5)
+        'bass=g=${config.bassGain.toStringAsFixed(1)}:f=100:w=0.5',
+      if (config.compressorEnabled)
+        'acompressor=threshold=${config.compressorThreshold.toStringAsFixed(1)}dB:ratio=${config.compressorRatio.toStringAsFixed(1)}:attack=20:release=250:makeup=1',
+      if (boost != null) boost,
     ].join(',');
     AudioEffectDebug.update(chain: chain, volume: _effectVolume);
     if (kDebugMode) {
