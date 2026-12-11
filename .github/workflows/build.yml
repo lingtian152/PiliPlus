@@ -50,6 +50,7 @@ on:
             - main
         paths:
             - "rust/http_engine/**"
+            - "rust/audio_dsp/**"
             - "lib/http/rust_http_engine.dart"
             - "lib/http/video.dart"
             - "lib/models/common/audio_effect.dart"
