@@ -5,7 +5,7 @@ import 'package:PiliPlus/models/video/play/url.dart' show Volume;
 import 'package:PiliPlus/utils/audio_effect_store.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
-import 'package:media_kit/media_kit.dart' show Player;
+import 'package:media_kit/media_kit.dart' show NativePlayer;
 
 enum AudioNormalization {
   disable('禁用'),
@@ -68,7 +68,7 @@ mixin AudioEffectMixin {
 
   static const _kNormalizationKey = 'lavfi-complex';
 
-  Player? _effectPlayer;
+  NativePlayer? _effectPlayer;
   double _effectVolume = 1.0;
   String? _afChain;
   bool _effectListenerAttached = false;
@@ -92,7 +92,7 @@ mixin AudioEffectMixin {
   ///
   /// Android routes EQ gains through media-kit to mpv's `pili_eq` PCM filter;
   /// the existing volume-normalization path remains separate.
-  Future<void> setVolumeCapped(Player? player, double volume) async {
+  Future<void> setVolumeCapped(NativePlayer? player, double volume) async {
     assert(volume >= 0);
     if (player == null) return;
 
