@@ -45,6 +45,13 @@ class AudioEffectStore extends ChangeNotifier {
     _config.copyWith(bassGain: value.clamp(-12.0, 12.0).toDouble()),
   );
 
+  void setDynamicEnabled(bool value) =>
+      _update(_config.copyWith(dynamicEnabled: value));
+
+  void setDynamicMaxGain(double value) => _update(
+    _config.copyWith(dynamicMaxGain: value.clamp(0.0, 18.0).toDouble()),
+  );
+
   void setCompressorEnabled(bool value) =>
       _update(_config.copyWith(compressorEnabled: value));
 
