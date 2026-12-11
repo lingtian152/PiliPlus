@@ -25,3 +25,26 @@ property alone would not constitute native PCM DSP.
 
 The existing Android loudness-normalization path remains separate. No
 compressor, adaptive loudness, or automatic gain control is included.
+
+## Linking from a native player
+
+The application Rust cdylib includes this source module directly from
+`rust/http_engine/src/lib.rs`. This keeps the DSP symbols in the already
+packaged `libpiliplus_http_engine.so` / `piliplus_http_engine.dll`, rather
+than introducing a second runtime library. The C declarations are in
+`include/pili_audio_dsp.h`.
+
+A native mpv audio filter can link against this ABI and own one
+`AudioDsp` handle per filter instance. It must pass decoded interleaved
+`f32` PCM, keep calls serialized on the audio thread, and destroy the handle
+only after the callback is quiescent. The filter must convert planar or
+integer PCM to interleaved f32 and convert back if required by the selected
+mpv audio format.
+
+**This commit only exports and packages the DSP ABI. It does not yet install
+an mpv audio filter or route live playback PCM through it.** That final step
+requires changes in the custom media-kit/libmpv source and its native build
+pipeline. The currently configured media-kit fork is
+`My-Responsitories/media-kit`; the active GitHub connection has read-only
+permissions for that repository, so those upstream integration changes cannot
+be pushed from this session.
