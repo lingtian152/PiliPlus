@@ -110,7 +110,7 @@ impl DspState {
 
     fn process(&mut self, requested: &[AtomicU32; BANDS], revision: &AtomicUsize,
         pcm: &mut [f32]) -> bool {
-        if pcm.len() % self.channels != 0 { return false; }
+        if !pcm.len().is_multiple_of(self.channels) { return false; }
         self.refresh_targets(requested, revision);
         let frames = pcm.len() / self.channels;
         if frames == 0 { return true; }
