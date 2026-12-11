@@ -148,7 +148,7 @@ mixin AudioEffectMixin {
 
     try {
       if (_afChain != chain) {
-        await player.setProperty('af', chain);
+        await player.setAudioFilter(chain);
         _afChain = chain;
       }
       if (nativeEq) {
