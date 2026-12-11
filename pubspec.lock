@@ -1169,7 +1169,7 @@ packages:
     description:
       path: media_kit
       ref: feat/piliplus-native-eq-control
-      resolved-ref: "ab08da10f3bc04c55a22cc9bdbc98abc650f1fff"
+      resolved-ref: "fc816ecc1933f7c4c91d2bc97ba8569c9312a98b"
       url: "https://github.com/lingtian152/media-kit.git"
     source: git
     version: "1.1.11"
@@ -1178,7 +1178,7 @@ packages:
     description:
       path: "libs/android/media_kit_libs_android_video"
       ref: feat/piliplus-native-eq-control
-      resolved-ref: "ab08da10f3bc04c55a22cc9bdbc98abc650f1fff"
+      resolved-ref: "fc816ecc1933f7c4c91d2bc97ba8569c9312a98b"
       url: "https://github.com/lingtian152/media-kit.git"
     source: git
     version: "1.3.7"
