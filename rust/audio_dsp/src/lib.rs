@@ -3,7 +3,8 @@
 
 use std::{
     cell::UnsafeCell,
-    sync::atomic::{AtomicU32, AtomicUsize, Ordering},
+    hint::spin_loop,
+    sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering},
 };
 
 const BANDS: usize = 10;
@@ -78,11 +79,53 @@ struct DspState {
 pub struct AudioDsp {
     requested: [AtomicU32; BANDS],
     revision: AtomicUsize,
+    processing: AtomicBool,
+    updating: AtomicBool,
     state: UnsafeCell<DspState>,
 }
 
-// SAFETY: the only cross-thread mutable fields are atomics. DspState is accessed
-// by one serialized audio-processing thread; control threads only touch atomics.
+/// Non-blocking exclusive access to the single-threaded DSP state.
+/// Concurrent audio callbacks fail open instead of racing through `UnsafeCell`.
+struct ProcessingGuard<'a>(&'a AtomicBool);
+
+/// Serializes control-thread gain writers; audio processing never waits on it.
+struct UpdateGuard<'a>(&'a AtomicBool);
+
+impl<'a> ProcessingGuard<'a> {
+    fn try_acquire(flag: &'a AtomicBool) -> Option<Self> {
+        flag.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .ok()
+            .map(|_| Self(flag))
+    }
+}
+
+impl<'a> UpdateGuard<'a> {
+    fn acquire(flag: &'a AtomicBool) -> Self {
+        while flag
+            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            spin_loop();
+        }
+        Self(flag)
+    }
+}
+
+impl Drop for UpdateGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+impl Drop for ProcessingGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+// SAFETY: control threads only touch atomics. The processing flag grants one
+// audio callback exclusive access to DspState; gain writers publish coherent
+// snapshots through the revision sequence and never touch DspState directly.
 unsafe impl Send for AudioDsp {}
 unsafe impl Sync for AudioDsp {}
 
@@ -103,6 +146,8 @@ impl AudioDsp {
         Some(Self {
             requested: std::array::from_fn(|_| AtomicU32::new(0.0_f32.to_bits())),
             revision: AtomicUsize::new(0),
+            processing: AtomicBool::new(false),
+            updating: AtomicBool::new(false),
             state: UnsafeCell::new(DspState {
                 sample_rate: sample_rate as f32,
                 channels: channels as usize,
@@ -118,6 +163,9 @@ impl AudioDsp {
         if gains.len() != BANDS {
             return false;
         }
+
+        let _update = UpdateGuard::acquire(&self.updating);
+        self.revision.fetch_add(1, Ordering::AcqRel);
 
         for (slot, gain) in self.requested.iter().zip(gains.iter().copied()) {
             let safe = if gain.is_finite() {
@@ -140,18 +188,25 @@ impl DspState {
         requested: &[AtomicU32; BANDS],
         revision: &AtomicUsize,
     ) {
-        let revision = revision.load(Ordering::Acquire);
-        if revision == self.seen_revision {
+        let observed_revision = revision.load(Ordering::Acquire);
+        // Odd revisions mean a control thread is currently publishing gains.
+        if observed_revision == self.seen_revision || observed_revision & 1 != 0 {
             return;
         }
 
+        let mut target = [Coefficients::default(); BANDS];
         for band in 0..BANDS {
             let gain = f32::from_bits(requested[band].load(Ordering::Relaxed));
-            self.target[band] =
-                Coefficients::peaking(self.sample_rate, FREQUENCIES[band], gain);
+            target[band] = Coefficients::peaking(self.sample_rate, FREQUENCIES[band], gain);
         }
 
-        self.seen_revision = revision;
+        // Do not publish a torn snapshot if a writer started during the read.
+        if revision.load(Ordering::Acquire) != observed_revision {
+            return;
+        }
+
+        self.target = target;
+        self.seen_revision = observed_revision;
     }
 
     fn process(
@@ -252,6 +307,12 @@ pub unsafe extern "C" fn pili_audio_dsp_process(
     if frames == 0 {
         return true;
     }
+
+    // Never block the real-time audio thread. If mpv invokes this filter
+    // concurrently, leave the frame untouched so the caller can bypass EQ.
+    let Some(_processing) = ProcessingGuard::try_acquire(&dsp.processing) else {
+        return false;
+    };
 
     let state = unsafe { &mut *dsp.state.get() };
     if frames > usize::MAX / state.channels {
@@ -355,6 +416,22 @@ mod tests {
             pili_audio_dsp_destroy(handle);
             pili_audio_dsp_destroy(null);
         }
+    }
+
+    #[test]
+    fn concurrent_processing_is_rejected_without_mutating_pcm() {
+        let handle = pili_audio_dsp_create(48_000, 2);
+        assert!(!handle.is_null());
+        let dsp = unsafe { &*handle };
+        dsp.processing.store(true, Ordering::Relaxed);
+
+        let mut pcm = [0.25_f32, -0.25];
+        let original = pcm;
+        assert!(!unsafe { pili_audio_dsp_process(handle, pcm.as_mut_ptr(), 1) });
+        assert_eq!(pcm, original);
+
+        dsp.processing.store(false, Ordering::Relaxed);
+        unsafe { pili_audio_dsp_destroy(handle) };
     }
 
     #[test]
