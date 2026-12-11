@@ -829,7 +829,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       case SuperResolutionType.disable:
         return player.command(const ['change-list', 'glsl-shaders', 'clr', '']);
       case SuperResolutionType.efficiency:
-        return pp.command([
+        return player.command([
           'change-list',
           'glsl-shaders',
           'set',
@@ -891,7 +891,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       player.setProperty('force-window', 'no');
     }
 
-    player.setMediaHeader(userAgent: BrowserUa.pc, referer: HttpString.baseUrl);
+    await player.setMediaHeader(userAgent: BrowserUa.pc, referer: HttpString.baseUrl);
 
     _startListeners(player);
 
