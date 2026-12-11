@@ -12,7 +12,7 @@ on:
             signed_release:
                 description: "Build signed Android release APKs"
                 required: false
-                default: false
+                default: true
                 type: boolean
 
             build_ios:
