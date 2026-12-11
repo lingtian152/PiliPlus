@@ -154,6 +154,12 @@ mixin AudioEffectMixin {
       if (nativeEq) {
         await player.setAudioEqualizer(config.gains);
       }
+    } on Object {
+      // The player may already have been disposed or the custom filter may be
+      // unavailable in an upstream libmpv build.
+    }
+
+    try {
       await player.setVolume(boost == null ? _effectVolume * 100 : 100);
     } on Object {
       // The player may already have been disposed.
