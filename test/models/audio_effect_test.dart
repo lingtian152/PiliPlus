@@ -34,6 +34,8 @@ void main() {
         'compressorRatio': 40,
       });
       expect(config.bassGain, 12);
+      expect(config.dynamicEnabled, isTrue);
+      expect(config.dynamicMaxGain, 18);
       expect(config.compressorEnabled, isTrue);
       expect(config.compressorThreshold, -40);
       expect(config.compressorRatio, 20);
@@ -44,6 +46,8 @@ void main() {
         preset: AudioEffectPreset.custom,
         customGains: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
         bassGain: 4.5,
+        dynamicEnabled: true,
+        dynamicMaxGain: 8,
         compressorEnabled: true,
         compressorThreshold: -22,
         compressorRatio: 4,
@@ -52,6 +56,8 @@ void main() {
       expect(restored.preset, AudioEffectPreset.custom);
       expect(restored.customGains, config.customGains);
       expect(restored.bassGain, 4.5);
+      expect(restored.dynamicEnabled, isTrue);
+      expect(restored.dynamicMaxGain, 8);
       expect(restored.compressorEnabled, isTrue);
       expect(restored.compressorThreshold, -22);
       expect(restored.compressorRatio, 4);
@@ -64,6 +70,7 @@ void main() {
       });
       expect(restored.preset, AudioEffectPreset.vocal);
       expect(restored.bassGain, 0);
+      expect(restored.dynamicEnabled, isTrue);
       expect(restored.compressorEnabled, isFalse);
     });
   });
@@ -79,12 +86,9 @@ void main() {
       expect(restored.customGains, config.customGains);
     });
 
-    test('falls back to flat for invalid data', () {
-      expect(
-        AudioEffectConfig.fromJson('not-json').preset,
-        AudioEffectPreset.off,
-      );
-      expect(AudioEffectConfig.fromJson(null).preset, AudioEffectPreset.off);
+    test('falls back to adaptive defaults for invalid data', () {
+      expect(AudioEffectConfig.fromJson('not-json').dynamicEnabled, isTrue);
+      expect(AudioEffectConfig.fromJson(null).dynamicEnabled, isTrue);
     });
   });
 }
