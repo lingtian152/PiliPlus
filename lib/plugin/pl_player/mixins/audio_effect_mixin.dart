@@ -142,9 +142,9 @@ mixin AudioEffectMixin {
       // and presence/treble (>4 kHz). Commas inside mcompand's points
       // syntax are escaped for the FFmpeg filtergraph parser.
       lavfi.add(
-        r"mcompand='0.01\\,0.12 6 -80/-80\\,-24/-18\\,0/-3 180 | "
-        r"0.005\\,0.10 6 -80/-80\\,-20/-15\\,0/-3 4000 | "
-        r"0.003\\,0.06 6 -80/-80\\,-18/-14\\,0/-2 22000'",
+        r"mcompand='0.01\,0.12 6 -80/-80\,-24/-18\,0/-3 180 | "
+        r"0.005\,0.10 6 -80/-80\,-20/-15\,0/-3 4000 | "
+        r"0.003\,0.06 6 -80/-80\,-18/-14\,0/-2 22000'",
       );
       lavfi.add(
         'dynaudnorm=framelen=500:gausssize=31:peak=0.95'
