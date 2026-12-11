@@ -125,7 +125,10 @@ mixin AudioEffectMixin {
         'bass=g=${config.bassGain.toStringAsFixed(1)}:f=100:w=0.5',
       if (config.compressorEnabled)
         'acompressor=threshold=${config.compressorThreshold.toStringAsFixed(1)}dB:ratio=${config.compressorRatio.toStringAsFixed(1)}:attack=20:release=250:makeup=1',
-      if (boost != null) boost,
+      if (boost != null)
+        boost
+      else if (config.filter.isNotEmpty || config.bassGain > 0)
+        'alimiter=level_in=1:limit=1:level=0',
     ].join(',');
     AudioEffectDebug.update(chain: chain, volume: _effectVolume);
     if (kDebugMode) {
