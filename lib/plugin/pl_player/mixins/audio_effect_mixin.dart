@@ -88,11 +88,10 @@ mixin AudioEffectMixin {
     return {_kNormalizationKey: audioNormalization};
   }
 
-  /// Applies the selected EQ and the >100% volume limiter to [player].
+  /// Applies the native Rust EQ and the existing >100% volume limiter.
   ///
-  /// Both live in mpv's `af` chain, so they are rebuilt as one filter string:
-  /// `equalizer=...,alimiter=...`. Calling this again with a different volume
-  /// only updates the filter when the chain actually changes.
+  /// Android routes EQ gains through media-kit to mpv's `pili_eq` PCM filter;
+  /// the existing volume-normalization path remains separate.
   Future<void> setVolumeCapped(Player? player, double volume) async {
     assert(volume >= 0);
     if (player == null) return;
