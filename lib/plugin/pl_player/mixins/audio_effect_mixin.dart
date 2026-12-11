@@ -148,7 +148,7 @@ mixin AudioEffectMixin {
       );
       lavfi.add(
         'dynaudnorm=framelen=500:gausssize=31:peak=0.95'
-        ':maxgain=${config.dynamicMaxGain.toStringAsFixed(1)}'
+        ':maxgain=${math.pow(10, config.dynamicMaxGain / 20).toStringAsFixed(2)}'
         ':targetrms=0.25:coupling=1:correctdc=1',
       );
     }
