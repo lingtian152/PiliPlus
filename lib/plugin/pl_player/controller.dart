@@ -891,7 +891,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       player.setProperty('force-window', 'no');
     }
 
-    await player.setMediaHeader(userAgent: BrowserUa.pc, referer: HttpString.baseUrl);
+    player.setMediaHeader(userAgent: BrowserUa.pc, referer: HttpString.baseUrl);
 
     _startListeners(player);
 
@@ -1902,7 +1902,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     if (_screenshotState > 0) return;
     _screenshotState = 1;
     SmartDialog.showToast('截图中');
-    final image = await videoPlayerController?.screenshot(format: 'image/png');
+    final image = await videoPlayerController?.screenshot();
     if (image != null) {
       SmartDialog.showToast('点击弹窗或按 Enter 保存截图');
       await showDialog(
@@ -1912,13 +1912,18 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           Future<void> save() async {
             if (_screenshotState > 1) return;
             _screenshotState = 2;
-            final time = DurationUtils.formatDuration(
-              positionInMilliseconds / 1000,
-            ).replaceAll(':', '-');
-            ImageUtils.saveByteImg(
-              bytes: image,
-              fileName: 'screenshot_${cid}_$time',
-            );
+            final bytes = await image.toByteData(format: .png);
+            if (bytes != null) {
+              final time = DurationUtils.formatDuration(
+                positionInMilliseconds / 1000,
+              ).replaceAll(':', '-');
+              ImageUtils.saveByteImg(
+                bytes: bytes.buffer.asUint8List(),
+                fileName: 'screenshot_${cid}_$time',
+              );
+            } else {
+              SmartDialog.showToast('保存失败');
+            }
             Get.back();
           }
 
@@ -1953,7 +1958,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(5),
-                        child: Image.memory(image),
+                        child: RawImage(image: image),
                       ),
                     ),
                   ),
@@ -1963,6 +1968,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           );
         },
       );
+      image.dispose();
     } else {
       SmartDialog.showToast('截图失败');
     }
