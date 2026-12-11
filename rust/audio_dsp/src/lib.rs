@@ -227,7 +227,9 @@ pub unsafe extern "C" fn pili_audio_dsp_process(
         return false;
     }
     let dsp = unsafe { &*handle };
-    if frames == 0 { return true; }
+    if frames == 0 {
+        return true;
+    }
     let state = unsafe { &mut *dsp.state.get() };
     if frames > usize::MAX / state.channels {
         return false;
