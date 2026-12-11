@@ -41,7 +41,7 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
       children: [
         Row(
           children: [
-            Text('音频处理引擎', style: theme.textTheme.titleMedium),
+            Text('智能动态音频引擎', style: theme.textTheme.titleMedium),
             const Spacer(),
             TextButton(
               onPressed: () {
@@ -53,9 +53,31 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
           ],
         ),
         Text(
-          '实时 DSP 音频链：均衡器、低音增强、动态压缩和音量限幅。',
+          '实时分析音频窗口，自动调整响度；可叠加压缩、均衡和峰值保护。',
           style: TextStyle(color: theme.colorScheme.outline),
         ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('智能动态响度'),
+          subtitle: const Text('实时分析短时音频电平，自动补偿音量变化'),
+          value: _config.dynamicEnabled,
+          onChanged: (value) {
+            _store.setDynamicEnabled(value);
+            _apply(_store.config);
+          },
+        ),
+        if (_config.dynamicEnabled)
+          _ValueSlider(
+            label: '自动增益范围',
+            value: _config.dynamicMaxGain,
+            min: 0,
+            max: 18,
+            suffix: 'dB',
+            onChanged: (value) {
+              _store.setDynamicMaxGain(value);
+              _apply(_store.config);
+            },
+          ),
         const SizedBox(height: 18),
         Text('均衡器预设', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
