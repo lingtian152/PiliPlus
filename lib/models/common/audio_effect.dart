@@ -20,10 +20,6 @@ class AudioEffectConfig {
   const AudioEffectConfig({
     this.preset = AudioEffectPreset.off,
     this.customGains = _flatGains,
-    this.bassGain = 0,
-    this.compressorEnabled = false,
-    this.compressorThreshold = -18,
-    this.compressorRatio = 3,
   });
 
   static const frequencies = <int>[
@@ -33,10 +29,6 @@ class AudioEffectConfig {
 
   final AudioEffectPreset preset;
   final List<double> customGains;
-  final double bassGain;
-  final bool compressorEnabled;
-  final double compressorThreshold;
-  final double compressorRatio;
 
   List<double> get gains => preset.gains ?? customGains;
 
@@ -56,26 +48,14 @@ class AudioEffectConfig {
   AudioEffectConfig copyWith({
     AudioEffectPreset? preset,
     List<double>? customGains,
-    double? bassGain,
-    bool? compressorEnabled,
-    double? compressorThreshold,
-    double? compressorRatio,
   }) => AudioEffectConfig(
     preset: preset ?? this.preset,
     customGains: customGains ?? this.customGains,
-    bassGain: bassGain ?? this.bassGain,
-    compressorEnabled: compressorEnabled ?? this.compressorEnabled,
-    compressorThreshold: compressorThreshold ?? this.compressorThreshold,
-    compressorRatio: compressorRatio ?? this.compressorRatio,
   );
 
   Map<String, Object> toJson() => {
     'preset': preset.name,
     'custom': customGains,
-    'bassGain': bassGain,
-    'compressorEnabled': compressorEnabled,
-    'compressorThreshold': compressorThreshold,
-    'compressorRatio': compressorRatio,
   };
 
   factory AudioEffectConfig.fromJson(Object? raw) {
@@ -91,19 +71,9 @@ class AudioEffectConfig {
         (item) => item.name == raw['preset'],
         orElse: () => AudioEffectPreset.off,
       );
-      double number(String key, double fallback, double min, double max) {
-        final value = raw[key];
-        return value is num
-            ? value.toDouble().clamp(min, max).toDouble()
-            : fallback;
-      }
       return AudioEffectConfig(
         preset: preset,
         customGains: _normalizeGains(raw['custom']),
-        bassGain: number('bassGain', 0, -12, 12),
-        compressorEnabled: raw['compressorEnabled'] == true,
-        compressorThreshold: number('compressorThreshold', -18, -40, 0),
-        compressorRatio: number('compressorRatio', 3, 1, 20),
       );
     }
     return const AudioEffectConfig();
