@@ -113,42 +113,32 @@ mixin AudioEffectMixin {
     _applyAudioFilters().catchError((Object _) {});
   }
 
-  /// Build the real-time EQ, bass, compressor and limiter filter chain.
+  /// Route the ten EQ bands to Rust's native PCM filter on Android.
+  /// Existing normalization via lavfi-complex remains an independent path.
   Future<void> _applyAudioFilters() async {
     final player = _effectPlayer;
     if (player == null) return;
 
     final config = AudioEffectStore.instance.config;
+    final nativeEq = Platform.isAndroid;
     final filters = <String>[
-      if (config.filter.isNotEmpty) config.filter,
-      if (config.bassGain.abs() >= 0.5)
-        'bass=g=${config.bassGain.toStringAsFixed(1)}:f=100:w=0.5',
+      if (!nativeEq && config.filter.isNotEmpty) config.filter,
     ];
     final lavfi = <String>[];
-    if (config.compressorEnabled) {
-      final threshold = math.pow(10, config.compressorThreshold / 20);
-      lavfi.add(
-        'acompressor=threshold=${threshold.toStringAsFixed(5)}'
-        ':ratio=${config.compressorRatio.toStringAsFixed(1)}'
-        ':attack=20:release=250:makeup=1',
-      );
-    }
     final boost = _boostAf(_effectVolume);
     if (boost != null) {
       lavfi.add(
         'alimiter=level_in=${_boostLinearGain(_effectVolume).toStringAsFixed(3)}'
         ':limit=0.95:level=0',
       );
-    } else if (config.compressorEnabled ||
-        config.filter.isNotEmpty ||
-        config.bassGain > 0) {
-      lavfi.add('alimiter=limit=0.95:level=0');
     }
     if (lavfi.isNotEmpty) {
       filters.add('lavfi=[${lavfi.join(',')}]');
     }
 
-    final chain = filters.join(',');
+    final chain = nativeEq
+        ? ['pili_eq', ...filters].join(',')
+        : filters.join(',');
     AudioEffectDebug.update(chain: chain, volume: _effectVolume);
     if (kDebugMode) {
       debugPrint(
@@ -158,14 +148,12 @@ mixin AudioEffectMixin {
     }
 
     try {
-      if (chain.isEmpty) {
-        if (_afChain != null) {
-          player.setProperty('af', '');
-          _afChain = null;
-        }
-      } else if (_afChain != chain) {
-        player.setProperty('af', chain);
+      if (_afChain != chain) {
+        await player.setProperty('af', chain);
         _afChain = chain;
+      }
+      if (nativeEq) {
+        await player.setAudioEqualizer(config.gains);
       }
       await player.setVolume(boost == null ? _effectVolume * 100 : 100);
     } on Object {
