@@ -1,3 +1,6 @@
+#[path = "../../audio_dsp/src/lib.rs"]
+pub mod audio_dsp;
+
 mod danmaku;
 mod file_resource;
 mod resource_cache;

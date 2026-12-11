@@ -173,3 +173,17 @@ settings, cancellation and download handling. Those behaviors need explicit
 Rust equivalents and integration tests before individual request categories
 are migrated. Media playback requests issued internally by mpv are separate
 from the Dart API request layer.
+
+## Native PCM DSP
+
+`rust/audio_dsp` contains the real-time 10-band PCM EQ core. The
+`piliplus_http_engine` cdylib compiles that module into the same shared library
+already packaged for Android, Windows and Linux, exposing
+`pili_audio_dsp_create`, `pili_audio_dsp_set_gains`,
+`pili_audio_dsp_process` and `pili_audio_dsp_destroy`. Native player code
+can use the C declarations in `rust/audio_dsp/include/pili_audio_dsp.h`.
+
+This is the native ABI/build integration stage, not yet end-to-end playback
+integration: the custom media-kit/libmpv audio-filter chain still needs to
+instantiate the DSP handle and pass decoded PCM through it. Until that native
+filter lands and is tested, normal playback remains unchanged.

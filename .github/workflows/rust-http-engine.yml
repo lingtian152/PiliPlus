@@ -12,6 +12,7 @@ on:
       - main
     paths:
       - "rust/http_engine/**"
+      - "rust/audio_dsp/**"
       - ".github/workflows/rust-http-engine.yml"
 
 jobs:
