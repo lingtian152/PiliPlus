@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - feat/native-rust-pcm-eq-playback
     paths:
       - "lib/http/rust_http_engine.dart"
       - "lib/http/video.dart"
