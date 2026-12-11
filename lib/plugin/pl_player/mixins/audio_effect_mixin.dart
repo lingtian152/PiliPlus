@@ -72,36 +72,41 @@ mixin AudioEffectMixin {
   double _effectVolume = 1.0;
   String? _afChain;
   bool _effectListenerAttached = false;
+  int _playerGeneration = 0;
+  Future<void> _applyQueue = Future<void>.value();
 
+  /// Keep the existing Android loudness-normalization path separate from EQ.
   Map<String, String>? audioFilterExtras(
     Volume? volume, {
     Map<String, String>? map,
   }) {
     if (!enableAudioNormalization) return map;
-    var audioNormalization = AudioNormalization.parse(volume, _param);
+    final audioNormalization = AudioNormalization.parse(volume, _param);
     if (audioNormalization.isEmpty) return map;
-    audioNormalization = '"[aid1] $audioNormalization [ao]"';
+    final filter = '"[aid1] $audioNormalization [ao]"';
     if (map != null) {
-      map[_kNormalizationKey] = audioNormalization;
+      map[_kNormalizationKey] = filter;
       return map;
     }
-    return {_kNormalizationKey: audioNormalization};
+    return {_kNormalizationKey: filter};
   }
 
-  /// Applies the selected EQ and the >100% volume limiter to [player].
+  /// Bind the active playback instance and apply the shared EQ configuration.
   ///
-  /// Both live in mpv's `af` chain, so they are rebuilt as one filter string:
-  /// `equalizer=...,alimiter=...`. Calling this again with a different volume
-  /// only updates the filter when the chain actually changes.
+  /// EQ and peak protection are installed as one mpv `af` chain. Updates are
+  /// serialized so a slower previous update cannot overwrite a newer slider
+  /// value.
   Future<void> setVolumeCapped(Player? player, double volume) async {
-    assert(volume >= 0);
-    if (player == null) return;
+    if (player == null || !volume.isFinite) return;
 
+    final safeVolume = volume.clamp(0.0, 10.0).toDouble();
     if (!identical(_effectPlayer, player)) {
       _effectPlayer = player;
       _afChain = null;
+      _playerGeneration++;
     }
-    _effectVolume = volume;
+    _effectVolume = safeVolume;
+
     if (!_effectListenerAttached) {
       AudioEffectStore.instance.addListener(_onAudioEffectChanged);
       _effectListenerAttached = true;
@@ -113,90 +118,71 @@ mixin AudioEffectMixin {
     _applyAudioFilters().catchError((Object _) {});
   }
 
-  /// Build the real-time EQ, bass, compressor and limiter filter chain.
-  Future<void> _applyAudioFilters() async {
+  Future<void> _applyAudioFilters() {
     final player = _effectPlayer;
-    if (player == null) return;
+    if (player == null) return Future<void>.value();
 
+    final generation = _playerGeneration;
     final config = AudioEffectStore.instance.config;
+    final volume = _effectVolume;
+    final eq = config.filter;
+    final needsLimiter = volume > 1.0 || config.needsPeakProtection;
     final filters = <String>[
-      if (config.filter.isNotEmpty) config.filter,
-      if (config.bassGain.abs() >= 0.5)
-        'bass=g=${config.bassGain.toStringAsFixed(1)}:f=100:w=0.5',
+      if (eq.isNotEmpty) eq,
+      if (needsLimiter) _buildLimiter(volume),
     ];
-    final lavfi = <String>[];
-    if (config.compressorEnabled) {
-      final threshold = math.pow(10, config.compressorThreshold / 20);
-      lavfi.add(
-        'acompressor=threshold=${threshold.toStringAsFixed(5)}'
-        ':ratio=${config.compressorRatio.toStringAsFixed(1)}'
-        ':attack=20:release=250:makeup=1',
-      );
-    }
-    final boost = _boostAf(_effectVolume);
-    if (boost != null) {
-      lavfi.add(
-        'alimiter=level_in=${_boostLinearGain(_effectVolume).toStringAsFixed(3)}'
-        ':limit=0.95:level=0',
-      );
-    } else if (config.compressorEnabled ||
-        config.filter.isNotEmpty ||
-        config.bassGain > 0) {
-      lavfi.add('alimiter=limit=0.95:level=0');
-    }
-    if (lavfi.isNotEmpty) {
-      filters.add('lavfi=[${lavfi.join(',')}]');
-    }
-
     final chain = filters.join(',');
-    AudioEffectDebug.update(chain: chain, volume: _effectVolume);
+
+    AudioEffectDebug.update(chain: chain, volume: volume);
     if (kDebugMode) {
       debugPrint(
-        '[AudioEffect] af=$chain volume=${_effectVolume.toStringAsFixed(2)} '
+        '[AudioEffect] af=$chain volume=${volume.toStringAsFixed(2)} '
         'normalization=${Pref.audioNormalization}',
       );
     }
 
-    try {
-      if (chain.isEmpty) {
-        if (_afChain != null) {
-          player.setProperty('af', '');
-          _afChain = null;
-        }
-      } else if (_afChain != chain) {
-        player.setProperty('af', chain);
-        _afChain = chain;
+    final operation = _applyQueue.then((_) async {
+      if (!identical(_effectPlayer, player) ||
+          generation != _playerGeneration) {
+        return;
       }
-      await player.setVolume(boost == null ? _effectVolume * 100 : 100);
-    } on Object {
-      // The player may already have been disposed.
-    }
+      try {
+        if (_afChain != chain) {
+          await player.setProperty('af', chain);
+          if (!identical(_effectPlayer, player) ||
+              generation != _playerGeneration) {
+            return;
+          }
+          _afChain = chain;
+        }
+        await player.setVolume(volume > 1.0 ? 100 : volume * 100);
+      } on Object {
+        // The player may have been disposed while an update was in flight.
+        _afChain = null;
+      }
+    });
+
+    _applyQueue = operation.catchError((Object _) {});
+    return operation;
   }
 
-  static double _boostLinearGain(double volume) {
-    if (volume <= 1) return 1;
-    final db = 30 * math.log(volume) / math.ln10;
-    return math.pow(10, db / 20).toDouble();
+  /// Compensate for mpv's volume curve before limiting peaks above 100%.
+  static String _buildLimiter(double volume) {
+    final inputGain = volume > 1.0
+        ? math.pow(volume, 3).toDouble()
+        : 1.0;
+    return 'alimiter=level_in=${inputGain.toStringAsFixed(3)}'
+        ':limit=0.95:level=0';
   }
 
-  /// Stops listening to global EQ changes. Call from controller disposal.
+  /// Stop listening to global EQ changes when the owning controller is disposed.
   void unbindAudioEffect() {
     if (_effectListenerAttached) {
       AudioEffectStore.instance.removeListener(_onAudioEffectChanged);
       _effectListenerAttached = false;
     }
+    _playerGeneration++;
     _effectPlayer = null;
     _afChain = null;
-  }
-
-  /// [volume] > 1.0 时返回防削波的增益滤镜串，否则返回 null。
-  ///
-  /// level=0 关闭 alimiter 的自动电平（不做归一化），limit=1 即 0dBFS。
-  static String? _boostAf(double volume) {
-    if (volume <= 1.0) return null;
-    // mpv 的音量是三次方曲线：gain = v^3
-    final db = (60 * math.log(volume) / math.ln10).round() / 2;
-    final gain = math.pow(10, db / 20).toDouble();
-    return 'alimiter=level_in=${gain.toStringAsFixed(3)}:limit=1:level=0';
   }
 }
