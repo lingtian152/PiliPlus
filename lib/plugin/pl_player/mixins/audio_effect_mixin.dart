@@ -141,16 +141,23 @@ mixin AudioEffectMixin {
       );
     }
     if (config.dynamicEnabled) {
-      final maxGain =
-          math.pow(10, config.dynamicMaxGain / 20).toDouble().clamp(1.0, 100.0);
+      final maxGain = math
+          .pow(10, config.dynamicMaxGain / 20)
+          .toDouble()
+          .clamp(1.0, 100.0);
+      // 延迟 ≈ framelen × gausssize / 2 ≈ 100ms × 15 / 2 ≈ 0.75s
+      // 原参数 (500ms × 31) 约 7.75s，会导致长时间无声、seek 后无声
       lavfi.add(
-        'dynaudnorm=framelen=500:gausssize=31:peak=0.95'
+        'dynaudnorm=framelen=100:gausssize=15:peak=0.95'
         ':maxgain=${maxGain.toStringAsFixed(2)}'
-        ':targetrms=0.25:coupling=1:correctdc=1',
+        ':targetrms=0.25:coupling=1:correctdc=0',
       );
     }
 
-    final boostGain = _boostLinearGain(_effectVolume);
+    // 开启动态调整时不做 >100% 增益，避免音量变化导致 af 重建、
+    // dynaudnorm 反复重新缓冲。
+    final boostGain =
+        config.dynamicEnabled ? 1.0 : _boostLinearGain(_effectVolume);
     if (boostGain > 1) {
       lavfi.add(
         'alimiter=level_in=${boostGain.toStringAsFixed(3)}'
@@ -173,8 +180,9 @@ mixin AudioEffectMixin {
 
     final generation = ++_applyGeneration;
     final volume = _effectVolume;
+    final config = AudioEffectStore.instance.config;
+    final boosted = !config.dynamicEnabled && volume > 1.0;
     final chain = _buildChain();
-    final boosted = volume > 1.0;
 
     AudioEffectDebug.update(chain: chain, volume: volume);
     if (kDebugMode) {
@@ -194,7 +202,7 @@ mixin AudioEffectMixin {
         _afChain = target;
       }
       if (isStale()) return;
-      await player.setVolume(boosted ? 100 : volume * 100);
+      await player.setVolume(boosted ? 100 : math.min(volume, 1.0) * 100);
     } on Object catch (e) {
       // 播放器可能已被释放；清空缓存以便下次重试
       if (!isStale()) _afChain = null;
