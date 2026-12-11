@@ -83,8 +83,10 @@ class AudioEffectConfig {
     final values = raw is List ? raw : const [];
     return List<double>.generate(frequencies.length, (index) {
       if (index >= values.length || values[index] is! num) return 0;
-      return (values[index] as num).toDouble()
-          .clamp(-12.0, 12.0).toDouble();
+      return (values[index] as num)
+          .toDouble()
+          .clamp(-12.0, 12.0)
+          .toDouble();
     });
   }
 }
