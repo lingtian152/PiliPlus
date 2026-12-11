@@ -21,6 +21,8 @@ class AudioEffectConfig {
     this.preset = AudioEffectPreset.off,
     this.customGains = _flatGains,
     this.bassGain = 0,
+    this.dynamicEnabled = true,
+    this.dynamicMaxGain = 6,
     this.compressorEnabled = false,
     this.compressorThreshold = -18,
     this.compressorRatio = 3,
@@ -34,6 +36,8 @@ class AudioEffectConfig {
   final AudioEffectPreset preset;
   final List<double> customGains;
   final double bassGain;
+  final bool dynamicEnabled;
+  final double dynamicMaxGain;
   final bool compressorEnabled;
   final double compressorThreshold;
   final double compressorRatio;
@@ -57,6 +61,8 @@ class AudioEffectConfig {
     AudioEffectPreset? preset,
     List<double>? customGains,
     double? bassGain,
+    bool? dynamicEnabled,
+    double? dynamicMaxGain,
     bool? compressorEnabled,
     double? compressorThreshold,
     double? compressorRatio,
@@ -64,6 +70,8 @@ class AudioEffectConfig {
     preset: preset ?? this.preset,
     customGains: customGains ?? this.customGains,
     bassGain: bassGain ?? this.bassGain,
+    dynamicEnabled: dynamicEnabled ?? this.dynamicEnabled,
+    dynamicMaxGain: dynamicMaxGain ?? this.dynamicMaxGain,
     compressorEnabled: compressorEnabled ?? this.compressorEnabled,
     compressorThreshold: compressorThreshold ?? this.compressorThreshold,
     compressorRatio: compressorRatio ?? this.compressorRatio,
@@ -73,6 +81,8 @@ class AudioEffectConfig {
     'preset': preset.name,
     'custom': customGains,
     'bassGain': bassGain,
+    'dynamicEnabled': dynamicEnabled,
+    'dynamicMaxGain': dynamicMaxGain,
     'compressorEnabled': compressorEnabled,
     'compressorThreshold': compressorThreshold,
     'compressorRatio': compressorRatio,
@@ -101,6 +111,8 @@ class AudioEffectConfig {
         preset: preset,
         customGains: _normalizeGains(raw['custom']),
         bassGain: number('bassGain', 0, -12, 12),
+        dynamicEnabled: raw['dynamicEnabled'] != false,
+        dynamicMaxGain: number('dynamicMaxGain', 6, 0, 18),
         compressorEnabled: raw['compressorEnabled'] == true,
         compressorThreshold: number('compressorThreshold', -18, -40, 0),
         compressorRatio: number('compressorRatio', 3, 1, 20),
