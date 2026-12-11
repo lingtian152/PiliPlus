@@ -154,9 +154,12 @@ mixin AudioEffectMixin {
       if (nativeEq) {
         await player.setAudioEqualizer(config.gains);
       }
-    } on Object {
-      // The player may already have been disposed or the custom filter may be
-      // unavailable in an upstream libmpv build.
+    } on Object catch (error) {
+      // Surface missing custom libmpv artifacts during development instead of
+      // silently presenting an EQ control that cannot reach the native filter.
+      if (kDebugMode) {
+        debugPrint('[AudioEffect] native EQ unavailable: $error');
+      }
     }
 
     try {
