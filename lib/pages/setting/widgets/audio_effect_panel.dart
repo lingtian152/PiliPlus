@@ -36,7 +36,10 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
     final gains = _config.gains;
     return ListView(
       padding: EdgeInsets.fromLTRB(
-        14, 14, 14, MediaQuery.viewPaddingOf(context).bottom + 30,
+        14,
+        14,
+        14,
+        MediaQuery.viewPaddingOf(context).bottom + 30,
       ),
       children: [
         Row(
@@ -62,24 +65,33 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: AudioEffectPreset.values.map((preset) => ChoiceChip(
-            label: Text(preset.label),
-            selected: _config.preset == preset,
-            onSelected: (_) {
-              _store.setPreset(preset);
-              _apply(_store.config);
-            },
-          )).toList(),
+          children: AudioEffectPreset.values
+              .map(
+                (preset) => ChoiceChip(
+                  label: Text(preset.label),
+                  selected: _config.preset == preset,
+                  onSelected: (_) {
+                    _store.setPreset(preset);
+                    _apply(_store.config);
+                  },
+                ),
+              )
+              .toList(),
         ),
         const SizedBox(height: 8),
-        Text(_presetDescription(_config.preset),
-          style: TextStyle(color: theme.colorScheme.outline)),
+        Text(
+          _presetDescription(_config.preset),
+          style: TextStyle(color: theme.colorScheme.outline),
+        ),
         const SizedBox(height: 18),
         Row(
           children: [
             Text('10 段均衡器', style: theme.textTheme.titleMedium),
             const Spacer(),
-            Text('±12 dB', style: TextStyle(color: theme.colorScheme.outline)),
+            Text(
+              '±12 dB',
+              style: TextStyle(color: theme.colorScheme.outline),
+            ),
           ],
         ),
         for (var i = 0; i < AudioEffectConfig.frequencies.length; i++)
@@ -100,7 +112,9 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
               IconButton(
                 tooltip: '复制调试信息',
                 onPressed: () {
-                  Clipboard.setData(ClipboardData(text: AudioEffectDebug.summary));
+                  Clipboard.setData(
+                    ClipboardData(text: AudioEffectDebug.summary),
+                  );
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('已复制音频调试信息')),
                   );
@@ -141,19 +155,31 @@ class _EqBandSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      SizedBox(width: 52, child: Text(frequency,
-        style: Theme.of(context).textTheme.bodySmall)),
-      Expanded(child: Slider(
-        value: gain, min: -12, max: 12, divisions: 48,
-        label: '${gain >= 0 ? '+' : ''}${gain.toStringAsFixed(1)} dB',
-        onChanged: onChanged,
-      )),
-      SizedBox(width: 62, child: Text(
-        '${gain >= 0 ? '+' : ''}${gain.toStringAsFixed(1)} dB',
-        textAlign: TextAlign.end,
-        style: Theme.of(context).textTheme.bodySmall,
-      )),
+      SizedBox(
+        width: 52,
+        child: Text(
+          frequency,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ),
+      Expanded(
+        child: Slider(
+          value: gain,
+          min: -12,
+          max: 12,
+          divisions: 48,
+          label: '${gain >= 0 ? '+' : ''}${gain.toStringAsFixed(1)} dB',
+          onChanged: onChanged,
+        ),
+      ),
+      SizedBox(
+        width: 62,
+        child: Text(
+          '${gain >= 0 ? '+' : ''}${gain.toStringAsFixed(1)} dB',
+          textAlign: TextAlign.end,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ),
     ],
   );
 }
-
