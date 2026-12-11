@@ -35,12 +35,13 @@ class AudioEffectStore extends ChangeNotifier {
           : _config.gains,
     );
     gains[index] = gain.clamp(-12.0, 12.0).toDouble();
-    _update(_config.copyWith(
-      preset: AudioEffectPreset.custom,
-      customGains: gains,
-    ));
+    _update(
+      _config.copyWith(
+        preset: AudioEffectPreset.custom,
+        customGains: gains,
+      ),
+    );
   }
-
 
   void reset() => _update(const AudioEffectConfig());
 
@@ -71,5 +72,5 @@ abstract final class AudioEffectDebug {
     'af: ${_chain.isEmpty ? '(empty)' : _chain}',
     'volume: ${(_volume * 100).toStringAsFixed(0)}%',
     'normalization: ${_normalization == '0' ? 'off' : _normalization}',
-  ].join('\n');
+  ].join('\\n');
 }
