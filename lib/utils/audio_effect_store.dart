@@ -72,5 +72,5 @@ abstract final class AudioEffectDebug {
     'af: ${_chain.isEmpty ? '(empty)' : _chain}',
     'volume: ${(_volume * 100).toStringAsFixed(0)}%',
     'normalization: ${_normalization == '0' ? 'off' : _normalization}',
-  ].join('\\n');
+  ].join('\n');
 }
