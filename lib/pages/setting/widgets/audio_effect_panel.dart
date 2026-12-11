@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 class AudioEffectPanel extends StatefulWidget {
   const AudioEffectPanel({super.key, this.showDebug = false});
+
   final bool showDebug;
 
   @override
@@ -41,7 +42,7 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
       children: [
         Row(
           children: [
-            Text('音频效果引擎', style: theme.textTheme.titleMedium),
+            Text('均衡器', style: theme.textTheme.titleMedium),
             const Spacer(),
             TextButton(
               onPressed: () {
@@ -53,11 +54,11 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
           ],
         ),
         Text(
-          '实时均衡、低音增强、动态压缩与峰值保护。',
+          '10 段实时 EQ。调整会同步应用到当前播放，不需要重新加载媒体。',
           style: TextStyle(color: theme.colorScheme.outline),
         ),
         const SizedBox(height: 18),
-        Text('均衡器预设', style: theme.textTheme.titleMedium),
+        Text('预设', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -72,12 +73,14 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
           )).toList(),
         ),
         const SizedBox(height: 8),
-        Text(_presetDescription(_config.preset),
-          style: TextStyle(color: theme.colorScheme.outline)),
+        Text(
+          _presetDescription(_config.preset),
+          style: TextStyle(color: theme.colorScheme.outline),
+        ),
         const SizedBox(height: 18),
         Row(
           children: [
-            Text('10 段均衡器', style: theme.textTheme.titleMedium),
+            Text('频段增益', style: theme.textTheme.titleMedium),
             const Spacer(),
             Text('±12 dB', style: TextStyle(color: theme.colorScheme.outline)),
           ],
@@ -91,66 +94,20 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
               _apply(_store.config);
             },
           ),
-        const Divider(height: 28),
-        Text('低音增强', style: theme.textTheme.titleMedium),
-        _ValueSlider(
-          label: '低频增益',
-          value: _config.bassGain,
-          min: -12,
-          max: 12,
-          suffix: 'dB',
-          onChanged: (value) {
-            _store.setBassGain(value);
-            _apply(_store.config);
-          },
-        ),
-        const Divider(height: 28),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('动态压缩器'),
-          subtitle: const Text('收敛过大的音量差异，让小声音更容易听清'),
-          value: _config.compressorEnabled,
-          onChanged: (value) {
-            _store.setCompressorEnabled(value);
-            _apply(_store.config);
-          },
-        ),
-        if (_config.compressorEnabled) ...[
-          _ValueSlider(
-            label: '压缩阈值',
-            value: _config.compressorThreshold,
-            min: -40,
-            max: 0,
-            suffix: 'dB',
-            onChanged: (value) {
-              _store.setCompressorThreshold(value);
-              _apply(_store.config);
-            },
-          ),
-          _ValueSlider(
-            label: '压缩比率',
-            value: _config.compressorRatio,
-            min: 1,
-            max: 20,
-            suffix: ':1',
-            onChanged: (value) {
-              _store.setCompressorRatio(value);
-              _apply(_store.config);
-            },
-          ),
-        ],
         if (widget.showDebug) ...[
           const Divider(height: 28),
           Row(
             children: [
-              Text('运行时调试', style: theme.textTheme.titleMedium),
+              Text('播放链路调试', style: theme.textTheme.titleMedium),
               const Spacer(),
               IconButton(
                 tooltip: '复制调试信息',
                 onPressed: () {
-                  Clipboard.setData(ClipboardData(text: AudioEffectDebug.summary));
+                  Clipboard.setData(
+                    ClipboardData(text: AudioEffectDebug.summary),
+                  );
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('已复制音频调试信息')),
+                    const SnackBar(content: Text('已复制 EQ 调试信息')),
                   );
                 },
                 icon: const Icon(Icons.copy, size: 18),
@@ -189,50 +146,27 @@ class _EqBandSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      SizedBox(width: 52, child: Text(frequency,
-        style: Theme.of(context).textTheme.bodySmall)),
-      Expanded(child: Slider(
-        value: gain, min: -12, max: 12, divisions: 48,
-        label: '${gain >= 0 ? '+' : ''}${gain.toStringAsFixed(1)} dB',
-        onChanged: onChanged,
-      )),
-      SizedBox(width: 62, child: Text(
-        '${gain >= 0 ? '+' : ''}${gain.toStringAsFixed(1)} dB',
-        textAlign: TextAlign.end,
-        style: Theme.of(context).textTheme.bodySmall,
-      )),
-    ],
-  );
-}
-
-class _ValueSlider extends StatelessWidget {
-  const _ValueSlider({
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.suffix,
-    required this.onChanged,
-  });
-
-  final String label;
-  final double value;
-  final double min;
-  final double max;
-  final String suffix;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Row(children: [
-        Expanded(child: Text(label)),
-        Text('${value.toStringAsFixed(1)} $suffix',
-          style: Theme.of(context).textTheme.bodySmall),
-      ]),
-      Slider(
-        value: value, min: min, max: max, divisions: ((max - min) * 2).round(),
-        onChanged: onChanged,
+      SizedBox(
+        width: 52,
+        child: Text(frequency, style: Theme.of(context).textTheme.bodySmall),
+      ),
+      Expanded(
+        child: Slider(
+          value: gain,
+          min: -12,
+          max: 12,
+          divisions: 48,
+          label: '${gain >= 0 ? '+' : ''}${gain.toStringAsFixed(1)} dB',
+          onChanged: onChanged,
+        ),
+      ),
+      SizedBox(
+        width: 62,
+        child: Text(
+          '${gain >= 0 ? '+' : ''}${gain.toStringAsFixed(1)} dB',
+          textAlign: TextAlign.end,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
       ),
     ],
   );
