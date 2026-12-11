@@ -25,6 +25,49 @@ void main() {
     });
   });
 
+  group('AudioEffectConfig DSP settings', () {
+    test('clamps bass and compressor values when deserializing', () {
+      final config = AudioEffectConfig.fromJson({
+        'bassGain': 30,
+        'compressorEnabled': true,
+        'compressorThreshold': -90,
+        'compressorRatio': 40,
+      });
+      expect(config.bassGain, 12);
+      expect(config.compressorEnabled, isTrue);
+      expect(config.compressorThreshold, -40);
+      expect(config.compressorRatio, 20);
+    });
+
+    test('round-trips all DSP settings', () {
+      const config = AudioEffectConfig(
+        preset: AudioEffectPreset.custom,
+        customGains: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        bassGain: 4.5,
+        compressorEnabled: true,
+        compressorThreshold: -22,
+        compressorRatio: 4,
+      );
+      final restored = AudioEffectConfig.fromJson(config.toJson());
+      expect(restored.preset, AudioEffectPreset.custom);
+      expect(restored.customGains, config.customGains);
+      expect(restored.bassGain, 4.5);
+      expect(restored.compressorEnabled, isTrue);
+      expect(restored.compressorThreshold, -22);
+      expect(restored.compressorRatio, 4);
+    });
+
+    test('keeps old configurations readable', () {
+      final restored = AudioEffectConfig.fromJson({
+        'preset': 'vocal',
+        'custom': [0, 1, 2],
+      });
+      expect(restored.preset, AudioEffectPreset.vocal);
+      expect(restored.bassGain, 0);
+      expect(restored.compressorEnabled, isFalse);
+    });
+  });
+
   group('AudioEffectConfig serialization', () {
     test('round-trips preset and custom gains', () {
       const config = AudioEffectConfig(
