@@ -138,14 +138,9 @@ mixin AudioEffectMixin {
       );
     }
     if (config.dynamicEnabled) {
-      // Three Linkwitz-Riley bands: bass (<180 Hz), body (180-4 kHz),
-      // and presence/treble (>4 kHz). Commas inside mcompand's points
-      // syntax are escaped for the FFmpeg filtergraph parser.
-      lavfi.add(
-        r"mcompand='0.01\,0.12 6 -80/-80\,-24/-18\,0/-3 180 | "
-        r"0.005\,0.10 6 -80/-80\,-20/-15\,0/-3 4000 | "
-        r"0.003\,0.06 6 -80/-80\,-18/-14\,0/-2 22000'",
-      );
+      // Keep the dynamic chain to filters supported by the bundled FFmpeg.
+      // A malformed mcompand graph can make mpv reject the entire chain,
+      // resulting in silent playback.
       lavfi.add(
         'dynaudnorm=framelen=500:gausssize=31:peak=0.95'
         ':maxgain=${math.pow(10, config.dynamicMaxGain / 20).toStringAsFixed(2)}'
