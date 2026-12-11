@@ -1,8 +1,10 @@
 //! Low-allocation, real-time-safe 10-band PCM equalizer for PiliPlus.
-//! The processing API operates on interleaved f32 PCM. Control updates use
-//! atomics; the audio callback never takes a mutex or allocates memory.
+//! Control updates use atomics; the audio callback does not allocate or lock.
 
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::{
+    cell::UnsafeCell,
+    sync::atomic::{AtomicU32, AtomicUsize, Ordering},
+};
 
 const BANDS: usize = 10;
 const MAX_CHANNELS: usize = 8;
@@ -18,7 +20,6 @@ impl Coefficients {
         if gain_db.abs() < 0.0001 || frequency >= sample_rate * 0.49 {
             return Self { b0: 1.0, ..Self::default() };
         }
-        // RBJ Audio EQ Cookbook peaking filter, Q = 1.0.
         let a = 10.0_f32.powf(gain_db / 40.0);
         let omega = 2.0 * std::f32::consts::PI * frequency / sample_rate;
         let (sin, cos) = omega.sin_cos();
@@ -32,6 +33,7 @@ impl Coefficients {
             a2: (1.0 - alpha / a) / a0,
         }
     }
+
     #[inline]
     fn lerp(self, other: Self, amount: f32) -> Self {
         let mix = |a: f32, b: f32| a + (b - a) * amount;
@@ -44,16 +46,25 @@ impl Coefficients {
 #[derive(Clone, Copy, Default)]
 struct ChannelState { x1: f32, x2: f32, y1: f32, y2: f32 }
 
-pub struct AudioDsp {
+struct DspState {
     sample_rate: f32,
     channels: usize,
-    requested: [AtomicU32; BANDS],
-    revision: AtomicUsize,
     seen_revision: usize,
     current: [Coefficients; BANDS],
     target: [Coefficients; BANDS],
     states: [[ChannelState; MAX_CHANNELS]; BANDS],
 }
+
+pub struct AudioDsp {
+    requested: [AtomicU32; BANDS],
+    revision: AtomicUsize,
+    state: UnsafeCell<DspState>,
+}
+
+// SAFETY: the only cross-thread mutable fields are atomics. DspState is accessed
+// by one serialized audio-processing thread; control threads only touch atomics.
+unsafe impl Send for AudioDsp {}
+unsafe impl Sync for AudioDsp {}
 
 impl AudioDsp {
     fn new(sample_rate: u32, channels: u32) -> Option<Self> {
@@ -61,11 +72,16 @@ impl AudioDsp {
             || channels as usize > MAX_CHANNELS { return None; }
         let flat = [Coefficients { b0: 1.0, ..Coefficients::default() }; BANDS];
         Some(Self {
-            sample_rate: sample_rate as f32, channels: channels as usize,
             requested: std::array::from_fn(|_| AtomicU32::new(0.0_f32.to_bits())),
-            revision: AtomicUsize::new(0), seen_revision: 0,
-            current: flat, target: flat,
-            states: [[ChannelState::default(); MAX_CHANNELS]; BANDS],
+            revision: AtomicUsize::new(0),
+            state: UnsafeCell::new(DspState {
+                sample_rate: sample_rate as f32,
+                channels: channels as usize,
+                seen_revision: 0,
+                current: flat,
+                target: flat,
+                states: [[ChannelState::default(); MAX_CHANNELS]; BANDS],
+            }),
         })
     }
 
@@ -78,21 +94,24 @@ impl AudioDsp {
         self.revision.fetch_add(1, Ordering::Release);
         true
     }
+}
 
+impl DspState {
     #[inline]
-    fn refresh_targets(&mut self) {
-        let revision = self.revision.load(Ordering::Acquire);
+    fn refresh_targets(&mut self, requested: &[AtomicU32; BANDS], revision: &AtomicUsize) {
+        let revision = revision.load(Ordering::Acquire);
         if revision == self.seen_revision { return; }
         for band in 0..BANDS {
-            let gain = f32::from_bits(self.requested[band].load(Ordering::Relaxed));
+            let gain = f32::from_bits(requested[band].load(Ordering::Relaxed));
             self.target[band] = Coefficients::peaking(self.sample_rate, FREQUENCIES[band], gain);
         }
         self.seen_revision = revision;
     }
 
-    fn process(&mut self, pcm: &mut [f32]) -> bool {
+    fn process(&mut self, requested: &[AtomicU32; BANDS], revision: &AtomicUsize,
+        pcm: &mut [f32]) -> bool {
         if pcm.len() % self.channels != 0 { return false; }
-        self.refresh_targets();
+        self.refresh_targets(requested, revision);
         let frames = pcm.len() / self.channels;
         if frames == 0 { return true; }
 
@@ -141,20 +160,21 @@ pub unsafe extern "C" fn pili_audio_dsp_set_gains(
     unsafe { &*handle }.set_gains(values)
 }
 
-/// Process interleaved f32 PCM in place.
+/// Process interleaved f32 PCM in place. Calls must be serialized on one audio thread.
 ///
 /// # Safety
 /// handle must be live; pcm must point to frames * channels writable samples.
-/// Calls to process on the same handle must be serialized on one audio thread.
 #[no_mangle]
 pub unsafe extern "C" fn pili_audio_dsp_process(
     handle: *mut AudioDsp, pcm: *mut f32, frames: usize,
 ) -> bool {
     if handle.is_null() || (pcm.is_null() && frames != 0) { return false; }
-    let dsp = unsafe { &mut *handle };
-    if frames > usize::MAX / dsp.channels { return false; }
-    let samples = unsafe { std::slice::from_raw_parts_mut(pcm, frames * dsp.channels) };
-    dsp.process(samples)
+    let dsp = unsafe { &*handle };
+    if frames == 0 { return true; }
+    let state = unsafe { &mut *dsp.state.get() };
+    if frames > usize::MAX / state.channels { return false; }
+    let samples = unsafe { std::slice::from_raw_parts_mut(pcm, frames * state.channels) };
+    state.process(&dsp.requested, &dsp.revision, samples)
 }
 
 /// Destroy a handle. No processing call may be in flight.
@@ -172,19 +192,21 @@ mod tests {
 
     #[test]
     fn flat_eq_preserves_signal() {
-        let mut dsp = AudioDsp::new(48_000, 2).unwrap();
-        let original: Vec<f32> = (0..512).map(|i| (i as f32 * 0.07).sin() * 0.5).collect();
-        let mut actual = original.clone();
-        assert!(dsp.process(&mut actual));
-        for (a, b) in actual.iter().zip(original) { assert!((a - b).abs() < 1e-6); }
+        let dsp = AudioDsp::new(48_000, 2).unwrap();
+        let mut pcm: Vec<f32> = (0..512).map(|i| (i as f32 * 0.07).sin() * 0.5).collect();
+        let state = unsafe { &mut *dsp.state.get() };
+        let original = pcm.clone();
+        assert!(state.process(&dsp.requested, &dsp.revision, &mut pcm));
+        for (a, b) in pcm.iter().zip(original) { assert!((a - b).abs() < 1e-6); }
     }
 
     #[test]
     fn positive_gain_changes_signal_and_stays_finite() {
-        let mut dsp = AudioDsp::new(48_000, 2).unwrap();
+        let dsp = AudioDsp::new(48_000, 2).unwrap();
         assert!(dsp.set_gains(&[6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]));
         let mut pcm = vec![0.25_f32; 2048];
-        assert!(dsp.process(&mut pcm));
+        let state = unsafe { &mut *dsp.state.get() };
+        assert!(state.process(&dsp.requested, &dsp.revision, &mut pcm));
         assert!(pcm.iter().all(|sample| sample.is_finite()));
         assert!(pcm.iter().any(|sample| (*sample - 0.25).abs() > 1e-4));
     }
@@ -193,8 +215,9 @@ mod tests {
     fn rejects_invalid_audio_shapes() {
         assert!(AudioDsp::new(48_000, 0).is_none());
         assert!(AudioDsp::new(48_000, 9).is_none());
-        let mut dsp = AudioDsp::new(48_000, 2).unwrap();
-        assert!(!dsp.process(&mut [0.0; 3]));
+        let dsp = AudioDsp::new(48_000, 2).unwrap();
+        let state = unsafe { &mut *dsp.state.get() };
+        assert!(!state.process(&dsp.requested, &dsp.revision, &mut [0.0; 3]));
     }
 
     #[test]
