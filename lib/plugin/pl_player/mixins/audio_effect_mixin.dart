@@ -113,19 +113,42 @@ mixin AudioEffectMixin {
     _applyAudioFilters().catchError((Object _) {});
   }
 
+  /// Build the real-time EQ, bass, compressor and limiter filter chain.
   Future<void> _applyAudioFilters() async {
     final player = _effectPlayer;
     if (player == null) return;
 
-    final equalizer = AudioEffectStore.instance.config.filter;
+    final config = AudioEffectStore.instance.config;
+    final filters = <String>[
+      if (config.filter.isNotEmpty) config.filter,
+      if (config.bassGain.abs() >= 0.5)
+        'bass=g=${config.bassGain.toStringAsFixed(1)}:f=100:w=0.5',
+    ];
+    final lavfi = <String>[];
+    if (config.compressorEnabled) {
+      final threshold = math.pow(10, config.compressorThreshold / 20);
+      lavfi.add(
+        'acompressor=threshold=${threshold.toStringAsFixed(5)}'
+        ':ratio=${config.compressorRatio.toStringAsFixed(1)}'
+        ':attack=20:release=250:makeup=1',
+      );
+    }
     final boost = _boostAf(_effectVolume);
-    final limiter =
-        boost ??
-        (equalizer.isEmpty ? null : 'alimiter=level_in=1:limit=1:level=0');
-    final chain = [
-      if (equalizer.isNotEmpty) equalizer,
-      ?limiter,
-    ].join(',');
+    if (boost != null) {
+      lavfi.add(
+        'alimiter=level_in=${_boostLinearGain(_effectVolume).toStringAsFixed(3)}'
+        ':limit=0.95:level=0',
+      );
+    } else if (config.compressorEnabled ||
+        config.filter.isNotEmpty ||
+        config.bassGain > 0) {
+      lavfi.add('alimiter=limit=0.95:level=0');
+    }
+    if (lavfi.isNotEmpty) {
+      filters.add('lavfi=[${lavfi.join(',')}]');
+    }
+
+    final chain = filters.join(',');
     AudioEffectDebug.update(chain: chain, volume: _effectVolume);
     if (kDebugMode) {
       debugPrint(
@@ -137,11 +160,11 @@ mixin AudioEffectMixin {
     try {
       if (chain.isEmpty) {
         if (_afChain != null) {
-          player.setProperty('af', '');
+          await player.setProperty('af', '');
           _afChain = null;
         }
       } else if (_afChain != chain) {
-        player.setProperty('af', chain);
+        await player.setProperty('af', chain);
         _afChain = chain;
       }
       await player.setVolume(boost == null ? _effectVolume * 100 : 100);
@@ -149,6 +172,15 @@ mixin AudioEffectMixin {
       // The player may already have been disposed.
     }
   }
+
+  static double _boostLinearGain(double volume) {
+    if (volume <= 1) return 1;
+    final db = 30 * math.log(volume) / math.ln10;
+    return math.pow(10, db / 20).toDouble();
+  }
+
+  static String? _boostAf(double volume) =>
+      volume > 1 ? 'alimiter=limit=0.95:level=0' : null;
 
   /// Stops listening to global EQ changes. Call from controller disposal.
   void unbindAudioEffect() {
