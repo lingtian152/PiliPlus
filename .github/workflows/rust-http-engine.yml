@@ -33,6 +33,9 @@ jobs:
       - run: cargo test
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo build --release
+      - name: Verify exported PCM DSP ABI
+        run: |
+          nm -D --defined-only target/release/libpiliplus_http_engine.so | grep -E 'pili_audio_dsp_(create|set_gains|process|destroy)'
 
   build-windows:
     name: Windows build
