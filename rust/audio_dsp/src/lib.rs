@@ -203,7 +203,7 @@ mod tests {
     #[test]
     fn positive_gain_changes_signal_and_stays_finite() {
         let dsp = AudioDsp::new(48_000, 2).unwrap();
-        assert!(dsp.set_gains(&[6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]));
+        assert!(dsp.set_gains(&[0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]));
         let mut pcm = Vec::with_capacity(8192 * 2);
         for frame in 0..8192 {
             let sample = (2.0 * std::f32::consts::PI * 125.0 * frame as f32 / 48_000.0)
