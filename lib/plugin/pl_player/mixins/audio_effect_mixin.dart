@@ -187,12 +187,11 @@ mixin AudioEffectMixin {
     bool isStale() =>
         generation != _applyGeneration || !identical(player, _effectPlayer);
 
-    try {
+        try {
       final target = chain.isEmpty ? null : chain;
       if (_afChain != target) {
-        await player.setProperty('af', chain);
-        if (isStale()) return;
-        _afChain = target; // 仅在成功后更新缓存
+        player.setProperty('af', chain); // 同步调用，不能 await
+        _afChain = target;
       }
       if (isStale()) return;
       await player.setVolume(boosted ? 100 : volume * 100);
@@ -201,7 +200,6 @@ mixin AudioEffectMixin {
       if (!isStale()) _afChain = null;
       if (kDebugMode) debugPrint('[AudioEffect] apply failed: $e');
     }
-  }
 
   /// 音量 > 1 时的线性增益（v^1.5，比 mpv 的 v^3 曲线更柔和）；
   /// 音量 <= 1 返回 1。
