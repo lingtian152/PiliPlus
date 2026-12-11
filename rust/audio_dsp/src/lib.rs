@@ -92,13 +92,10 @@ impl AudioDsp {
         {
             return None;
         }
-        let flat = [
-            Coefficients {
-                b0: 1.0,
-                ..Coefficients::default()
-            };
-            BANDS
-        ];
+        let flat = [Coefficients {
+            b0: 1.0,
+            ..Coefficients::default()
+        }; BANDS];
         Some(Self {
             requested: std::array::from_fn(|_| AtomicU32::new(0.0_f32.to_bits())),
             revision: AtomicUsize::new(0),
@@ -156,8 +153,8 @@ impl DspState {
         self.refresh_targets(requested, revision);
         let frames = pcm.len() / self.channels;
         if frames == 0 {
-        return true;
-    }
+            return true;
+        }
 
         for frame in 0..frames {
             let amount = (frame + 1) as f32 / frames as f32;
@@ -177,11 +174,7 @@ impl DspState {
                     state.x2 = state.x1;
                     state.x1 = input;
                     state.y2 = state.y1;
-                    state.y1 = if output.is_finite() {
-                        output
-                    } else {
-                        0.0
-                    };
+                    state.y1 = if output.is_finite() { output } else { 0.0 };
                     pcm[index] = state.y1;
                 }
             }
@@ -261,9 +254,7 @@ mod tests {
     #[test]
     fn flat_eq_preserves_signal() {
         let dsp = AudioDsp::new(48_000, 2).unwrap();
-        let mut pcm: Vec<f32> = (0..512)
-            .map(|i| (i as f32 * 0.07).sin() * 0.5)
-            .collect();
+        let mut pcm: Vec<f32> = (0..512).map(|i| (i as f32 * 0.07).sin() * 0.5).collect();
         let state = unsafe { &mut *dsp.state.get() };
         let original = pcm.clone();
         assert!(state.process(&dsp.requested, &dsp.revision, &mut pcm));
