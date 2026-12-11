@@ -181,11 +181,11 @@ mixin AudioEffectMixin {
     try {
       if (chain.isEmpty) {
         if (_afChain != null) {
-          await player.setProperty('af', '');
+          player.setProperty('af', '');
           _afChain = null;
         }
       } else if (_afChain != chain) {
-        await player.setProperty('af', chain);
+        player.setProperty('af', chain);
         _afChain = chain;
       }
       await player.setVolume(boost == null ? _effectVolume * 100 : 100);
@@ -199,9 +199,6 @@ mixin AudioEffectMixin {
     final db = 30 * math.log(volume) / math.ln10;
     return math.pow(10, db / 20).toDouble();
   }
-
-  static String? _boostAf(double volume) =>
-      volume > 1 ? 'alimiter=limit=0.95:level=0' : null;
 
   /// Stops listening to global EQ changes. Call from controller disposal.
   void unbindAudioEffect() {
