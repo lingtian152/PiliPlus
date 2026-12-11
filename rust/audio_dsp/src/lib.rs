@@ -204,11 +204,23 @@ mod tests {
     fn positive_gain_changes_signal_and_stays_finite() {
         let dsp = AudioDsp::new(48_000, 2).unwrap();
         assert!(dsp.set_gains(&[6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]));
-        let mut pcm = vec![0.25_f32; 2048];
+        let mut pcm = Vec::with_capacity(8192 * 2);
+        for frame in 0..8192 {
+            let sample = (2.0 * std::f32::consts::PI * 125.0 * frame as f32 / 48_000.0)
+                .sin()
+                * 0.25;
+            pcm.extend_from_slice(&[sample, sample]);
+        }
+        let original = pcm.clone();
         let state = unsafe { &mut *dsp.state.get() };
         assert!(state.process(&dsp.requested, &dsp.revision, &mut pcm));
         assert!(pcm.iter().all(|sample| sample.is_finite()));
-        assert!(pcm.iter().any(|sample| (*sample - 0.25).abs() > 1e-4));
+        let changed = pcm
+            .iter()
+            .zip(original.iter())
+            .skip(1024 * 2)
+            .any(|(processed, input)| (processed - input).abs() > 1e-4);
+        assert!(changed, "EQ boost at 125 Hz must alter a 125 Hz tone");
     }
 
     #[test]
