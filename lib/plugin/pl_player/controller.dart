@@ -76,7 +76,7 @@ typedef PlayCallback = Future<void>? Function();
 typedef PlayOwner = ({String tag, Type? type});
 
 class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
-  Player? _videoPlayerController;
+  NativePlayer? _videoPlayerController;
   VideoController? _videoController;
 
   _PlaybackRequest? _playbackRequest;
@@ -311,8 +311,8 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     final nativeapi.Size size;
     final nativeapi.Size minimumSize;
     final state = videoPlayerController!.state;
-    int width = state.width;
-    int height = state.height;
+    int width = state.width ?? 0;
+    int height = state.height ?? 0;
     if (width == 0) width = this.width ?? 16;
     if (height == 0) height = this.height ?? 9;
     final aspectRatio = width / height;
@@ -851,7 +851,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     }
   }
 
-  Future<Player> _initPlayer() async {
+  Future<NativePlayer> _initPlayer() async {
     assert(_videoPlayerController == null);
     final opt = {
       'video-sync': Pref.videoSync,
@@ -862,7 +862,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       opt['autosync'] = autosync;
     }
 
-    final player = await Player.create(
+    final player = await NativePlayer.create(
       configuration: PlayerConfiguration(
         logLevel: kDebugMode ? .warn : .error,
         options: opt,
@@ -1902,7 +1902,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     if (_screenshotState > 0) return;
     _screenshotState = 1;
     SmartDialog.showToast('截图中');
-    final image = await videoPlayerController?.screenshot();
+    final image = await videoPlayerController?.screenshot(format: 'image/png');
     if (image != null) {
       SmartDialog.showToast('点击弹窗或按 Enter 保存截图');
       await showDialog(
@@ -1912,18 +1912,13 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           Future<void> save() async {
             if (_screenshotState > 1) return;
             _screenshotState = 2;
-            final bytes = await image.toByteData(format: .png);
-            if (bytes != null) {
-              final time = DurationUtils.formatDuration(
-                positionInMilliseconds / 1000,
-              ).replaceAll(':', '-');
-              ImageUtils.saveByteImg(
-                bytes: bytes.buffer.asUint8List(),
-                fileName: 'screenshot_${cid}_$time',
-              );
-            } else {
-              SmartDialog.showToast('保存失败');
-            }
+            final time = DurationUtils.formatDuration(
+              positionInMilliseconds / 1000,
+            ).replaceAll(':', '-');
+            ImageUtils.saveByteImg(
+              bytes: image,
+              fileName: 'screenshot_${cid}_$time',
+            );
             Get.back();
           }
 
@@ -1958,7 +1953,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(5),
-                        child: RawImage(image: image),
+                        child: Image.memory(image),
                       ),
                     ),
                   ),
@@ -1968,7 +1963,6 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           );
         },
       );
-      image.dispose();
     } else {
       SmartDialog.showToast('截图失败');
     }
