@@ -43,6 +43,8 @@ jobs:
           flutter-version-file: pubspec.yaml
           cache: true
       - run: flutter pub get
+      - name: Show Dart formatter output for EQ model
+        run: dart format --output=show lib/models/common/audio_effect.dart
       - run: >-
           dart format --output=none --set-exit-if-changed
           lib/http/rust_http_engine.dart
