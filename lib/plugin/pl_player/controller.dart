@@ -962,6 +962,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         _buildMedia(request, useProxy: false, start: seekTo),
         play: false,
       );
+      await refreshAudioEffects();
     } on Object {
       await _retryWithProxy();
     }
@@ -1044,6 +1045,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         _buildMedia(request, useProxy: true, start: start),
         play: true,
       );
+      await refreshAudioEffects();
     } on Object {
       // The proxy could not be started or built; retry the direct path.
       _scheduleRefresh();
