@@ -47,39 +47,40 @@ void main() {
     test(
       'loads older EQ settings with default bass and compressor values',
       () {
-      final restored = AudioEffectConfig.fromJson({
-        'preset': 'vocal',
-        'custom': List<double>.filled(10, 2),
-      });
-      expect(restored.preset, AudioEffectPreset.vocal);
-      expect(restored.bassGain, 0);
-      expect(restored.compressorEnabled, isFalse);
-      expect(restored.compressorThreshold, -18);
-      expect(restored.compressorRatio, 3);
+        final restored = AudioEffectConfig.fromJson({
+          'preset': 'vocal',
+          'custom': List<double>.filled(10, 2),
+        });
+        expect(restored.preset, AudioEffectPreset.vocal);
+        expect(restored.bassGain, 0);
+        expect(restored.compressorEnabled, isFalse);
+        expect(restored.compressorThreshold, -18);
+        expect(restored.compressorRatio, 3);
       },
     );
 
     test(
       'normalizes short, invalid, and out-of-range custom gain lists',
       () {
-      final restored = AudioEffectConfig.fromJson({
-        'preset': 'custom',
-        'custom': [18, -18, 'invalid'],
-      });
-      expect(restored.preset, AudioEffectPreset.custom);
-      expect(restored.customGains, [
-        12,
-        -12,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-      ]);
-    });
+        final restored = AudioEffectConfig.fromJson({
+          'preset': 'custom',
+          'custom': [18, -18, 'invalid'],
+        });
+        expect(restored.preset, AudioEffectPreset.custom);
+        expect(restored.customGains, [
+          12,
+          -12,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+        ]);
+      },
+    );
 
     test('uses the off preset for unknown preset names', () {
       final restored = AudioEffectConfig.fromJson({
