@@ -162,3 +162,100 @@ mod state_tests {
         assert!(process_state_json(r#"{"status":"paused","event":"unknown"}"#).is_err());
     }
 }
+
+
+#[derive(Debug, Deserialize)]
+pub struct PlaybackErrorSpec {
+    event: String,
+    #[serde(default)]
+    is_live: bool,
+    #[serde(default)]
+    is_network: bool,
+    #[serde(default)]
+    is_hls: bool,
+    #[serde(default)]
+    proxy_fallback: bool,
+    #[serde(default)]
+    proxy_fallback_pending: bool,
+    #[serde(default)]
+    rust_available: bool,
+}
+
+fn starts_with_any(value: &str, prefixes: &[&str]) -> bool {
+    prefixes.iter().any(|prefix| value.starts_with(prefix))
+}
+
+/// Centralizes playback error classification; Dart retains timer and backend actions.
+pub fn process_error_policy_json(input: &str) -> Result<serde_json::Value, String> {
+    let spec: PlaybackErrorSpec = serde_json::from_str(input)
+        .map_err(|error| format!("invalid playback error JSON: {error}"))?;
+    let remote_open_failure = starts_with_any(
+        &spec.event,
+        &["Failed to open https://", "Can not open external file https://"],
+    );
+    let stream_read_failure = spec.event.starts_with("tcp: ffurl_read returned ");
+    let proxy_open_failure = starts_with_any(
+        &spec.event,
+        &[
+            "Failed to open http://127.0.0.1:",
+            "Can not open external file http://127.0.0.1:",
+        ],
+    );
+    let refresh_live = spec.is_live && (remote_open_failure || stream_read_failure);
+    let retry_with_proxy = !spec.is_live
+        && spec.is_network
+        && !spec.is_hls
+        && !spec.proxy_fallback
+        && !spec.proxy_fallback_pending
+        && spec.rust_available
+        && (remote_open_failure || stream_read_failure);
+    let refresh = remote_open_failure || stream_read_failure || proxy_open_failure;
+    Ok(serde_json::json!({
+        "retry_with_proxy": retry_with_proxy,
+        "proxy_open_failure": proxy_open_failure,
+        "refresh_live": refresh_live,
+        "refresh": refresh,
+    }))
+}
+
+#[cfg(test)]
+mod error_policy_tests {
+    use super::*;
+
+    fn policy(event: &str, is_live: bool, is_network: bool, is_hls: bool) -> serde_json::Value {
+        let input = serde_json::json!({
+            "event": event,
+            "is_live": is_live,
+            "is_network": is_network,
+            "is_hls": is_hls,
+            "rust_available": true
+        });
+        process_error_policy_json(&input.to_string()).unwrap()
+    }
+
+    #[test]
+    fn retries_remote_network_failures_through_proxy() {
+        let result = policy("Failed to open https://cdn.example/video", false, true, false);
+        assert_eq!(result["retry_with_proxy"], true);
+    }
+
+    #[test]
+    fn does_not_proxy_hls_or_file_sources() {
+        assert_eq!(policy("Failed to open https://cdn.example/video", false, true, true)["retry_with_proxy"], false);
+        assert_eq!(policy("Failed to open https://cdn.example/video", false, false, false)["retry_with_proxy"], false);
+    }
+
+    #[test]
+    fn live_failures_schedule_refresh_instead_of_proxy() {
+        let result = policy("tcp: ffurl_read returned -1", true, true, false);
+        assert_eq!(result["refresh_live"], true);
+        assert_eq!(result["retry_with_proxy"], false);
+    }
+
+    #[test]
+    fn recognizes_proxy_open_failure() {
+        let result = policy("Failed to open http://127.0.0.1:1234/media", false, true, false);
+        assert_eq!(result["proxy_open_failure"], true);
+        assert_eq!(result["refresh"], true);
+    }
+}
