@@ -113,7 +113,8 @@ mixin AudioEffectMixin {
   }
 
   /// Route the ten EQ bands to Rust's native PCM filter on Android.
-  /// Existing normalization via lavfi-complex remains an independent path.
+  /// Bass shaping and dynamic compression remain independent mpv filters;
+  /// loudness normalization via lavfi-complex remains a separate path.
   Future<void> _applyAudioFilters() async {
     final player = _effectPlayer;
     if (player == null) return;
@@ -125,14 +126,28 @@ mixin AudioEffectMixin {
     }
     final filters = <String>[
       if (!nativeEq && config.filter.isNotEmpty) config.filter,
+      if (config.bassGain.abs() >= 0.5)
+        'bass=g=${config.bassGain.toStringAsFixed(1)}:f=100:w=0.5',
     ];
     final lavfi = <String>[];
+    if (config.compressorEnabled) {
+      final threshold = math.pow(10, config.compressorThreshold / 20);
+      lavfi.add(
+        'acompressor=threshold=${threshold.toStringAsFixed(5)}'
+        ':ratio=${config.compressorRatio.toStringAsFixed(1)}'
+        ':attack=20:release=250:makeup=1',
+      );
+    }
     final boost = _boostAf(_effectVolume);
     if (boost != null) {
       lavfi.add(
         'alimiter=level_in=${_boostLinearGain(_effectVolume).toStringAsFixed(3)}'
         ':limit=0.95:level=0',
       );
+    } else if (config.compressorEnabled ||
+        config.gains.any((gain) => gain.abs() >= 0.5) ||
+        config.bassGain.abs() >= 0.5) {
+      lavfi.add('alimiter=limit=0.95:level=0');
     }
     if (lavfi.isNotEmpty) {
       filters.add('lavfi=[${lavfi.join(',')}]');
