@@ -411,6 +411,18 @@ pub unsafe extern "C" fn pili_player_progress_process(input: *const c_char) -> *
     ffi_json(input, "player progress input is null", player_engine::process_progress_json)
 }
 
+/// Coordinate playback heartbeat eligibility and reporting progress.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_heartbeat_policy(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "player heartbeat input is null", player_engine::process_heartbeat_json)
+}
+
+/// Resolve repeat behavior after an item completes.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_queue_completion(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "player queue input is null", player_engine::process_queue_completion_json)
+}
+
 /// Classify playback errors in the Rust player policy engine.
 ///
 /// # Safety
