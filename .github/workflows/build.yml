@@ -100,7 +100,7 @@ jobs:
                   set -euo pipefail
                   mkdir -p android/.build/pili-eq-libs
                   gh run download 48924678175 \\
-                    --repo lინგtian152/libmpv-android-video-build \\
+                    --repo lingtian152/libmpv-android-video-build \\
                     --name artifact \\
                     --dir android/.build/pili-eq-libs
                   cd android/.build/pili-eq-libs
