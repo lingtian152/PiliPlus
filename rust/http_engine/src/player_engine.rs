@@ -334,3 +334,131 @@ mod progress_policy_tests {
         assert_eq!(progress(12, -500, true)["position_seconds"], 0);
     }
 }
+
+
+#[derive(Debug, Deserialize)]
+struct HeartbeatPolicySpec {
+    progress: i64,
+    previous_progress: i64,
+    #[serde(default)]
+    event: String,
+    #[serde(default)]
+    is_live: bool,
+    #[serde(default)]
+    enabled: bool,
+    #[serde(default)]
+    is_paused: bool,
+    #[serde(default)]
+    is_manual: bool,
+    #[serde(default)]
+    is_completed: bool,
+    #[serde(default)]
+    near_end: bool,
+}
+
+/// Coordinate heartbeat eligibility, throttling and completion reporting.
+pub fn process_heartbeat_json(input: &str) -> Result<serde_json::Value, String> {
+    let spec: HeartbeatPolicySpec = serde_json::from_str(input)
+        .map_err(|error| format!("invalid heartbeat policy JSON: {error}"))?;
+    let completed = spec.event == "completed";
+    let eligible = !spec.is_live
+        && spec.enabled
+        && (spec.is_manual || !spec.is_paused)
+        && (spec.progress != 0 || completed);
+    let should_send = if !eligible {
+        false
+    } else if completed {
+        true
+    } else {
+        let threshold = if spec.event == "status" { 2 } else { 5 };
+        spec.progress - spec.previous_progress >= threshold
+    };
+    let report_progress = if completed && spec.is_completed && spec.near_end {
+        -1
+    } else {
+        spec.progress
+    };
+    Ok(serde_json::json!({
+        "should_send": should_send,
+        "next_progress": if should_send && !completed { spec.progress } else { spec.previous_progress },
+        "report_progress": report_progress,
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+struct QueueCompletionSpec {
+    repeat_mode: u8,
+}
+
+/// Resolve end-of-item behavior. Queue item selection remains with the page
+/// that owns the playlist; Rust decides only the deterministic repeat policy.
+pub fn process_queue_completion_json(input: &str) -> Result<serde_json::Value, String> {
+    let spec: QueueCompletionSpec = serde_json::from_str(input)
+        .map_err(|error| format!("invalid queue completion JSON: {error}"))?;
+    let action = match spec.repeat_mode {
+        0 => "pause",
+        2 => "replay",
+        1 | 3 | 4 => "advance",
+        _ => return Err("unknown playback repeat mode".to_owned()),
+    };
+    Ok(serde_json::json!({ "action": action }))
+}
+
+#[cfg(test)]
+mod coordination_policy_tests {
+    use super::*;
+
+    #[test]
+    fn heartbeat_uses_five_second_playing_threshold() {
+        let input = serde_json::json!({
+            "progress": 10, "previous_progress": 5, "event": "playing",
+            "enabled": true
+        });
+        assert_eq!(process_heartbeat_json(&input.to_string()).unwrap()["should_send"], true);
+    }
+
+    #[test]
+    fn heartbeat_uses_two_second_status_threshold_and_respects_pause() {
+        let mut input = serde_json::json!({
+            "progress": 6, "previous_progress": 4, "event": "status",
+            "enabled": true
+        });
+        assert_eq!(process_heartbeat_json(&input.to_string()).unwrap()["should_send"], true);
+        input["is_paused"] = serde_json::Value::Bool(true);
+        assert_eq!(process_heartbeat_json(&input.to_string()).unwrap()["should_send"], false);
+    }
+
+    #[test]
+    fn heartbeat_skips_live_disabled_and_zero_progress() {
+        for patch in [
+            serde_json::json!({"is_live": true}),
+            serde_json::json!({"enabled": false}),
+            serde_json::json!({"progress": 0}),
+        ] {
+            let mut input = serde_json::json!({
+                "progress": 0, "previous_progress": 0, "enabled": true
+            });
+            for (key, value) in patch.as_object().unwrap() {
+                input[key] = value.clone();
+            }
+            assert_eq!(process_heartbeat_json(&input.to_string()).unwrap()["should_send"], false);
+        }
+    }
+
+    #[test]
+    fn completion_reports_minus_one_only_near_the_end() {
+        let input = serde_json::json!({
+            "progress": 98, "previous_progress": 95, "event": "completed",
+            "enabled": true, "is_completed": true, "near_end": true
+        });
+        assert_eq!(process_heartbeat_json(&input.to_string()).unwrap()["report_progress"], -1);
+    }
+
+    #[test]
+    fn repeat_mode_resolves_end_action() {
+        for (mode, action) in [(0, "pause"), (1, "advance"), (2, "replay"), (3, "advance"), (4, "advance")] {
+            let input = serde_json::json!({"repeat_mode": mode});
+            assert_eq!(process_queue_completion_json(&input.to_string()).unwrap()["action"], action);
+        }
+    }
+}
