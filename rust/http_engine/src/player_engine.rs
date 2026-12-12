@@ -258,4 +258,18 @@ mod error_policy_tests {
         assert_eq!(result["proxy_open_failure"], true);
         assert_eq!(result["refresh"], true);
     }
+
+    #[test]
+    fn does_not_retry_when_proxy_fallback_is_already_active() {
+        let input = serde_json::json!({
+            "event": "Failed to open https://cdn.example/video",
+            "is_live": false,
+            "is_network": true,
+            "is_hls": false,
+            "proxy_fallback": true,
+            "rust_available": true
+        });
+        let result = process_error_policy_json(&input.to_string()).unwrap();
+        assert_eq!(result["retry_with_proxy"], false);
+    }
 }
