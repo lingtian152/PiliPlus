@@ -372,7 +372,6 @@ class PgcIntroController extends CommonIntroController {
       (e) => e.cid == videoDetailCtr.cid.value,
     );
     int prevIndex = currentIndex - 1;
-    PlayRepeat playRepeat = videoDetailCtr.plPlayerController.playRepeat;
     if (prevIndex < 0) {
       if (videoDetailCtr.plPlayerController.queueCompletionAction == 'wrap') {
         prevIndex = episodes.length - 1;
@@ -389,8 +388,6 @@ class PgcIntroController extends CommonIntroController {
   bool nextPlay() {
     try {
       final episodes = this.episodes;
-
-      PlayRepeat playRepeat = videoDetailCtr.plPlayerController.playRepeat;
 
       int currentIndex = episodes.indexWhere(
         (e) => e.cid == videoDetailCtr.cid.value,
