@@ -108,3 +108,29 @@ mod tests {
         assert!(!is_hls("https://cdn.example/video.mp4"));
     }
 }
+
+#[derive(Debug, Deserialize)]
+pub struct PlaybackStateEvent {
+    #[serde(default = "default_status")]
+    status: String,
+    event: String,
+}
+
+fn default_status() -> String {
+    "paused".to_owned()
+}
+
+/// Apply a player lifecycle event to the deterministic playback state machine.
+pub fn process_state_json(input: &str) -> Result<serde_json::Value, String> {
+    let spec: PlaybackStateEvent = serde_json::from_str(input)
+        .map_err(|error| format!("invalid playback state JSON: {error}"))?;
+    let status = match spec.event.as_str() {
+        "play" => "playing",
+        "pause" => "paused",
+        "complete" => "completed",
+        "toggle" => if spec.status == "playing" { "paused" } else { "playing" },
+        other => return Err(format!("unsupported playback event: {other}")),
+    };
+    Ok(serde_json::json!({"status": status}))
+}
+
