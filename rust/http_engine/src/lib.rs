@@ -402,6 +402,15 @@ pub unsafe extern "C" fn pili_player_state_process(input: *const c_char) -> *mut
     ffi_json(input, "player state input is null", player_engine::process_state_json)
 }
 
+/// Classify playback errors in the Rust player policy engine.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_error_policy(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "player error input is null", player_engine::process_error_policy_json)
+}
+
 fn ffi_json<F>(input: *const c_char, null_error: &str, operation: F) -> *mut c_char
 where
     F: FnOnce(&str) -> Result<Value, String>,
