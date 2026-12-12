@@ -25,7 +25,7 @@ typedef _PlayerStateDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _PlayerErrorPolicyNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _PlayerErrorPolicyDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _PlayerProgressNative = Pointer<Utf8> Function(Pointer<Utf8>);
-typedef _PlayerProgressDart = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerHeartbeatNative = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerHeartbeatDart = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerQueueNative = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerQueueDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerProgressDart = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerHeartbeatNative = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerHeartbeatDart = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerQueueNative = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerQueueDart = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerLifecycleNative = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerLifecycleDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _CacheOperationNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _CacheOperationDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _FileWriterOpenNative = Pointer<Void> Function(Pointer<Utf8>, Int32);
@@ -94,7 +94,7 @@ abstract final class RustHttpEngine {
   static _PlayerMediaDart? _playerMediaProcess;
   static _PlayerStateDart? _playerStateProcess;
   static _PlayerErrorPolicyDart? _playerErrorPolicy;
-  static _PlayerProgressDart? _playerProgressProcess;\n  static _PlayerHeartbeatDart? _playerHeartbeatPolicy;\n  static _PlayerQueueDart? _playerQueueCompletion;
+  static _PlayerProgressDart? _playerProgressProcess;\n  static _PlayerHeartbeatDart? _playerHeartbeatPolicy;\n  static _PlayerQueueDart? _playerQueueCompletion;\n  static _PlayerLifecycleDart? _playerLifecycleProcess;
   static _CacheOperationDart? _cacheMeasure;
   static _CacheOperationDart? _cacheClear;
   static _FileWriterOpenDart? _fileWriterOpen;
@@ -557,6 +557,46 @@ abstract final class RustHttpEngine {
         'is_manual': isManual,
         'is_completed': isCompleted,
         'near_end': nearEnd,
+      }).toNativeUtf8(allocator: calloc);
+      try {
+        final output = process(input);
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          return decoded;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Applies Rust player instance acquire/release lifecycle policy.
+  static Map<String, Object?>? processPlayerLifecycle({
+    required String event,
+    required int playerCount,
+    bool forceClose = false,
+  }) {
+    try {
+      final library = _library ??= _openLibrary();
+      final process = _playerLifecycleProcess ??= library
+          .lookupFunction<_PlayerLifecycleNative, _PlayerLifecycleDart>(
+            'pili_player_lifecycle_process',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({
+        'event': event,
+        'player_count': playerCount,
+        'force_close': forceClose,
       }).toNativeUtf8(allocator: calloc);
       try {
         final output = process(input);
