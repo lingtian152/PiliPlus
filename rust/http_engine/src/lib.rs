@@ -1,4 +1,5 @@
 mod danmaku;
+mod player_engine;
 mod file_resource;
 mod resource_cache;
 mod stream_proxy;
@@ -381,6 +382,15 @@ pub unsafe extern "C" fn pili_cache_clear(input: *const c_char) -> *mut c_char {
         resource_cache::clear_children(&spec.path, spec.exclude.as_deref())?;
         Ok(json!({"ok": true}))
     })
+}
+
+/// Build the playback URI and HLS routing hint using the Rust player core.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_media_process(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "player media input is null", player_engine::process_json)
 }
 
 fn ffi_json<F>(input: *const c_char, null_error: &str, operation: F) -> *mut c_char
