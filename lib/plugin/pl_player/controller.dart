@@ -695,9 +695,14 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   // 获取实例 传参
   static PlPlayerController getInstance({bool isLive = false}) {
     // 如果实例尚未创建，则创建一个新实例
-    return (_instance ??= PlPlayerController._())
-      ..isLive = isLive
-      .._playerCount += 1;
+    final instance = (_instance ??= PlPlayerController._())..isLive = isLive;
+    final lifecycle = RustHttpEngine.processPlayerLifecycle(
+      event: 'acquire',
+      playerCount: instance._playerCount,
+    );
+    instance._playerCount =
+        (lifecycle?['player_count'] as int?) ?? (instance._playerCount + 1);
+    return instance;
   }
 
   bool _processing = false;
@@ -1855,7 +1860,18 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     // 每次减1，最后销毁
     resetScreenRotation();
     cancelLongPressTimer();
-    if (!_isCloseAll && _playerCount > 1) {
+    final lifecycle = RustHttpEngine.processPlayerLifecycle(
+      event: 'release',
+      playerCount: _playerCount,
+      forceClose: _isCloseAll,
+    );
+    if (lifecycle != null) {
+      _playerCount = (lifecycle['player_count'] as int?) ?? 0;
+      if (lifecycle['should_dispose'] != true) {
+        _heartDuration = 0;
+        return;
+      }
+    } else if (!_isCloseAll && _playerCount > 1) {
       _playerCount -= 1;
       _heartDuration = 0;
       return;
