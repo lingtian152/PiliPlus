@@ -633,7 +633,6 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
     final currIndex = episodes.indexWhere((e) => e.cid == targetCid);
 
     int prevIndex = currIndex - 1;
-    final playRepeat = videoDetailCtr.plPlayerController.playRepeat;
 
     // 列表循环
     if (prevIndex < 0) {
@@ -684,9 +683,6 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
           episodes.addAll(section.episodes!);
         }
       }
-
-      final PlayRepeat playRepeat =
-          videoDetailCtr.plPlayerController.playRepeat;
 
       if (episodes.isEmpty) {
         if (videoDetailCtr.plPlayerController.queueCompletionAction == 'wrap') {
