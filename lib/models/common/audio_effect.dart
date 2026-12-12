@@ -27,7 +27,16 @@ class AudioEffectConfig {
   });
 
   static const frequencies = <int>[
-    31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000,
+    31,
+    62,
+    125,
+    250,
+    500,
+    1000,
+    2000,
+    4000,
+    8000,
+    16000,
   ];
   static const _flatGains = <double>[0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
@@ -40,7 +49,7 @@ class AudioEffectConfig {
 
   List<double> get gains => preset.gains ?? customGains;
 
-  /// EQ-only filter chain, kept for compatibility with existing callers.
+  /// EQ-only filter chain, retained for non-Android playback.
   String get filter {
     final filters = <String>[];
     for (var i = 0; i < frequencies.length; i++) {
@@ -97,6 +106,7 @@ class AudioEffectConfig {
             ? value.toDouble().clamp(min, max).toDouble()
             : fallback;
       }
+
       return AudioEffectConfig(
         preset: preset,
         customGains: _normalizeGains(raw['custom']),
@@ -113,8 +123,7 @@ class AudioEffectConfig {
     final values = raw is List ? raw : const [];
     return List<double>.generate(frequencies.length, (index) {
       if (index >= values.length || values[index] is! num) return 0;
-      return (values[index] as num).toDouble()
-          .clamp(-12.0, 12.0).toDouble();
+      return (values[index] as num).toDouble().clamp(-12.0, 12.0).toDouble();
     });
   }
 }
