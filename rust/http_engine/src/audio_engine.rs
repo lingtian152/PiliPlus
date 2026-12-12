@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 const FREQUENCIES: [u32; 10] = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+const MAX_VOLUME: f64 = 10.0;
 
 #[derive(Debug, Deserialize)]
 pub struct AudioEffectSpec {
@@ -27,8 +28,8 @@ fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
     if spec.gains.len() != FREQUENCIES.len() {
         return Err(format!("expected 10 EQ gains, got {}", spec.gains.len()));
     }
-    if !spec.volume.is_finite() || spec.volume < 0.0 {
-        return Err("volume must be a finite non-negative number".to_owned());
+    if !spec.volume.is_finite() || !(0.0..=MAX_VOLUME).contains(&spec.volume) {
+        return Err(format!("volume must be between 0 and {MAX_VOLUME}"));
     }
 
     let mut filters = Vec::with_capacity(11);
@@ -124,6 +125,20 @@ mod tests {
             process(AudioEffectSpec {
                 gains: vec![f64::NAN; 10],
                 volume: 1.0,
+            })
+            .is_err()
+        );
+        assert!(
+            process(AudioEffectSpec {
+                gains: vec![0.0; 10],
+                volume: f64::MAX,
+            })
+            .is_err()
+        );
+        assert!(
+            process(AudioEffectSpec {
+                gains: vec![0.0; 10],
+                volume: -0.1,
             })
             .is_err()
         );
