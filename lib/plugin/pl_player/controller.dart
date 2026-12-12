@@ -85,7 +85,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
   static PlPlayerController? _instance;
 
-  PlayerStatus playerStatus = .paused;
+  PlayerStatus _transitionPlayerStatus('pause');
 
   final Rx<DataStatus> dataStatus = Rx(.none);
 
@@ -1130,6 +1130,27 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     _updatePlaybackState(debugLabel: 'onVideoPaused');
   }
 
+  /// Keeps lifecycle transition decisions in the Rust player core.
+  /// The Dart fallback preserves behavior when the native library is absent.
+  void _transitionPlayerStatus(String event) {
+    final next = RustHttpEngine.processPlayerState(
+      currentStatus: playerStatus.name,
+      event: event,
+    );
+    playerStatus = switch (next) {
+      'playing' => .playing,
+      'paused' => .paused,
+      'completed' => .completed,
+      _ => switch (event) {
+        'play' => .playing,
+        'pause' => .paused,
+        'complete' => .completed,
+        'toggle' => playerStatus.isPlaying ? .paused : .playing,
+        _ => playerStatus,
+      },
+    };
+  }
+
   void _updatePlaybackState({Duration? position, String? debugLabel}) {
     videoPlayerServiceHandler?.onUpdateState(
       playerStatus,
@@ -1150,7 +1171,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       /// playing
       stream.playing.listen((bool playing) {
         if (playing) {
-          playerStatus = .playing;
+          _transitionPlayerStatus('play');
           _stopWakeLockTimer();
           _updatePlaybackState();
           WakelockPlus.enable();
@@ -1182,7 +1203,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       ///completed
       stream.completed.listen((bool completed) {
         if (completed) {
-          playerStatus = .completed;
+          _transitionPlayerStatus('complete');
           _startWakeLockTimer();
 
           for (final element in _statusListeners) {
