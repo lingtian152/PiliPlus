@@ -1017,7 +1017,25 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     );
   }
 
+  Map<String, Object?>? _playerErrorPolicy(String event) {
+    final request = _playbackRequest;
+    return RustHttpEngine.processPlayerErrorPolicy(
+      event: event,
+      isLive: request?.isLive ?? isLive,
+      isNetwork: request?.dataSource is NetworkSource,
+      isHls: request == null
+          ? false
+          : PlaybackMedia.isHls(request.dataSource.videoSource),
+      proxyFallback: _proxyFallback,
+      proxyFallbackPending: _proxyFallbackPending,
+    );
+  }
+
   bool _shouldTryProxy(String event) {
+    final policy = _playerErrorPolicy(event);
+    if (policy != null) return policy['retry_with_proxy'] == true;
+
+    // Compatibility fallback for platforms without the Rust cdylib.
     if (_proxyFallback || _proxyFallbackPending) return false;
     final request = _playbackRequest;
     if (request == null || request.isLive) return false;
@@ -1052,9 +1070,12 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     }
   }
 
-  static bool _isProxyOpenFailure(String event) =>
-      event.startsWith('Failed to open http://127.0.0.1:') ||
-      event.startsWith('Can not open external file http://127.0.0.1:');
+  bool _isProxyOpenFailure(String event) {
+    final policy = _playerErrorPolicy(event);
+    if (policy != null) return policy['proxy_open_failure'] == true;
+    return event.startsWith('Failed to open http://127.0.0.1:') ||
+        event.startsWith('Can not open external file http://127.0.0.1:');
+  }
 
   Future<void>? refreshPlayer() {
     if (_playerCount == 0 || dataSource is FileSource) {
@@ -1268,11 +1289,13 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           return;
         }
         if (isLive) {
-          if (event.startsWith('tcp: ffurl_read returned ') ||
-              event.startsWith("Failed to open https://") ||
-              event.startsWith("Can not open external file https://")) {
-            _scheduleRefresh();
-          }
+          final policy = _playerErrorPolicy(event);
+          final shouldRefresh = policy?['refresh_live'] == true ||
+              (policy == null &&
+                  (event.startsWith('tcp: ffurl_read returned ') ||
+                      event.startsWith("Failed to open https://") ||
+                      event.startsWith("Can not open external file https://")));
+          if (shouldRefresh) _scheduleRefresh();
           return;
         }
         if (_shouldTryProxy(event)) {
