@@ -60,6 +60,11 @@ abstract final class AudioEffectDebug {
   static String _chain = '';
   static double _volume = 1;
   static String _normalization = '';
+  static String _nativeStatus = 'pending';
+
+  static void updateNativeStatus(String status) {
+    _nativeStatus = status;
+  }
 
   static void update({required String chain, required double volume}) {
     _chain = chain;
@@ -72,5 +77,6 @@ abstract final class AudioEffectDebug {
     'af: ${_chain.isEmpty ? '(empty)' : _chain}',
     'volume: ${(_volume * 100).toStringAsFixed(0)}%',
     'normalization: ${_normalization == '0' ? 'off' : _normalization}',
+    'native EQ: $_nativeStatus',
   ].join('\n');
 }
