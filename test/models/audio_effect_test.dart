@@ -44,7 +44,6 @@ void main() {
       expect(restored.compressorRatio, 5);
     });
 
-
     test('loads older EQ settings with default bass and compressor values', () {
       final restored = AudioEffectConfig.fromJson({
         'preset': 'vocal',
