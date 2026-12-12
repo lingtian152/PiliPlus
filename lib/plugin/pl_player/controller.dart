@@ -1237,16 +1237,29 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
       /// position
       stream.position.listen((Duration position) {
-        final posInSeconds = position.inSeconds;
-
-        if (posInSeconds != this.position.value) {
-          if (posInSeconds == 0 && playerStatus.isPlaying) {
+        final policy = RustHttpEngine.processPlayerProgress(
+          previousSeconds: this.position.value,
+          positionMilliseconds: position.inMilliseconds,
+          isPlaying: playerStatus.isPlaying,
+        );
+        final posInSeconds =
+            (policy?['position_seconds'] as int?) ?? position.inSeconds;
+        final changed =
+            (policy?['changed'] as bool?) ??
+            (posInSeconds != this.position.value);
+        final updateStateAtZero =
+            (policy?['update_state_at_zero'] as bool?) ??
+            (changed && posInSeconds == 0 && playerStatus.isPlaying);
+        if (changed) {
+          if (updateStateAtZero) {
             _updatePlaybackState(position: position);
           }
 
           this.position.value = posInSeconds;
 
-          makeHeartBeat(posInSeconds);
+          makeHeartBeat(
+            (policy?['heartbeat_seconds'] as int?) ?? posInSeconds,
+          );
         }
 
         for (final element in _positionListeners) {
