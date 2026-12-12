@@ -20,6 +20,8 @@ typedef _DanmakuSelectNative = Int32 Function(Pointer<Utf8>);
 typedef _DanmakuSelectDart = int Function(Pointer<Utf8>);
 typedef _PlayerMediaNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _PlayerMediaDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerStateNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerStateDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _CacheOperationNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _CacheOperationDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _FileWriterOpenNative = Pointer<Void> Function(Pointer<Utf8>, Int32);
@@ -86,6 +88,7 @@ abstract final class RustHttpEngine {
   static _ProxyStopDart? _proxyStop;
   static _DanmakuSelectDart? _danmakuSelect;
   static _PlayerMediaDart? _playerMediaProcess;
+  static _PlayerStateDart? _playerStateProcess;
   static _CacheOperationDart? _cacheMeasure;
   static _CacheOperationDart? _cacheClear;
   static _FileWriterOpenDart? _fileWriterOpen;
@@ -383,6 +386,46 @@ abstract final class RustHttpEngine {
         return RustFileWriter._(handle, write, close);
       } finally {
         calloc.free(nativePath);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Applies a playback lifecycle event using the Rust state machine.
+  ///
+  /// Returns the next status, or null when the native engine is unavailable.
+  static String? processPlayerState({
+    required String currentStatus,
+    required String event,
+  }) {
+    try {
+      final library = _library ??= _openLibrary();
+      final process = _playerStateProcess ??= library
+          .lookupFunction<_PlayerStateNative, _PlayerStateDart>(
+            'pili_player_state_process',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({
+        'status': currentStatus,
+        'event': event,
+      }).toNativeUtf8(allocator: calloc);
+      try {
+        final output = process(input);
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          return decoded['status'] as String?;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
       }
     } on Object {
       return null;
