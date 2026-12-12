@@ -34,12 +34,12 @@ fn combine(spec: PlaybackMediaSpec) -> PlaybackMediaResult {
             let video_len = if spec.is_file_source {
                 spec.video.len()
             } else {
-                spec.video.chars().count()
+                spec.video.encode_utf16().count()
             };
             let audio_len = if spec.is_file_source {
                 audio.len()
             } else {
-                audio.chars().count()
+                audio.encode_utf16().count()
             };
             format!(
                 "edl://!no_chapters;{video_len}%{};!new_stream;!no_chapters;{audio_len}%{audio}",
