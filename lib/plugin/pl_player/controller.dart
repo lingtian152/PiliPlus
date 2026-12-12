@@ -1302,12 +1302,14 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           _retryWithProxy();
           return;
         }
-        if (event.startsWith("Failed to open https://") ||
-            event.startsWith("Can not open external file https://") ||
-            _isProxyOpenFailure(event) ||
-            //tcp: ffurl_read returned 0xdfb9b0bb
-            //tcp: ffurl_read returned 0xffffff99
-            event.startsWith('tcp: ffurl_read returned ')) {
+        final policy = _playerErrorPolicy(event);
+        final shouldRefresh = policy?['refresh'] == true ||
+            (policy == null &&
+                (event.startsWith("Failed to open https://") ||
+                    event.startsWith("Can not open external file https://") ||
+                    _isProxyOpenFailure(event) ||
+                    event.startsWith('tcp: ffurl_read returned ')));
+        if (shouldRefresh) {
           EasyThrottle.throttle(
             'controllerStream.error.listen',
             const Duration(milliseconds: 10000),
