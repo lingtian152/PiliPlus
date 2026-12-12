@@ -397,8 +397,10 @@ pub fn process_queue_completion_json(input: &str) -> Result<serde_json::Value, S
         .map_err(|error| format!("invalid queue completion JSON: {error}"))?;
     let action = match spec.repeat_mode {
         0 => "pause",
+        1 => "stop",
         2 => "replay",
-        1 | 3 | 4 => "advance",
+        3 => "wrap",
+        4 => "related",
         _ => return Err("unknown playback repeat mode".to_owned()),
     };
     Ok(serde_json::json!({ "action": action }))
@@ -456,7 +458,7 @@ mod coordination_policy_tests {
 
     #[test]
     fn repeat_mode_resolves_end_action() {
-        for (mode, action) in [(0, "pause"), (1, "advance"), (2, "replay"), (3, "advance"), (4, "advance")] {
+        for (mode, action) in [(0, "pause"), (1, "stop"), (2, "replay"), (3, "wrap"), (4, "related")] {
             let input = serde_json::json!({"repeat_mode": mode});
             assert_eq!(process_queue_completion_json(&input.to_string()).unwrap()["action"], action);
         }
