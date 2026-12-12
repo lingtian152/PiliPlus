@@ -464,3 +464,60 @@ mod coordination_policy_tests {
         }
     }
 }
+
+
+#[derive(Debug, Deserialize)]
+struct PlayerLifecycleSpec {
+    event: String,
+    player_count: u32,
+    #[serde(default)]
+    force_close: bool,
+}
+
+/// Decide player instance reference-count lifecycle transitions.
+pub fn process_player_lifecycle_json(input: &str) -> Result<serde_json::Value, String> {
+    let spec: PlayerLifecycleSpec = serde_json::from_str(input)
+        .map_err(|error| format!("invalid player lifecycle JSON: {error}"))?;
+    let (next_count, should_dispose) = match spec.event.as_str() {
+        "acquire" => (spec.player_count.saturating_add(1), false),
+        "release" if spec.force_close || spec.player_count <= 1 => (0, true),
+        "release" => (spec.player_count - 1, false),
+        _ => return Err("unknown player lifecycle event".to_owned()),
+    };
+    Ok(serde_json::json!({
+        "player_count": next_count,
+        "should_dispose": should_dispose,
+    }))
+}
+
+#[cfg(test)]
+mod lifecycle_policy_tests {
+    use super::*;
+
+    fn lifecycle(event: &str, count: u32, force: bool) -> serde_json::Value {
+        let input = serde_json::json!({
+            "event": event,
+            "player_count": count,
+            "force_close": force
+        });
+        process_player_lifecycle_json(&input.to_string()).unwrap()
+    }
+
+    #[test]
+    fn acquire_increments_instance_references() {
+        assert_eq!(lifecycle("acquire", 2, false)["player_count"], 3);
+    }
+
+    #[test]
+    fn release_keeps_shared_player_alive() {
+        let result = lifecycle("release", 2, false);
+        assert_eq!(result["player_count"], 1);
+        assert_eq!(result["should_dispose"], false);
+    }
+
+    #[test]
+    fn release_disposes_last_reference_or_forced_close() {
+        assert_eq!(lifecycle("release", 1, false)["should_dispose"], true);
+        assert_eq!(lifecycle("release", 3, true)["should_dispose"], true);
+    }
+}
