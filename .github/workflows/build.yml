@@ -93,6 +93,21 @@ jobs:
               with:
                   fetch-depth: 0
 
+            - name: Download and verify Rust EQ libmpv artifacts
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+                  mkdir -p android/.build/pili-eq-libs
+                  gh run download 48924678175 \\
+                    --repo lინგtian152/libmpv-android-video-build \\
+                    --name artifact \\
+                    --dir android/.build/pili-eq-libs
+                  cd android/.build/pili-eq-libs
+                  echo "6eac043e22019897537e6592d73a0f195d7145c23c525fae2fc4e949469ada5f  default-arm64-v8a.jar" | sha256sum -c -
+                  echo "f1b532be508dac3505426f5f9aedc749e0141c49c8c746694f49658a4496a893  default-armeabi-v7a.jar" | sha256sum -c -
+                  echo "24fcfff31c9616f5315cbc4c9fe87b72ab6b294dc089654e9b42cbaefd65b100  default-x86_64.jar" | sha256sum -c -
+
             - name: Install Rust Android targets
               uses: dtolnay/rust-toolchain@stable
               with:
