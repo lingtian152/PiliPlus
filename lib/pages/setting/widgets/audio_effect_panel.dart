@@ -56,7 +56,7 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
           ],
         ),
         Text(
-          '实时 10 段均衡器；Android 使用原生 Rust PCM 处理，音量归一化保持独立。',
+          '十段均衡、低音增益与动态压缩；Android EQ 使用原生 Rust PCM 处理，音量归一化保持独立。',
           style: TextStyle(color: theme.colorScheme.outline),
         ),
         const SizedBox(height: 18),
