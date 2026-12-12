@@ -76,7 +76,7 @@ typedef PlayCallback = Future<void>? Function();
 typedef PlayOwner = ({String tag, Type? type});
 
 class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
-  Player? _videoPlayerController;
+  NativePlayer? _videoPlayerController;
   VideoController? _videoController;
 
   _PlaybackRequest? _playbackRequest;
@@ -179,7 +179,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   double get longPressSpeed => _longPressSpeed.value;
 
   /// [videoPlayerController] instance of Player
-  Player? get videoPlayerController => _videoPlayerController;
+  NativePlayer? get videoPlayerController => _videoPlayerController;
 
   /// [videoController] instance of Player
   VideoController? get videoController => _videoController;
@@ -824,12 +824,12 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         setting.put(SettingBoxKey.superResolutionType, type.index);
       }
     }
-    pp ??= _videoPlayerController!;
+    final player = pp ?? _videoPlayerController!;
     switch (type) {
       case SuperResolutionType.disable:
-        return pp.command(const ['change-list', 'glsl-shaders', 'clr', '']);
+        return player.command(const ['change-list', 'glsl-shaders', 'clr', '']);
       case SuperResolutionType.efficiency:
-        return pp.command([
+        return player.command([
           'change-list',
           'glsl-shaders',
           'set',
@@ -839,7 +839,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           ),
         ]);
       case SuperResolutionType.quality:
-        return pp.command([
+        return player.command([
           'change-list',
           'glsl-shaders',
           'set',
@@ -851,7 +851,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     }
   }
 
-  Future<Player> _initPlayer() async {
+  Future<NativePlayer> _initPlayer() async {
     assert(_videoPlayerController == null);
     final opt = {
       'video-sync': Pref.videoSync,
@@ -862,7 +862,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       opt['autosync'] = autosync;
     }
 
-    final player = await Player.create(
+    final player = await NativePlayer.create(
       configuration: PlayerConfiguration(
         logLevel: kDebugMode ? .warn : .error,
         options: opt,

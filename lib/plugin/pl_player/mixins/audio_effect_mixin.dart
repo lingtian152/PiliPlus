@@ -5,7 +5,7 @@ import 'package:PiliPlus/models/video/play/url.dart' show Volume;
 import 'package:PiliPlus/utils/audio_effect_store.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
-import 'package:media_kit/media_kit.dart' show Player;
+import 'package:media_kit/media_kit.dart' show NativePlayer;
 
 enum AudioNormalization {
   disable('禁用'),
@@ -68,7 +68,7 @@ mixin AudioEffectMixin {
 
   static const _kNormalizationKey = 'lavfi-complex';
 
-  Player? _effectPlayer;
+  NativePlayer? _effectPlayer;
   double _effectVolume = 1.0;
   String? _afChain;
   bool _effectListenerAttached = false;
@@ -88,12 +88,11 @@ mixin AudioEffectMixin {
     return {_kNormalizationKey: audioNormalization};
   }
 
-  /// Applies the selected EQ and the >100% volume limiter to [player].
+  /// Applies the native Rust EQ and the existing >100% volume limiter.
   ///
-  /// Both live in mpv's `af` chain, so they are rebuilt as one filter string:
-  /// `equalizer=...,alimiter=...`. Calling this again with a different volume
-  /// only updates the filter when the chain actually changes.
-  Future<void> setVolumeCapped(Player? player, double volume) async {
+  /// Android routes EQ gains through media-kit to mpv's `pili_eq` PCM filter;
+  /// the existing volume-normalization path remains separate.
+  Future<void> setVolumeCapped(NativePlayer? player, double volume) async {
     assert(volume >= 0);
     if (player == null) return;
 
@@ -113,14 +112,20 @@ mixin AudioEffectMixin {
     _applyAudioFilters().catchError((Object _) {});
   }
 
-  /// Build the real-time EQ, bass, compressor and limiter filter chain.
+  /// Route the ten EQ bands to Rust's native PCM filter on Android.
+  /// Bass shaping and dynamic compression remain independent mpv filters;
+  /// loudness normalization via lavfi-complex remains a separate path.
   Future<void> _applyAudioFilters() async {
     final player = _effectPlayer;
     if (player == null) return;
 
     final config = AudioEffectStore.instance.config;
+    final nativeEq = Platform.isAndroid;
+    if (!nativeEq) {
+      AudioEffectDebug.updateNativeStatus('not used on this platform');
+    }
     final filters = <String>[
-      if (config.filter.isNotEmpty) config.filter,
+      if (!nativeEq && config.filter.isNotEmpty) config.filter,
       if (config.bassGain.abs() >= 0.5)
         'bass=g=${config.bassGain.toStringAsFixed(1)}:f=100:w=0.5',
     ];
@@ -140,15 +145,17 @@ mixin AudioEffectMixin {
         ':limit=0.95:level=0',
       );
     } else if (config.compressorEnabled ||
-        config.filter.isNotEmpty ||
-        config.bassGain > 0) {
+        config.gains.any((gain) => gain.abs() >= 0.5) ||
+        config.bassGain.abs() >= 0.5) {
       lavfi.add('alimiter=limit=0.95:level=0');
     }
     if (lavfi.isNotEmpty) {
       filters.add('lavfi=[${lavfi.join(',')}]');
     }
 
-    final chain = filters.join(',');
+    final chain = nativeEq
+        ? ['pili_eq', ...filters].join(',')
+        : filters.join(',');
     AudioEffectDebug.update(chain: chain, volume: _effectVolume);
     if (kDebugMode) {
       debugPrint(
@@ -158,15 +165,26 @@ mixin AudioEffectMixin {
     }
 
     try {
-      if (chain.isEmpty) {
-        if (_afChain != null) {
-          player.setProperty('af', '');
-          _afChain = null;
-        }
-      } else if (_afChain != chain) {
-        player.setProperty('af', chain);
+      if (_afChain != chain) {
+        await player.setAudioFilter(chain);
         _afChain = chain;
       }
+      if (nativeEq) {
+        await player.setAudioEqualizer(config.gains);
+        AudioEffectDebug.updateNativeStatus('active (10 bands)');
+      }
+    } on Object catch (error) {
+      // Surface missing custom libmpv artifacts during development instead of
+      // silently presenting an EQ control that cannot reach the native filter.
+      if (nativeEq) {
+        AudioEffectDebug.updateNativeStatus('unavailable: $error');
+      }
+      if (kDebugMode) {
+        debugPrint('[AudioEffect] native EQ unavailable: $error');
+      }
+    }
+
+    try {
       await player.setVolume(boost == null ? _effectVolume * 100 : 100);
     } on Object {
       // The player may already have been disposed.

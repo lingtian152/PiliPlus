@@ -190,14 +190,14 @@ dependency_overrides:
       ref: v6.1.5
   media_kit:
     git:
-      url: https://github.com/My-Responsitories/media-kit.git
+      url: https://github.com/lingtian152/media-kit.git
       path: media_kit
-      ref: native
+      ref: feat/piliplus-rust-eq
   media_kit_libs_android_video:
     git:
-      url: https://github.com/My-Responsitories/media-kit.git
+      url: https://github.com/lingtian152/media-kit.git
       path: libs/android/media_kit_libs_android_video
-      ref: native
+      ref: feat/piliplus-rust-eq
   media_kit_libs_ios_video:
     git:
       url: https://github.com/My-Responsitories/media-kit.git
