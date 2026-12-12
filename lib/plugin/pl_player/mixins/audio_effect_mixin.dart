@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
+import 'package:PiliPlus/http/rust_http_engine.dart';
 import 'package:PiliPlus/models/video/play/url.dart' show Volume;
 import 'package:PiliPlus/utils/audio_effect_store.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -117,15 +118,23 @@ mixin AudioEffectMixin {
     final player = _effectPlayer;
     if (player == null) return;
 
-    final equalizer = AudioEffectStore.instance.config.filter;
+    final config = AudioEffectStore.instance.config;
     final boost = _boostAf(_effectVolume);
-    final limiter =
-        boost ??
-        (equalizer.isEmpty ? null : 'alimiter=level_in=1:limit=1:level=0');
-    final chain = [
+    final equalizer = config.filter;
+    final fallbackChain = [
       if (equalizer.isNotEmpty) equalizer,
-      ?limiter,
+      ?boost,
+      if (boost == null && equalizer.isNotEmpty)
+        'alimiter=level_in=1:limit=1:level=0',
     ].join(',');
+    final rustResult = RustHttpEngine.processAudioEffects(
+      gains: config.gains,
+      volume: _effectVolume,
+    );
+    final chain = rustResult?['filter'] as String? ?? fallbackChain;
+    final playerVolume =
+        (rustResult?['player_volume'] as num?)?.toDouble() ??
+        (boost == null ? _effectVolume * 100 : 100);
     AudioEffectDebug.update(chain: chain, volume: _effectVolume);
     if (kDebugMode) {
       debugPrint(
@@ -144,7 +153,7 @@ mixin AudioEffectMixin {
         player.setProperty('af', chain);
         _afChain = chain;
       }
-      await player.setVolume(boost == null ? _effectVolume * 100 : 100);
+      await player.setVolume(playerVolume);
     } on Object {
       // The player may already have been disposed.
     }
