@@ -134,3 +134,31 @@ pub fn process_state_json(input: &str) -> Result<serde_json::Value, String> {
     Ok(serde_json::json!({"status": status}))
 }
 
+
+#[cfg(test)]
+mod state_tests {
+    use super::*;
+
+    #[test]
+    fn play_event_enters_playing_state() {
+        let value = process_state_json(r#"{"status":"paused","event":"play"}"#).unwrap();
+        assert_eq!(value["status"], "playing");
+    }
+
+    #[test]
+    fn pause_event_enters_paused_state() {
+        let value = process_state_json(r#"{"status":"playing","event":"pause"}"#).unwrap();
+        assert_eq!(value["status"], "paused");
+    }
+
+    #[test]
+    fn completion_event_is_preserved() {
+        let value = process_state_json(r#"{"status":"playing","event":"complete"}"#).unwrap();
+        assert_eq!(value["status"], "completed");
+    }
+
+    #[test]
+    fn unsupported_event_is_rejected() {
+        assert!(process_state_json(r#"{"status":"paused","event":"unknown"}"#).is_err());
+    }
+}
