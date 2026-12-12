@@ -85,7 +85,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
   static PlPlayerController? _instance;
 
-  PlayerStatus _transitionPlayerStatus('pause');
+  PlayerStatus playerStatus = .paused;
 
   final Rx<DataStatus> dataStatus = Rx(.none);
 
