@@ -120,6 +120,9 @@ mixin AudioEffectMixin {
 
     final config = AudioEffectStore.instance.config;
     final nativeEq = Platform.isAndroid;
+    if (!nativeEq) {
+      AudioEffectDebug.updateNativeStatus('not used on this platform');
+    }
     final filters = <String>[
       if (!nativeEq && config.filter.isNotEmpty) config.filter,
     ];
@@ -153,10 +156,14 @@ mixin AudioEffectMixin {
       }
       if (nativeEq) {
         await player.setAudioEqualizer(config.gains);
+        AudioEffectDebug.updateNativeStatus('active (10 bands)');
       }
     } on Object catch (error) {
       // Surface missing custom libmpv artifacts during development instead of
       // silently presenting an EQ control that cannot reach the native filter.
+      if (nativeEq) {
+        AudioEffectDebug.updateNativeStatus('unavailable: $error');
+      }
       if (kDebugMode) {
         debugPrint('[AudioEffect] native EQ unavailable: $error');
       }
