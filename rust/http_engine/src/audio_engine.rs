@@ -16,10 +16,11 @@ pub struct AudioEffectResult {
 }
 
 pub fn process_json(input: &str) -> Result<serde_json::Value, String> {
-    let spec: AudioEffectSpec =
-        serde_json::from_str(input).map_err(|error| format!("invalid audio effect JSON: {error}"))?;
+    let spec: AudioEffectSpec = serde_json::from_str(input)
+        .map_err(|error| format!("invalid audio effect JSON: {error}"))?;
     let result = process(spec)?;
-    serde_json::to_value(result).map_err(|error| format!("audio effect serialization failed: {error}"))
+    serde_json::to_value(result)
+        .map_err(|error| format!("audio effect serialization failed: {error}"))
 }
 
 fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
@@ -39,9 +40,7 @@ fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
         if gain.abs() < 0.5 {
             continue;
         }
-        filters.push(format!(
-            "equalizer=f={frequency}:t=q:w=1:g={gain:.1}"
-        ));
+        filters.push(format!("equalizer=f={frequency}:t=q:w=1:g={gain:.1}"));
     }
 
     // Keep the established mpv volume curve and limiter behavior compatible
@@ -56,9 +55,7 @@ fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
     };
 
     if let Some(gain) = limiter_gain {
-        filters.push(format!(
-            "alimiter=level_in={gain:.3}:limit=1:level=0"
-        ));
+        filters.push(format!("alimiter=level_in={gain:.3}:limit=1:level=0"));
     }
 
     Ok(AudioEffectResult {
@@ -81,7 +78,8 @@ mod tests {
         let result = process(AudioEffectSpec {
             gains: vec![6.0, 0.0, -3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
             volume: 1.0,
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(
             result.filter,
             "equalizer=f=31:t=q:w=1:g=6.0,equalizer=f=125:t=q:w=1:g=-3.0,alimiter=level_in=1.000:limit=1:level=0"
@@ -94,7 +92,8 @@ mod tests {
         let result = process(AudioEffectSpec {
             gains: vec![0.0; 10],
             volume: 2.0,
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(result.player_volume, 100.0);
         assert!(result.limiter_gain.unwrap() > 1.0);
         assert!(result.filter.starts_with("alimiter="));
@@ -105,7 +104,8 @@ mod tests {
         let result = process(AudioEffectSpec {
             gains: vec![0.0; 10],
             volume: 0.8,
-        }).unwrap();
+        })
+        .unwrap();
         assert!(result.filter.is_empty());
         assert_eq!(result.player_volume, 80.0);
         assert_eq!(result.limiter_gain, None);
@@ -113,7 +113,19 @@ mod tests {
 
     #[test]
     fn rejects_invalid_gain_count_and_nan() {
-        assert!(process(AudioEffectSpec { gains: vec![0.0; 9], volume: 1.0 }).is_err());
-        assert!(process(AudioEffectSpec { gains: vec![f64::NAN; 10], volume: 1.0 }).is_err());
+        assert!(
+            process(AudioEffectSpec {
+                gains: vec![0.0; 9],
+                volume: 1.0,
+            })
+            .is_err()
+        );
+        assert!(
+            process(AudioEffectSpec {
+                gains: vec![f64::NAN; 10],
+                volume: 1.0,
+            })
+            .is_err()
+        );
     }
 }
