@@ -36,6 +36,36 @@ void main() {
       expect(restored.customGains, config.customGains);
     });
 
+
+    test('normalizes short, invalid, and out-of-range custom gain lists', () {
+      final restored = AudioEffectConfig.fromJson({
+        'preset': 'custom',
+        'custom': [18, -18, 'invalid'],
+      });
+      expect(restored.preset, AudioEffectPreset.custom);
+      expect(restored.customGains, [
+        12,
+        -12,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+      ]);
+    });
+
+    test('uses the off preset for unknown preset names', () {
+      final restored = AudioEffectConfig.fromJson({
+        'preset': 'future-preset',
+        'custom': List<double>.filled(10, 4),
+      });
+      expect(restored.preset, AudioEffectPreset.off);
+      expect(restored.gains, AudioEffectPreset.off.gains);
+    });
+
     test('falls back to flat for invalid data', () {
       expect(
         AudioEffectConfig.fromJson('not-json').preset,
