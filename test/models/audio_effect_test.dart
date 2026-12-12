@@ -44,7 +44,9 @@ void main() {
       expect(restored.compressorRatio, 5);
     });
 
-    test('loads older EQ settings with default bass and compressor values', () {
+    test(
+      'loads older EQ settings with default bass and compressor values',
+      () {
       final restored = AudioEffectConfig.fromJson({
         'preset': 'vocal',
         'custom': List<double>.filled(10, 2),
@@ -54,9 +56,12 @@ void main() {
       expect(restored.compressorEnabled, isFalse);
       expect(restored.compressorThreshold, -18);
       expect(restored.compressorRatio, 3);
-    });
+      },
+    );
 
-    test('normalizes short, invalid, and out-of-range custom gain lists', () {
+    test(
+      'normalizes short, invalid, and out-of-range custom gain lists',
+      () {
       final restored = AudioEffectConfig.fromJson({
         'preset': 'custom',
         'custom': [18, -18, 'invalid'],
