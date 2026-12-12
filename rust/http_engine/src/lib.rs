@@ -417,6 +417,12 @@ pub unsafe extern "C" fn pili_player_heartbeat_policy(input: *const c_char) -> *
     ffi_json(input, "player heartbeat input is null", player_engine::process_heartbeat_json)
 }
 
+/// Decide player instance acquire/release lifecycle transitions.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_lifecycle_process(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "player lifecycle input is null", player_engine::process_player_lifecycle_json)
+}
+
 /// Resolve repeat behavior after an item completes.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_queue_completion(input: *const c_char) -> *mut c_char {
