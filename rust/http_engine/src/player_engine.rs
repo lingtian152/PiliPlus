@@ -98,7 +98,7 @@ mod tests {
         });
         assert_eq!(
             result.uri,
-            "edl://!no_chapters;11%文件.mp4;!new_stream;!no_chapters;10%音频.m4a"
+            "edl://!no_chapters;10%文件.mp4;!new_stream;!no_chapters;10%音频.m4a"
         );
     }
 
