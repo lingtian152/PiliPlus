@@ -402,6 +402,15 @@ pub unsafe extern "C" fn pili_player_state_process(input: *const c_char) -> *mut
     ffi_json(input, "player state input is null", player_engine::process_state_json)
 }
 
+/// Apply playback progress policy to a backend position event.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_progress_process(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "player progress input is null", player_engine::process_progress_json)
+}
+
 /// Classify playback errors in the Rust player policy engine.
 ///
 /// # Safety
