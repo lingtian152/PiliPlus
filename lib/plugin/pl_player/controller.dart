@@ -1744,46 +1744,75 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     dynamic pgcType,
     VideoType? videoType,
   }) {
-    if (isLive ||
-        !enableHeart ||
-        progress == 0 ||
-        (playerStatus.isPaused && !isManual)) {
-      return null;
+    final event = switch (type) {
+      .playing => 'playing',
+      .status => 'status',
+      .completed => 'completed',
+    };
+    final nearEnd =
+        (durationInMilliseconds - positionInMilliseconds) <= 1000;
+    final policy = RustHttpEngine.processPlayerHeartbeat(
+      progress: progress,
+      previousProgress: _heartDuration,
+      event: event,
+      isLive: isLive,
+      enabled: enableHeart,
+      isPaused: playerStatus.isPaused,
+      isManual: isManual,
+      isCompleted: playerStatus.isCompleted,
+      nearEnd: nearEnd,
+    );
+    if (policy != null) {
+      if (policy['should_send'] != true) return null;
+      _heartDuration = (policy['next_progress'] as int?) ?? _heartDuration;
+      progress = (policy['report_progress'] as int?) ?? progress;
+    } else {
+      if (isLive ||
+          !enableHeart ||
+          progress == 0 ||
+          (playerStatus.isPaused && !isManual)) {
+        return null;
+      }
+      switch (type) {
+        case .playing:
+          if (progress - _heartDuration >= 5) {
+            _heartDuration = progress;
+          } else {
+            return null;
+          }
+        case .status:
+          if (progress - _heartDuration >= 2) {
+            _heartDuration = progress;
+          } else {
+            return null;
+          }
+        case .completed:
+          if (playerStatus.isCompleted && nearEnd) {
+            progress = -1;
+          }
+      }
     }
 
-    Future<void> send() {
-      return VideoHttp.heartBeat(
-        aid: aid ?? _aid,
-        bvid: bvid ?? _bvid,
-        cid: cid ?? this.cid,
-        progress: progress,
-        epid: epid ?? _epid,
-        seasonId: seasonId ?? _seasonId,
-        subType: pgcType ?? _pgcType,
-        videoType: videoType ?? _videoType,
-      );
-    }
-
-    switch (type) {
-      case .playing:
-        if (progress - _heartDuration >= 5) {
-          _heartDuration = progress;
-          return send();
-        }
-      case .status:
-        if (progress - _heartDuration >= 2) {
-          _heartDuration = progress;
-          return send();
-        }
-      case .completed:
-        if (playerStatus.isCompleted &&
-            (durationInMilliseconds - positionInMilliseconds) <= 1000) {
-          progress = -1;
-        }
-        return send();
-    }
-    return null;
+    return VideoHttp.heartBeat(
+      aid: aid ?? _aid,
+      bvid: bvid ?? _bvid,
+      cid: cid ?? this.cid,
+      progress: progress,
+      epid: epid ?? _epid,
+      seasonId: seasonId ?? _seasonId,
+      subType: pgcType ?? _pgcType,
+      videoType: videoType ?? _videoType,
+    );
   }
+
+  /// Rust-owned end-of-item policy; the page still selects the next queue item.
+  String get queueCompletionAction =>
+      RustHttpEngine.processPlayerQueueCompletion(playRepeat.index) ??
+      switch (playRepeat) {
+        .pause => 'pause',
+        .singleCycle => 'replay',
+        .listOrder || .listCycle || .autoPlayRelated => 'advance',
+      };
 
   void setPlayRepeat(PlayRepeat type) {
     playRepeat = type;
