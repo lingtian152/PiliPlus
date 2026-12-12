@@ -640,7 +640,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
       if (isPart && (videoDetailCtr.isPlayAll || videoDetail.hasSeason)) {
         return prevPlay(skipPart: true);
       }
-      if (playRepeat == PlayRepeat.listCycle) {
+      if (videoDetailCtr.plPlayerController.queueCompletionAction == 'wrap') {
         prevIndex = episodes.length - 1;
       } else {
         return false;
@@ -689,11 +689,11 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
           videoDetailCtr.plPlayerController.playRepeat;
 
       if (episodes.isEmpty) {
-        if (playRepeat == PlayRepeat.listCycle) {
+        if (videoDetailCtr.plPlayerController.queueCompletionAction == 'wrap') {
           videoDetailCtr.plPlayerController.play(repeat: true);
           return true;
         }
-        if (playRepeat == PlayRepeat.autoPlayRelated &&
+        if (videoDetailCtr.plPlayerController.queueCompletionAction == 'related' &&
             videoDetailCtr.plPlayerController.showRelatedVideo) {
           return playRelated();
         }
@@ -718,9 +718,9 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
           return nextPlay(skipPart: true);
         }
 
-        if (playRepeat == PlayRepeat.listCycle) {
+        if (videoDetailCtr.plPlayerController.queueCompletionAction == 'wrap') {
           nextIndex = 0;
-        } else if (playRepeat == PlayRepeat.autoPlayRelated &&
+        } else if (videoDetailCtr.plPlayerController.queueCompletionAction == 'related' &&
             videoDetailCtr.plPlayerController.showRelatedVideo) {
           return playRelated();
         } else {
