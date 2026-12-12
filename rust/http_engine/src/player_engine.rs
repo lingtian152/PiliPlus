@@ -273,3 +273,64 @@ mod error_policy_tests {
         assert_eq!(result["retry_with_proxy"], false);
     }
 }
+
+
+#[derive(Debug, Deserialize)]
+struct PlaybackProgressSpec {
+    previous_seconds: i64,
+    position_milliseconds: i64,
+    #[serde(default)]
+    is_playing: bool,
+}
+
+/// Decide which progress side effects should run for a backend position event.
+pub fn process_progress_json(input: &str) -> Result<serde_json::Value, String> {
+    let spec: PlaybackProgressSpec = serde_json::from_str(input)
+        .map_err(|error| format!("invalid playback progress JSON: {error}"))?;
+    let position_milliseconds = spec.position_milliseconds.max(0);
+    let position_seconds = position_milliseconds / 1000;
+    let changed = position_seconds != spec.previous_seconds;
+    Ok(serde_json::json!({
+        "position_seconds": position_seconds,
+        "changed": changed,
+        "update_state_at_zero": changed && position_seconds == 0 && spec.is_playing,
+        "heartbeat_seconds": if changed { Some(position_seconds) } else { None },
+    }))
+}
+
+#[cfg(test)]
+mod progress_policy_tests {
+    use super::*;
+
+    fn progress(previous: i64, milliseconds: i64, playing: bool) -> serde_json::Value {
+        let input = serde_json::json!({
+            "previous_seconds": previous,
+            "position_milliseconds": milliseconds,
+            "is_playing": playing
+        });
+        process_progress_json(&input.to_string()).unwrap()
+    }
+
+    #[test]
+    fn emits_progress_only_when_whole_second_changes() {
+        assert_eq!(progress(3, 3_999, true)["changed"], false);
+        assert_eq!(progress(3, 4_000, true)["heartbeat_seconds"], 4);
+    }
+
+    #[test]
+    fn resets_progress_to_zero_while_playing() {
+        let result = progress(12, 0, true);
+        assert_eq!(result["update_state_at_zero"], true);
+        assert_eq!(result["heartbeat_seconds"], 0);
+    }
+
+    #[test]
+    fn does_not_emit_zero_reset_side_effect_when_paused() {
+        assert_eq!(progress(12, 0, false)["update_state_at_zero"], false);
+    }
+
+    #[test]
+    fn clamps_negative_backend_positions_to_zero() {
+        assert_eq!(progress(12, -500, true)["position_seconds"], 0);
+    }
+}
