@@ -99,10 +99,7 @@ jobs:
               run: |
                   set -euo pipefail
                   mkdir -p android/.build/pili-eq-libs
-                  gh run download 48924678175 \\
-                    --repo lingtian152/libmpv-android-video-build \\
-                    --name artifact \\
-                    --dir android/.build/pili-eq-libs
+                  gh run download 48924678175 --repo lingtian152/libmpv-android-video-build --name artifact --dir android/.build/pili-eq-libs
                   cd android/.build/pili-eq-libs
                   echo "6eac043e22019897537e6592d73a0f195d7145c23c525fae2fc4e949469ada5f  default-arm64-v8a.jar" | sha256sum -c -
                   echo "f1b532be508dac3505426f5f9aedc749e0141c49c8c746694f49658a4496a893  default-armeabi-v7a.jar" | sha256sum -c -
