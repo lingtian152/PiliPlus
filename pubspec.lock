@@ -1169,7 +1169,7 @@ packages:
     description:
       path: media_kit
       ref: feat/piliplus-rust-eq
-      resolved-ref: "083f8f532ba236d6d348be0ab8cf56cbd90546ad"
+      resolved-ref: "53a27afce4ddc78432582f701182cc48d874a044"
       url: "https://github.com/lingtian152/media-kit.git"
     source: git
     version: "1.1.11"
@@ -1178,7 +1178,7 @@ packages:
     description:
       path: "libs/android/media_kit_libs_android_video"
       ref: feat/piliplus-rust-eq
-      resolved-ref: "3d50181b6231e22be553d2a0cb32f4a2bed89433"
+      resolved-ref: "53a27afce4ddc78432582f701182cc48d874a044"
       url: "https://github.com/lingtian152/media-kit.git"
     source: git
     version: "1.3.7"
