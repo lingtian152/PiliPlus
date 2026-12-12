@@ -252,13 +252,20 @@ class _ValueSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      Row(children: [
-        Expanded(child: Text(label)),
-        Text('${value.toStringAsFixed(1)} $suffix',
-          style: Theme.of(context).textTheme.bodySmall),
-      ]),
+      Row(
+        children: [
+          Expanded(child: Text(label)),
+          Text(
+            '${value.toStringAsFixed(1)} $suffix',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
       Slider(
-        value: value, min: min, max: max, divisions: ((max - min) * 2).round(),
+        value: value,
+        min: min,
+        max: max,
+        divisions: ((max - min) * 2).round(),
         onChanged: onChanged,
       ),
     ],
