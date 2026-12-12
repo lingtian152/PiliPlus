@@ -43,6 +43,23 @@ class AudioEffectStore extends ChangeNotifier {
     );
   }
 
+  void setBassGain(double value) => _update(
+    _config.copyWith(bassGain: value.clamp(-12.0, 12.0).toDouble()),
+  );
+
+  void setCompressorEnabled(bool value) =>
+      _update(_config.copyWith(compressorEnabled: value));
+
+  void setCompressorThreshold(double value) => _update(
+    _config.copyWith(
+      compressorThreshold: value.clamp(-40.0, 0.0).toDouble(),
+    ),
+  );
+
+  void setCompressorRatio(double value) => _update(
+    _config.copyWith(compressorRatio: value.clamp(1.0, 20.0).toDouble()),
+  );
+
   void reset() => _update(const AudioEffectConfig());
 
   void _update(AudioEffectConfig next) {
