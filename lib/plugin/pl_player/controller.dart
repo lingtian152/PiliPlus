@@ -1811,7 +1811,9 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       switch (playRepeat) {
         .pause => 'pause',
         .singleCycle => 'replay',
-        .listOrder || .listCycle || .autoPlayRelated => 'advance',
+        .listOrder => 'stop',
+        .listCycle => 'wrap',
+        .autoPlayRelated => 'related',
       };
 
   void setPlayRepeat(PlayRepeat type) {
