@@ -1169,7 +1169,7 @@ packages:
     description:
       path: media_kit
       ref: feat/piliplus-rust-eq
-      resolved-ref: "8845a783f148c973c21df1f4a18e74d46894a52c"
+      resolved-ref: "083f8f532ba236d6d348be0ab8cf56cbd90546ad"
       url: "https://github.com/lingtian152/media-kit.git"
     source: git
     version: "1.1.11"
