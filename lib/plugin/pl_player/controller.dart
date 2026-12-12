@@ -1934,11 +1934,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   }
 
   static void updatePlayCount() {
-    if (_instance?._playerCount == 1) {
-      _instance?.dispose();
-    } else {
-      _instance?._playerCount -= 1;
-    }
+    _instance?.dispose();
   }
 
   void setContinuePlayInBackground() {
