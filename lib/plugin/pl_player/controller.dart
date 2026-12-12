@@ -1184,7 +1184,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
             }
           }
         } else {
-          playerStatus = .paused;
+          _transitionPlayerStatus('pause');
           _startWakeLockTimer();
           _disableAutoEnterPip();
           _updateIOSPip();
@@ -1370,13 +1370,13 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
     audioSessionHandler?.setActive(true);
 
-    playerStatus = .playing;
+    _transitionPlayerStatus('play');
   }
 
   /// 暂停播放
   Future<void> pause({bool notify = true, bool isInterrupt = false}) async {
     await _videoPlayerController?.pause();
-    playerStatus = .paused;
+    _transitionPlayerStatus('pause');
 
     // 主动暂停时让出音频焦点
     if (!isInterrupt) {
