@@ -72,6 +72,7 @@ mixin AudioEffectMixin {
   double _effectVolume = 1.0;
   String? _afChain;
   bool _effectListenerAttached = false;
+  Future<void> _effectApplyQueue = Future<void>.value();
 
   Map<String, String>? audioFilterExtras(
     Volume? volume, {
@@ -115,7 +116,20 @@ mixin AudioEffectMixin {
   /// Route the ten EQ bands to Rust's native PCM filter on Android.
   /// Bass shaping and dynamic compression remain independent mpv filters;
   /// loudness normalization via lavfi-complex remains a separate path.
-  Future<void> _applyAudioFilters() async {
+  Future<void> _applyAudioFilters() {
+    final next = _effectApplyQueue.then((_) => _applyAudioFiltersNow());
+    _effectApplyQueue = next.catchError((Object _) {});
+    return next;
+  }
+
+  /// Reinstall filters after mpv has opened media and created its audio graph.
+  Future<void> refreshAudioEffects() async {
+    if (_effectPlayer == null) return;
+    _afChain = null;
+    await _applyAudioFilters();
+  }
+
+  Future<void> _applyAudioFiltersNow() async {
     final player = _effectPlayer;
     if (player == null) return;
 
@@ -171,7 +185,7 @@ mixin AudioEffectMixin {
       }
       if (nativeEq) {
         await player.setAudioEqualizer(config.gains);
-        AudioEffectDebug.updateNativeStatus('active (10 bands)');
+        AudioEffectDebug.updateNativeStatus('command accepted (10 bands)');
       }
     } on Object catch (error) {
       // Surface missing custom libmpv artifacts during development instead of
