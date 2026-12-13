@@ -22,10 +22,11 @@ use tokio::{net::TcpListener, task::JoinHandle};
 use uuid::Uuid;
 
 static PROXY: Lazy<Mutex<Option<ProxyHandle>>> = Lazy::new(|| Mutex::new(None));
-static CLIENT: Lazy<reqwest::Client> = Lazy::new(|| {
+static CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(15))
-        .pool_idle_timeout(Duration::from_secs(90))
+        .pool_idle_timeout(Duration::from_secs(60))
+        .pool_max_idle_per_host(16)
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
             let host = attempt.url().host_str().unwrap_or_default();
             if attempt.previous().len() >= 8 || is_blocked_host(host) {
@@ -38,7 +39,7 @@ static CLIENT: Lazy<reqwest::Client> = Lazy::new(|| {
         .no_brotli()
         .no_deflate()
         .build()
-        .expect("failed to create streaming HTTP client")
+        .map_err(|error| format!("failed to create streaming HTTP client: {error}"))
 });
 
 #[derive(Clone)]
@@ -65,6 +66,16 @@ struct StreamQuery {
 }
 
 pub async fn start() -> Result<ProxyEndpoint, String> {
+    {
+        let slot = PROXY.lock().map_err(|_| "proxy lock poisoned")?;
+        if let Some(proxy) = slot.as_ref() {
+            return Ok(ProxyEndpoint {
+                port: proxy.port,
+                token: proxy.token.clone(),
+            });
+        }
+    }
+
     let listener = TcpListener::bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0))
         .await
         .map_err(|error| format!("failed to bind video proxy: {error}"))?;
@@ -176,7 +187,11 @@ async fn stream_handler(
     };
 
     let is_head = method == Method::HEAD;
-    let upstream = match CLIENT.request(method, url).headers(headers).send().await {
+    let client = match CLIENT.as_ref() {
+        Ok(client) => client,
+        Err(_) => return StatusCode::BAD_GATEWAY.into_response(),
+    };
+    let upstream = match client.request(method, url).headers(headers).send().await {
         Ok(response) => response,
         Err(_) => return StatusCode::BAD_GATEWAY.into_response(),
     };
