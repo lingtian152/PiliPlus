@@ -24,11 +24,15 @@ Future<Directory> _cacheDirectoryProvider() async {
 
 abstract final class CacheManager {
   static late final DefaultCacheManager manager;
+  static Future<void>? _initialization;
 
-  static Future<void> ensureInitialized() => DefaultCacheManager.init(
-    maxNrOfCacheLength: Pref.maxCacheSize.toInt(),
-    cacheDirectoryProvider: _cacheDirectoryProvider,
-  ).then((i) => manager = i);
+  static Future<void> ensureInitialized() => _initialization ??= () async {
+    final initialized = await DefaultCacheManager.init(
+      maxNrOfCacheLength: Pref.maxCacheSize.toInt(),
+      cacheDirectoryProvider: _cacheDirectoryProvider,
+    );
+    manager = initialized;
+  }();
 
   // 获取缓存目录
   @pragma('vm:notify-debugger-on-exception')
