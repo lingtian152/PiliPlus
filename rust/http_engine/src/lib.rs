@@ -39,8 +39,25 @@ static CLIENT: Lazy<reqwest::Client> = Lazy::new(|| {
         .pool_max_idle_per_host(8)
         .redirect(reqwest::redirect::Policy::limited(10))
         .build()
-        .expect("failed to create reqwest client")
+        .unwrap_or_else(|error| {
+            panic!("failed to initialize Rust HTTP client: {error}")
+        })
 });
+
+/// Eagerly initialize the native runtime and HTTP client.
+///
+/// Returns 0 on success and -1 if initialization panics. This allows the
+/// Flutter layer to probe the optional native engine during application
+/// startup instead of discovering initialization failures on first request.
+#[no_mangle]
+pub extern "C" fn pili_http_engine_init() -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        let _runtime = &*RUNTIME;
+        let _client = &*CLIENT;
+    }))
+    .map(|_| 0)
+    .unwrap_or(-1)
+}
 
 #[derive(Debug, Deserialize)]
 struct RequestSpec {
