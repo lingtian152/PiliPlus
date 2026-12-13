@@ -18,6 +18,8 @@ typedef _ProxyStopNative = Void Function();
 typedef _ProxyStopDart = void Function();
 typedef _DanmakuSelectNative = Int32 Function(Pointer<Utf8>);
 typedef _DanmakuSelectDart = int Function(Pointer<Utf8>);
+typedef _AudioEffectNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _AudioEffectDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _PlayerMediaNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _PlayerMediaDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _PlayerStateNative = Pointer<Utf8> Function(Pointer<Utf8>);
@@ -25,7 +27,13 @@ typedef _PlayerStateDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _PlayerErrorPolicyNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _PlayerErrorPolicyDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _PlayerProgressNative = Pointer<Utf8> Function(Pointer<Utf8>);
-typedef _PlayerProgressDart = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerHeartbeatNative = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerHeartbeatDart = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerQueueNative = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerQueueDart = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerLifecycleNative = Pointer<Utf8> Function(Pointer<Utf8>);\ntypedef _PlayerLifecycleDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerProgressDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerHeartbeatNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerHeartbeatDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerQueueNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerQueueDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerLifecycleNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerLifecycleDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _CacheOperationNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _CacheOperationDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _FileWriterOpenNative = Pointer<Void> Function(Pointer<Utf8>, Int32);
@@ -91,10 +99,14 @@ abstract final class RustHttpEngine {
   static _ProxyStartDart? _proxyStart;
   static _ProxyStopDart? _proxyStop;
   static _DanmakuSelectDart? _danmakuSelect;
+  static _AudioEffectDart? _audioEffectProcess;
   static _PlayerMediaDart? _playerMediaProcess;
   static _PlayerStateDart? _playerStateProcess;
   static _PlayerErrorPolicyDart? _playerErrorPolicy;
-  static _PlayerProgressDart? _playerProgressProcess;\n  static _PlayerHeartbeatDart? _playerHeartbeatPolicy;\n  static _PlayerQueueDart? _playerQueueCompletion;\n  static _PlayerLifecycleDart? _playerLifecycleProcess;
+  static _PlayerProgressDart? _playerProgressProcess;
+  static _PlayerHeartbeatDart? _playerHeartbeatPolicy;
+  static _PlayerQueueDart? _playerQueueCompletion;
+  static _PlayerLifecycleDart? _playerLifecycleProcess;
   static _CacheOperationDart? _cacheMeasure;
   static _CacheOperationDart? _cacheClear;
   static _FileWriterOpenDart? _fileWriterOpen;
@@ -675,6 +687,43 @@ abstract final class RustHttpEngine {
         'audio': audio,
         'only_play_audio': onlyPlayAudio,
         'is_file_source': isFileSource,
+      }).toNativeUtf8(allocator: calloc);
+      try {
+        final output = process(input);
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          return decoded;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  static Map<String, Object?>? processAudioEffects({
+    required List<double> gains,
+    required double volume,
+  }) {
+    try {
+      final library = _library ??= _openLibrary();
+      final process = _audioEffectProcess ??= library
+          .lookupFunction<_AudioEffectNative, _AudioEffectDart>(
+            'pili_audio_effect_process',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({
+        'gains': gains,
+        'volume': volume,
       }).toNativeUtf8(allocator: calloc);
       try {
         final output = process(input);
