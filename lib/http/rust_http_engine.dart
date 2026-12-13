@@ -8,6 +8,8 @@ import 'package:ffi/ffi.dart';
 
 typedef _RequestNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _RequestDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _InitializeNative = Int32 Function();
+typedef _InitializeDart = int Function();
 typedef _VideoUrlNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _VideoUrlDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _FreeNative = Void Function(Pointer<Utf8>);
@@ -93,6 +95,7 @@ class RustVideoUrlResponse {
 /// Dio.
 abstract final class RustHttpEngine {
   static DynamicLibrary? _library;
+  static _InitializeDart? _initialize;
   static _RequestDart? _request;
   static _VideoUrlDart? _videoUrl;
   static _FreeDart? _free;
@@ -113,6 +116,24 @@ abstract final class RustHttpEngine {
   static _FileWriterWriteDart? _fileWriterWrite;
   static _FileWriterCloseDart? _fileWriterClose;
   static ({int port, String token})? _proxyEndpoint;
+
+  /// Initializes the Rust runtime and HTTP client before the first request.
+  ///
+  /// Returns false when the optional native library is not packaged for the
+  /// current platform or its initialization fails; callers should keep the
+  /// Dart/Dio fallback available.
+  static bool initialize() {
+    try {
+      final library = _library ??= _openLibrary();
+      final initialize = _initialize ??= library
+          .lookupFunction<_InitializeNative, _InitializeDart>(
+            'pili_http_engine_init',
+          );
+      return initialize() == 0;
+    } on Object {
+      return false;
+    }
+  }
 
   /// Whether the Rust cdylib is present and exports the expected C ABI.
   static bool get isAvailable {
