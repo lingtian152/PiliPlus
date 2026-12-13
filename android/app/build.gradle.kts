@@ -60,11 +60,22 @@ android {
         }
     }
 
+    val requireReleaseSigning = providers.gradleProperty("requireReleaseSigning")
+        .map(String::toBoolean)
+        .getOrElse(false)
+
     buildTypes {
         all {
             signingConfig = config ?: signingConfigs["debug"]
         }
         release {
+            signingConfig = if (requireReleaseSigning) {
+                requireNotNull(config) {
+                    "Release signing is required, but android/key.properties is missing or has no storeFile."
+                }
+            } else {
+                config ?: signingConfigs["debug"]
+            }
             if (project.hasProperty("dev")) {
                 applicationIdSuffix = ".dev"
                 resValue(
