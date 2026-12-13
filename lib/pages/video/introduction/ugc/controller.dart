@@ -26,7 +26,6 @@ import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/dynamics_repost/view.dart';
 import 'package:PiliPlus/pages/video/related/controller.dart';
 import 'package:PiliPlus/pages/video/reply/controller.dart';
-import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
@@ -633,14 +632,13 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
     final currIndex = episodes.indexWhere((e) => e.cid == targetCid);
 
     int prevIndex = currIndex - 1;
-    final playRepeat = videoDetailCtr.plPlayerController.playRepeat;
 
     // 列表循环
     if (prevIndex < 0) {
       if (isPart && (videoDetailCtr.isPlayAll || videoDetail.hasSeason)) {
         return prevPlay(skipPart: true);
       }
-      if (playRepeat == PlayRepeat.listCycle) {
+      if (videoDetailCtr.plPlayerController.queueCompletionAction == 'wrap') {
         prevIndex = episodes.length - 1;
       } else {
         return false;
@@ -685,15 +683,12 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
         }
       }
 
-      final PlayRepeat playRepeat =
-          videoDetailCtr.plPlayerController.playRepeat;
-
       if (episodes.isEmpty) {
-        if (playRepeat == PlayRepeat.listCycle) {
+        if (videoDetailCtr.plPlayerController.queueCompletionAction == 'wrap') {
           videoDetailCtr.plPlayerController.play(repeat: true);
           return true;
         }
-        if (playRepeat == PlayRepeat.autoPlayRelated &&
+        if (videoDetailCtr.plPlayerController.queueCompletionAction == 'related' &&
             videoDetailCtr.plPlayerController.showRelatedVideo) {
           return playRelated();
         }
@@ -718,9 +713,9 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
           return nextPlay(skipPart: true);
         }
 
-        if (playRepeat == PlayRepeat.listCycle) {
+        if (videoDetailCtr.plPlayerController.queueCompletionAction == 'wrap') {
           nextIndex = 0;
-        } else if (playRepeat == PlayRepeat.autoPlayRelated &&
+        } else if (videoDetailCtr.plPlayerController.queueCompletionAction == 'related' &&
             videoDetailCtr.plPlayerController.showRelatedVideo) {
           return playRelated();
         } else {

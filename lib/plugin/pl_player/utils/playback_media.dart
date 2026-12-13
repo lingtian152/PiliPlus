@@ -1,8 +1,11 @@
 import 'dart:convert' show utf8;
 
+import 'package:PiliPlus/http/rust_http_engine.dart';
+
 /// Builds the URI handed to media_kit for a video/audio pair.
 ///
-/// Kept free of player state so the EDL and HLS rules can be unit tested.
+/// URI construction is delegated to the Rust player core when available.
+/// The Dart implementation remains as a compatibility fallback.
 abstract final class PlaybackMedia {
   /// Whether [url] points at an HLS playlist.
   ///
@@ -19,14 +22,24 @@ abstract final class PlaybackMedia {
   /// Combines separate video and DASH audio sources for mpv.
   ///
   /// Returns the video URL unchanged when there is no audio, or the audio URL
-  /// when only audio playback was requested. Otherwise builds an `edl://`
-  /// playlist with one stream per source.
+  /// when only audio playback was requested. Otherwise builds an EDL playlist
+  /// with one stream per source.
   static String combine({
     required String video,
     String? audio,
     required bool onlyPlayAudio,
     required bool isFileSource,
   }) {
+    final rustResult = RustHttpEngine.processPlayerMedia(
+      video: video,
+      audio: audio,
+      onlyPlayAudio: onlyPlayAudio,
+      isFileSource: isFileSource,
+    );
+    final rustUri = rustResult?['uri'];
+    if (rustUri is String) return rustUri;
+
+    // Keep playback working on platforms where the Rust cdylib is absent.
     if (audio == null || audio.isEmpty) return video;
     if (onlyPlayAudio) return audio;
 

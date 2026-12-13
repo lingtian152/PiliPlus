@@ -1,5 +1,6 @@
-mod audio_engine;
 mod danmaku;
+mod player_engine;
+mod audio_engine;
 mod file_resource;
 mod resource_cache;
 mod stream_proxy;
@@ -353,18 +354,6 @@ pub unsafe extern "C" fn pili_http_request(input: *const c_char) -> *mut c_char 
         .into_raw()
 }
 
-/// Build the mpv audio filter chain and capped player volume from EQ state.
-///
-/// Input JSON: {"gains":[0,0,0,0,0,0,0,0,0,0],"volume":1.0}
-/// Returns {"filter":"...","player_volume":100.0,"limiter_gain":null}.
-///
-/// # Safety
-/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
-#[no_mangle]
-pub unsafe extern "C" fn pili_audio_effect_process(input: *const c_char) -> *mut c_char {
-    ffi_json(input, "audio effect input is null", audio_engine::process_json)
-}
-
 /// Measure files below a directory, optionally excluding one direct child.
 /// Input: {"path":"...","exclude":"..."}; returns {"bytes":N}.
 ///
@@ -394,6 +383,72 @@ pub unsafe extern "C" fn pili_cache_clear(input: *const c_char) -> *mut c_char {
         resource_cache::clear_children(&spec.path, spec.exclude.as_deref())?;
         Ok(json!({"ok": true}))
     })
+}
+
+/// Build the mpv audio filter chain and capped player volume from EQ state.
+///
+/// Input JSON: {"gains":[0,0,0,0,0,0,0,0,0,0],"volume":1.0}
+/// Returns {"filter":"...","player_volume":100.0,"limiter_gain":null}.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn pili_audio_effect_process(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "audio effect input is null", audio_engine::process_json)
+}
+
+/// Build the playback URI and HLS routing hint using the Rust player core.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_media_process(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "player media input is null", player_engine::process_json)
+}
+
+/// Apply a playback lifecycle event through the Rust player state machine.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_state_process(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "player state input is null", player_engine::process_state_json)
+}
+
+/// Apply playback progress policy to a backend position event.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_progress_process(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "player progress input is null", player_engine::process_progress_json)
+}
+
+/// Coordinate playback heartbeat eligibility and reporting progress.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_heartbeat_policy(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "player heartbeat input is null", player_engine::process_heartbeat_json)
+}
+
+/// Decide player instance acquire/release lifecycle transitions.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_lifecycle_process(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "player lifecycle input is null", player_engine::process_player_lifecycle_json)
+}
+
+/// Resolve repeat behavior after an item completes.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_queue_completion(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "player queue input is null", player_engine::process_queue_completion_json)
+}
+
+/// Classify playback errors in the Rust player policy engine.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_error_policy(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "player error input is null", player_engine::process_error_policy_json)
 }
 
 fn ffi_json<F>(input: *const c_char, null_error: &str, operation: F) -> *mut c_char

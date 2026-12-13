@@ -19,7 +19,6 @@ import 'package:PiliPlus/models_new/video/video_detail/stat_detail.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/dynamics_repost/view.dart';
 import 'package:PiliPlus/pages/video/reply/controller.dart';
-import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
@@ -372,9 +371,8 @@ class PgcIntroController extends CommonIntroController {
       (e) => e.cid == videoDetailCtr.cid.value,
     );
     int prevIndex = currentIndex - 1;
-    PlayRepeat playRepeat = videoDetailCtr.plPlayerController.playRepeat;
     if (prevIndex < 0) {
-      if (playRepeat == PlayRepeat.listCycle) {
+      if (videoDetailCtr.plPlayerController.queueCompletionAction == 'wrap') {
         prevIndex = episodes.length - 1;
       } else {
         return false;
@@ -390,15 +388,13 @@ class PgcIntroController extends CommonIntroController {
     try {
       final episodes = this.episodes;
 
-      PlayRepeat playRepeat = videoDetailCtr.plPlayerController.playRepeat;
-
       int currentIndex = episodes.indexWhere(
         (e) => e.cid == videoDetailCtr.cid.value,
       );
       int nextIndex = currentIndex + 1;
       // 列表循环
       if (nextIndex >= episodes.length) {
-        if (playRepeat == PlayRepeat.listCycle) {
+        if (videoDetailCtr.plPlayerController.queueCompletionAction == 'wrap') {
           nextIndex = 0;
         } else {
           return false;

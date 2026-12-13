@@ -695,9 +695,14 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   // 获取实例 传参
   static PlPlayerController getInstance({bool isLive = false}) {
     // 如果实例尚未创建，则创建一个新实例
-    return (_instance ??= PlPlayerController._())
-      ..isLive = isLive
-      .._playerCount += 1;
+    final instance = (_instance ??= PlPlayerController._())..isLive = isLive;
+    final lifecycle = RustHttpEngine.processPlayerLifecycle(
+      event: 'acquire',
+      playerCount: instance._playerCount,
+    );
+    instance._playerCount =
+        (lifecycle?['player_count'] as int?) ?? (instance._playerCount + 1);
+    return instance;
   }
 
   bool _processing = false;
@@ -1017,7 +1022,25 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     );
   }
 
+  Map<String, Object?>? _playerErrorPolicy(String event) {
+    final request = _playbackRequest;
+    return RustHttpEngine.processPlayerErrorPolicy(
+      event: event,
+      isLive: request?.isLive ?? isLive,
+      isNetwork: request?.dataSource is NetworkSource,
+      isHls: request == null
+          ? false
+          : PlaybackMedia.isHls(request.dataSource.videoSource),
+      proxyFallback: _proxyFallback,
+      proxyFallbackPending: _proxyFallbackPending,
+    );
+  }
+
   bool _shouldTryProxy(String event) {
+    final policy = _playerErrorPolicy(event);
+    if (policy != null) return policy['retry_with_proxy'] == true;
+
+    // Compatibility fallback for platforms without the Rust cdylib.
     if (_proxyFallback || _proxyFallbackPending) return false;
     final request = _playbackRequest;
     if (request == null || request.isLive) return false;
@@ -1052,9 +1075,12 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     }
   }
 
-  static bool _isProxyOpenFailure(String event) =>
-      event.startsWith('Failed to open http://127.0.0.1:') ||
-      event.startsWith('Can not open external file http://127.0.0.1:');
+  bool _isProxyOpenFailure(String event) {
+    final policy = _playerErrorPolicy(event);
+    if (policy != null) return policy['proxy_open_failure'] == true;
+    return event.startsWith('Failed to open http://127.0.0.1:') ||
+        event.startsWith('Can not open external file http://127.0.0.1:');
+  }
 
   Future<void>? refreshPlayer() {
     if (_playerCount == 0 || dataSource is FileSource) {
@@ -1130,6 +1156,27 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     _updatePlaybackState(debugLabel: 'onVideoPaused');
   }
 
+  /// Keeps lifecycle transition decisions in the Rust player core.
+  /// The Dart fallback preserves behavior when the native library is absent.
+  void _transitionPlayerStatus(String event) {
+    final next = RustHttpEngine.processPlayerState(
+      currentStatus: playerStatus.name,
+      event: event,
+    );
+    playerStatus = switch (next) {
+      'playing' => .playing,
+      'paused' => .paused,
+      'completed' => .completed,
+      _ => switch (event) {
+        'play' => .playing,
+        'pause' => .paused,
+        'complete' => .completed,
+        'toggle' => playerStatus.isPlaying ? .paused : .playing,
+        _ => playerStatus,
+      },
+    };
+  }
+
   void _updatePlaybackState({Duration? position, String? debugLabel}) {
     videoPlayerServiceHandler?.onUpdateState(
       playerStatus,
@@ -1150,7 +1197,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       /// playing
       stream.playing.listen((bool playing) {
         if (playing) {
-          playerStatus = .playing;
+          _transitionPlayerStatus('play');
           _stopWakeLockTimer();
           _updatePlaybackState();
           WakelockPlus.enable();
@@ -1163,7 +1210,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
             }
           }
         } else {
-          playerStatus = .paused;
+          _transitionPlayerStatus('pause');
           _startWakeLockTimer();
           _disableAutoEnterPip();
           _updateIOSPip();
@@ -1182,7 +1229,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       ///completed
       stream.completed.listen((bool completed) {
         if (completed) {
-          playerStatus = .completed;
+          _transitionPlayerStatus('complete');
           _startWakeLockTimer();
 
           for (final element in _statusListeners) {
@@ -1195,16 +1242,29 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
       /// position
       stream.position.listen((Duration position) {
-        final posInSeconds = position.inSeconds;
-
-        if (posInSeconds != this.position.value) {
-          if (posInSeconds == 0 && playerStatus.isPlaying) {
+        final policy = RustHttpEngine.processPlayerProgress(
+          previousSeconds: this.position.value,
+          positionMilliseconds: position.inMilliseconds,
+          isPlaying: playerStatus.isPlaying,
+        );
+        final posInSeconds =
+            (policy?['position_seconds'] as int?) ?? position.inSeconds;
+        final changed =
+            (policy?['changed'] as bool?) ??
+            (posInSeconds != this.position.value);
+        final updateStateAtZero =
+            (policy?['update_state_at_zero'] as bool?) ??
+            (changed && posInSeconds == 0 && playerStatus.isPlaying);
+        if (changed) {
+          if (updateStateAtZero) {
             _updatePlaybackState(position: position);
           }
 
           this.position.value = posInSeconds;
 
-          makeHeartBeat(posInSeconds);
+          makeHeartBeat(
+            (policy?['heartbeat_seconds'] as int?) ?? posInSeconds,
+          );
         }
 
         for (final element in _positionListeners) {
@@ -1247,23 +1307,27 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           return;
         }
         if (isLive) {
-          if (event.startsWith('tcp: ffurl_read returned ') ||
-              event.startsWith("Failed to open https://") ||
-              event.startsWith("Can not open external file https://")) {
-            _scheduleRefresh();
-          }
+          final policy = _playerErrorPolicy(event);
+          final shouldRefresh = policy?['refresh_live'] == true ||
+              (policy == null &&
+                  (event.startsWith('tcp: ffurl_read returned ') ||
+                      event.startsWith("Failed to open https://") ||
+                      event.startsWith("Can not open external file https://")));
+          if (shouldRefresh) _scheduleRefresh();
           return;
         }
         if (_shouldTryProxy(event)) {
           _retryWithProxy();
           return;
         }
-        if (event.startsWith("Failed to open https://") ||
-            event.startsWith("Can not open external file https://") ||
-            _isProxyOpenFailure(event) ||
-            //tcp: ffurl_read returned 0xdfb9b0bb
-            //tcp: ffurl_read returned 0xffffff99
-            event.startsWith('tcp: ffurl_read returned ')) {
+        final policy = _playerErrorPolicy(event);
+        final shouldRefresh = policy?['refresh'] == true ||
+            (policy == null &&
+                (event.startsWith("Failed to open https://") ||
+                    event.startsWith("Can not open external file https://") ||
+                    _isProxyOpenFailure(event) ||
+                    event.startsWith('tcp: ffurl_read returned ')));
+        if (shouldRefresh) {
           EasyThrottle.throttle(
             'controllerStream.error.listen',
             const Duration(milliseconds: 10000),
@@ -1349,13 +1413,13 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
     audioSessionHandler?.setActive(true);
 
-    playerStatus = .playing;
+    _transitionPlayerStatus('play');
   }
 
   /// 暂停播放
   Future<void> pause({bool notify = true, bool isInterrupt = false}) async {
     await _videoPlayerController?.pause();
-    playerStatus = .paused;
+    _transitionPlayerStatus('pause');
 
     // 主动暂停时让出音频焦点
     if (!isInterrupt) {
@@ -1685,46 +1749,77 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     dynamic pgcType,
     VideoType? videoType,
   }) {
-    if (isLive ||
-        !enableHeart ||
-        progress == 0 ||
-        (playerStatus.isPaused && !isManual)) {
-      return null;
+    final event = switch (type) {
+      .playing => 'playing',
+      .status => 'status',
+      .completed => 'completed',
+    };
+    final nearEnd =
+        (durationInMilliseconds - positionInMilliseconds) <= 1000;
+    final policy = RustHttpEngine.processPlayerHeartbeat(
+      progress: progress,
+      previousProgress: _heartDuration,
+      event: event,
+      isLive: isLive,
+      enabled: enableHeart,
+      isPaused: playerStatus.isPaused,
+      isManual: isManual,
+      isCompleted: playerStatus.isCompleted,
+      nearEnd: nearEnd,
+    );
+    if (policy != null) {
+      if (policy['should_send'] != true) return null;
+      _heartDuration = (policy['next_progress'] as int?) ?? _heartDuration;
+      progress = (policy['report_progress'] as int?) ?? progress;
+    } else {
+      if (isLive ||
+          !enableHeart ||
+          progress == 0 ||
+          (playerStatus.isPaused && !isManual)) {
+        return null;
+      }
+      switch (type) {
+        case .playing:
+          if (progress - _heartDuration >= 5) {
+            _heartDuration = progress;
+          } else {
+            return null;
+          }
+        case .status:
+          if (progress - _heartDuration >= 2) {
+            _heartDuration = progress;
+          } else {
+            return null;
+          }
+        case .completed:
+          if (playerStatus.isCompleted && nearEnd) {
+            progress = -1;
+          }
+      }
     }
 
-    Future<void> send() {
-      return VideoHttp.heartBeat(
-        aid: aid ?? _aid,
-        bvid: bvid ?? _bvid,
-        cid: cid ?? this.cid,
-        progress: progress,
-        epid: epid ?? _epid,
-        seasonId: seasonId ?? _seasonId,
-        subType: pgcType ?? _pgcType,
-        videoType: videoType ?? _videoType,
-      );
-    }
-
-    switch (type) {
-      case .playing:
-        if (progress - _heartDuration >= 5) {
-          _heartDuration = progress;
-          return send();
-        }
-      case .status:
-        if (progress - _heartDuration >= 2) {
-          _heartDuration = progress;
-          return send();
-        }
-      case .completed:
-        if (playerStatus.isCompleted &&
-            (durationInMilliseconds - positionInMilliseconds) <= 1000) {
-          progress = -1;
-        }
-        return send();
-    }
-    return null;
+    return VideoHttp.heartBeat(
+      aid: aid ?? _aid,
+      bvid: bvid ?? _bvid,
+      cid: cid ?? this.cid,
+      progress: progress,
+      epid: epid ?? _epid,
+      seasonId: seasonId ?? _seasonId,
+      subType: pgcType ?? _pgcType,
+      videoType: videoType ?? _videoType,
+    );
   }
+
+  /// Rust-owned end-of-item policy; the page still selects the next queue item.
+  String get queueCompletionAction =>
+      RustHttpEngine.processPlayerQueueCompletion(playRepeat.index) ??
+      switch (playRepeat) {
+        .pause => 'pause',
+        .singleCycle => 'replay',
+        .listOrder => 'stop',
+        .listCycle => 'wrap',
+        .autoPlayRelated => 'related',
+      };
 
   void setPlayRepeat(PlayRepeat type) {
     playRepeat = type;
@@ -1765,7 +1860,18 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     // 每次减1，最后销毁
     resetScreenRotation();
     cancelLongPressTimer();
-    if (!_isCloseAll && _playerCount > 1) {
+    final lifecycle = RustHttpEngine.processPlayerLifecycle(
+      event: 'release',
+      playerCount: _playerCount,
+      forceClose: _isCloseAll,
+    );
+    if (lifecycle != null) {
+      _playerCount = (lifecycle['player_count'] as int?) ?? 0;
+      if (lifecycle['should_dispose'] != true) {
+        _heartDuration = 0;
+        return;
+      }
+    } else if (!_isCloseAll && _playerCount > 1) {
       _playerCount -= 1;
       _heartDuration = 0;
       return;
@@ -1828,11 +1934,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   }
 
   static void updatePlayCount() {
-    if (_instance?._playerCount == 1) {
-      _instance?.dispose();
-    } else {
-      _instance?._playerCount -= 1;
-    }
+    _instance?.dispose();
   }
 
   void setContinuePlayInBackground() {

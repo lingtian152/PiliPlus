@@ -20,6 +20,20 @@ typedef _DanmakuSelectNative = Int32 Function(Pointer<Utf8>);
 typedef _DanmakuSelectDart = int Function(Pointer<Utf8>);
 typedef _AudioEffectNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _AudioEffectDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerMediaNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerMediaDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerStateNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerStateDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerErrorPolicyNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerErrorPolicyDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerProgressNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerProgressDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerHeartbeatNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerHeartbeatDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerQueueNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerQueueDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerLifecycleNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _PlayerLifecycleDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _CacheOperationNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _CacheOperationDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _FileWriterOpenNative = Pointer<Void> Function(Pointer<Utf8>, Int32);
@@ -86,6 +100,13 @@ abstract final class RustHttpEngine {
   static _ProxyStopDart? _proxyStop;
   static _DanmakuSelectDart? _danmakuSelect;
   static _AudioEffectDart? _audioEffectProcess;
+  static _PlayerMediaDart? _playerMediaProcess;
+  static _PlayerStateDart? _playerStateProcess;
+  static _PlayerErrorPolicyDart? _playerErrorPolicy;
+  static _PlayerProgressDart? _playerProgressProcess;
+  static _PlayerHeartbeatDart? _playerHeartbeatPolicy;
+  static _PlayerQueueDart? _playerQueueCompletion;
+  static _PlayerLifecycleDart? _playerLifecycleProcess;
   static _CacheOperationDart? _cacheMeasure;
   static _CacheOperationDart? _cacheClear;
   static _FileWriterOpenDart? _fileWriterOpen;
@@ -202,47 +223,6 @@ abstract final class RustHttpEngine {
       }
     } finally {
       calloc.free(input);
-    }
-  }
-
-  /// Compiles the current 10-band EQ and volume policy in Rust.
-  ///
-  /// Returns null when the native engine is unavailable or rejects the input;
-  /// callers can then use the compatible Dart fallback.
-  static Map<String, Object?>? processAudioEffects({
-    required List<double> gains,
-    required double volume,
-  }) {
-    try {
-      final library = _library ??= _openLibrary();
-      final process = _audioEffectProcess ??= library
-          .lookupFunction<_AudioEffectNative, _AudioEffectDart>(
-            'pili_audio_effect_process',
-          );
-      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
-        'pili_http_string_free',
-      );
-      final input = jsonEncode({
-        'gains': gains,
-        'volume': volume,
-      }).toNativeUtf8(allocator: calloc);
-      try {
-        final output = process(input);
-        if (output == nullptr) return null;
-        try {
-          final decoded = jsonDecode(output.toDartString());
-          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
-            return null;
-          }
-          return decoded;
-        } finally {
-          free(output);
-        }
-      } finally {
-        calloc.free(input);
-      }
-    } on Object {
-      return null;
     }
   }
 
@@ -424,6 +404,341 @@ abstract final class RustHttpEngine {
         return RustFileWriter._(handle, write, close);
       } finally {
         calloc.free(nativePath);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Applies a playback lifecycle event using the Rust state machine.
+  ///
+  /// Returns the next status, or null when the native engine is unavailable.
+  static String? processPlayerState({
+    required String currentStatus,
+    required String event,
+  }) {
+    try {
+      final library = _library ??= _openLibrary();
+      final process = _playerStateProcess ??= library
+          .lookupFunction<_PlayerStateNative, _PlayerStateDart>(
+            'pili_player_state_process',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({
+        'status': currentStatus,
+        'event': event,
+      }).toNativeUtf8(allocator: calloc);
+      try {
+        final output = process(input);
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          return decoded['status'] as String?;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Classifies playback errors using the Rust player policy engine.
+  /// Returns null when the native engine is unavailable.
+  static Map<String, Object?>? processPlayerErrorPolicy({
+    required String event,
+    required bool isLive,
+    required bool isNetwork,
+    required bool isHls,
+    required bool proxyFallback,
+    required bool proxyFallbackPending,
+  }) {
+    try {
+      final library = _library ??= _openLibrary();
+      final process = _playerErrorPolicy ??= library
+          .lookupFunction<_PlayerErrorPolicyNative, _PlayerErrorPolicyDart>(
+            'pili_player_error_policy',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({
+        'event': event,
+        'is_live': isLive,
+        'is_network': isNetwork,
+        'is_hls': isHls,
+        'proxy_fallback': proxyFallback,
+        'proxy_fallback_pending': proxyFallbackPending,
+        'rust_available': true,
+      }).toNativeUtf8(allocator: calloc);
+      try {
+        final output = process(input);
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          return decoded;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Applies Rust progress-event policy; null means use the Dart fallback.
+  static Map<String, Object?>? processPlayerProgress({
+    required int previousSeconds,
+    required int positionMilliseconds,
+    required bool isPlaying,
+  }) {
+    try {
+      final library = _library ??= _openLibrary();
+      final process = _playerProgressProcess ??= library
+          .lookupFunction<_PlayerProgressNative, _PlayerProgressDart>(
+            'pili_player_progress_process',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({
+        'previous_seconds': previousSeconds,
+        'position_milliseconds': positionMilliseconds,
+        'is_playing': isPlaying,
+      }).toNativeUtf8(allocator: calloc);
+      try {
+        final output = process(input);
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          return decoded;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Applies Rust heartbeat eligibility and throttling policy.
+  static Map<String, Object?>? processPlayerHeartbeat({
+    required int progress,
+    required int previousProgress,
+    required String event,
+    required bool isLive,
+    required bool enabled,
+    required bool isPaused,
+    required bool isManual,
+    required bool isCompleted,
+    required bool nearEnd,
+  }) {
+    try {
+      final library = _library ??= _openLibrary();
+      final process = _playerHeartbeatPolicy ??= library
+          .lookupFunction<_PlayerHeartbeatNative, _PlayerHeartbeatDart>(
+            'pili_player_heartbeat_policy',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({
+        'progress': progress,
+        'previous_progress': previousProgress,
+        'event': event,
+        'is_live': isLive,
+        'enabled': enabled,
+        'is_paused': isPaused,
+        'is_manual': isManual,
+        'is_completed': isCompleted,
+        'near_end': nearEnd,
+      }).toNativeUtf8(allocator: calloc);
+      try {
+        final output = process(input);
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          return decoded;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Applies Rust player instance acquire/release lifecycle policy.
+  static Map<String, Object?>? processPlayerLifecycle({
+    required String event,
+    required int playerCount,
+    bool forceClose = false,
+  }) {
+    try {
+      final library = _library ??= _openLibrary();
+      final process = _playerLifecycleProcess ??= library
+          .lookupFunction<_PlayerLifecycleNative, _PlayerLifecycleDart>(
+            'pili_player_lifecycle_process',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({
+        'event': event,
+        'player_count': playerCount,
+        'force_close': forceClose,
+      }).toNativeUtf8(allocator: calloc);
+      try {
+        final output = process(input);
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          return decoded;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Resolves the deterministic end-of-item action from the repeat setting.
+  static String? processPlayerQueueCompletion(int repeatMode) {
+    try {
+      final library = _library ??= _openLibrary();
+      final process = _playerQueueCompletion ??= library
+          .lookupFunction<_PlayerQueueNative, _PlayerQueueDart>(
+            'pili_player_queue_completion',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({'repeat_mode': repeatMode}).toNativeUtf8(
+        allocator: calloc,
+      );
+      try {
+        final output = process(input);
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          return decoded['action'] as String?;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Builds a playback URI and HLS routing hint in the Rust player core.
+  ///
+  /// Returns null when the native engine is unavailable or rejects the input.
+  static Map<String, Object?>? processPlayerMedia({
+    required String video,
+    String? audio,
+    required bool onlyPlayAudio,
+    required bool isFileSource,
+  }) {
+    try {
+      final library = _library ??= _openLibrary();
+      final process = _playerMediaProcess ??= library
+          .lookupFunction<_PlayerMediaNative, _PlayerMediaDart>(
+            'pili_player_media_process',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({
+        'video': video,
+        'audio': audio,
+        'only_play_audio': onlyPlayAudio,
+        'is_file_source': isFileSource,
+      }).toNativeUtf8(allocator: calloc);
+      try {
+        final output = process(input);
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          return decoded;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  static Map<String, Object?>? processAudioEffects({
+    required List<double> gains,
+    required double volume,
+  }) {
+    try {
+      final library = _library ??= _openLibrary();
+      final process = _audioEffectProcess ??= library
+          .lookupFunction<_AudioEffectNative, _AudioEffectDart>(
+            'pili_audio_effect_process',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({
+        'gains': gains,
+        'volume': volume,
+      }).toNativeUtf8(allocator: calloc);
+      try {
+        final output = process(input);
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          return decoded;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
       }
     } on Object {
       return null;
