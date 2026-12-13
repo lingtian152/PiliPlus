@@ -33,21 +33,23 @@ pub fn process_json(input: &str) -> Result<serde_json::Value, String> {
 }
 
 fn smart_eq_filter(strength: f64) -> String {
+    // Use FFmpeg's long-supported equalizer filter here. Some Android
+    // libmpv/FFmpeg builds do not include adynamicequalizer; an unavailable
+    // lavfi filter can invalidate the entire audio filter chain.
     let strength = strength.clamp(0.1, 1.0);
-    let attack = (140.0 - strength * 80.0).round() as u32;
-    let release = (500.0 - strength * 220.0).round() as u32;
-    let ratio = 1.1 + strength * 0.9;
-    let range = 1.0 + strength * 2.0;
-    let bands = FREQUENCIES
+    let bands = [
+        (125, 1.2 * strength),
+        (500, 0.4 * strength),
+        (3000, -0.6 * strength),
+        (8000, 1.0 * strength),
+    ];
+    bands
         .iter()
-        .map(|frequency| {
-            format!(
-                "adynamicequalizer=threshold=0:dfrequency={frequency}:dqfactor=1:tfrequency={frequency}:tqfactor=1:attack={attack}:release={release}:ratio={ratio:.2}:makeup=0:range={range:.1}:mode=boostbelow:auto=adaptive"
-            )
+        .map(|(frequency, gain)| {
+            format!("equalizer=f={frequency}:t=q:w=1:g={gain:.2}")
         })
         .collect::<Vec<_>>()
-        .join(",");
-    format!("lavfi=[{bands}]")
+        .join(",")
 }
 
 fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
@@ -131,23 +133,23 @@ mod tests {
     }
 
     #[test]
-    fn smart_eq_builds_adaptive_filters_for_all_bands() {
+    fn smart_eq_uses_compatible_equalizer_filters() {
         let mut spec = flat_spec(1.0);
         spec.smart_enabled = true;
         let result = process(spec).unwrap();
-        assert!(result.filter.starts_with("lavfi=[adynamicequalizer="));
-        assert!(result.filter.contains("auto=adaptive"));
-        assert!(result.filter.contains("dfrequency=16000"));
+        assert!(result.filter.starts_with("equalizer=f=125:t=q:w=1:g="));
+        assert!(result.filter.contains("equalizer=f=8000:t=q:w=1:g="));
+        assert!(!result.filter.contains("adynamicequalizer"));
         assert!(result.filter.ends_with("alimiter=level_in=1.000:limit=1:level=0"));
     }
 
     #[test]
-    fn smart_strength_changes_dynamic_range() {
+    fn smart_strength_changes_profile_gain() {
         let low = smart_eq_filter(0.1);
         let high = smart_eq_filter(1.0);
         assert_ne!(low, high);
-        assert!(high.contains("range=3.0"));
-        assert!(low.contains("range=1.2"));
+        assert!(high.contains("g=1.20"));
+        assert!(low.contains("g=0.12"));
     }
 
     #[test]

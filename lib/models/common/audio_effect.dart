@@ -38,7 +38,7 @@ class AudioEffectConfig {
 
   List<double> get gains => preset.gains ?? customGains;
 
-  /// Builds the manual EQ and optional real-time dynamic EQ filter.
+  /// Builds the manual EQ and optional compatibility-safe smart tone profile.
   String get filter {
     final filters = <String>[];
     for (var i = 0; i < frequencies.length; i++) {
@@ -55,21 +55,24 @@ class AudioEffectConfig {
   }
 
   static String _smartFilter(double rawStrength) {
+    // Keep this profile to standard FFmpeg equalizer filters: several Android
+    // libmpv builds omit adynamicequalizer, which can silence the whole chain.
     final strength = rawStrength.isFinite
         ? rawStrength.clamp(0.1, 1.0).toDouble()
         : 0.55;
-    final attack = (140 - strength * 80).round();
-    final release = (500 - strength * 220).round();
-    final ratio = 1.1 + strength * 0.9;
-    final range = 1.0 + strength * 2.0;
-    final bands = frequencies.map(
-      (frequency) =>
-          'adynamicequalizer=threshold=0:dfrequency=$frequency:dqfactor=1:'
-          'tfrequency=$frequency:tqfactor=1:attack=$attack:release=$release:'
-          'ratio=${ratio.toStringAsFixed(2)}:makeup=0:'
-          'range=${range.toStringAsFixed(1)}:mode=boostbelow:auto=adaptive',
-    );
-    return 'lavfi=[${bands.join(',')}]';
+    const bands = <(int, double)>[
+      (125, 1.2),
+      (500, 0.4),
+      (3000, -0.6),
+      (8000, 1.0),
+    ];
+    return bands
+        .map(
+          (band) =>
+              'equalizer=f=${band.$1}:t=q:w=1:'
+              'g=${(band.$2 * strength).toStringAsFixed(2)}',
+        )
+        .join(',');
   }
 
   AudioEffectConfig copyWith({
