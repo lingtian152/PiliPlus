@@ -247,7 +247,8 @@ jobs:
 
             - name: Flutter Build Release Apk
               if: ${{ github.event_name == 'workflow_dispatch' }}
-              run: flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json --no-pub
+              run: |
+                  flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json ${{ inputs.signed_release && '-PrequireReleaseSigning=true' || '' }} --no-pub
 
             - name: Verify signatures and Rust libraries
               if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
