@@ -175,11 +175,13 @@ class Request {
       createHttpClient: enableSystemProxy
           ? () => HttpClient()
               ..idleTimeout = const Duration(seconds: 15)
+              ..maxConnectionsPerHost = 8
               ..autoUncompress = false
               ..findProxy = ((_) => 'PROXY $systemProxyHost:$systemProxyPort')
               ..badCertificateCallback = (cert, host, port) => true
           : () => HttpClient()
               ..idleTimeout = const Duration(seconds: 15)
+              ..maxConnectionsPerHost = 8
               ..autoUncompress = false, // Http2Adapter没有自动解压, 统一行为
     );
 
@@ -223,11 +225,9 @@ class Request {
           ..httpClientAdapter = nextHttp11;
         currentAdapter.close(force: false);
       }
-      final previousHttp11 = _http11Dio?.httpClientAdapter;
+      // The cloned HTTP/1.1 client shares the old fallback adapter. Point it
+      // at the new pool before the old fallback is retired.
       _http11Dio?.httpClientAdapter = nextHttp11;
-      if (previousHttp11 != null && !identical(previousHttp11, currentAdapter)) {
-        previousHttp11.close(force: false);
-      }
     } catch (error) {
       if (kDebugMode) {
         debugPrint('HTTP connection pool refresh failed: $error');
