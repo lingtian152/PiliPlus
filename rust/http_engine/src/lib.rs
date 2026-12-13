@@ -57,12 +57,14 @@ fn client() -> Result<&'static reqwest::Client, String> {
 /// startup instead of discovering initialization failures on first request.
 #[no_mangle]
 pub extern "C" fn pili_http_engine_init() -> i32 {
-    catch_unwind(AssertUnwindSafe(|| {
+    match catch_unwind(AssertUnwindSafe(|| {
         runtime()?;
         client()?;
-    }))
-    .map(|_| 0)
-    .unwrap_or(-1)
+        Ok::<(), String>(())
+    })) {
+        Ok(Ok(())) => 0,
+        Ok(Err(_)) | Err(_) => -1,
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -550,7 +552,11 @@ pub unsafe extern "C" fn pili_http_video_url(input: *const c_char) -> *mut c_cha
 #[no_mangle]
 pub extern "C" fn pili_http_proxy_start() -> *mut c_char {
     let result = catch_unwind(AssertUnwindSafe(|| {
-        match runtime().and_then(|runtime| runtime.block_on(stream_proxy::start()).map_err(|e| e.to_string())) {
+        match runtime().and_then(|runtime| {
+            runtime
+                .block_on(stream_proxy::start())
+                .map_err(|error| error.to_string())
+        }) {
             Ok(endpoint) => serde_json::to_string(&endpoint).unwrap_or_else(|_| {
                 json!({"error": "proxy response serialization failed"}).to_string()
             }),
