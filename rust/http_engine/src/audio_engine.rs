@@ -133,23 +133,23 @@ mod tests {
     }
 
     #[test]
-    fn smart_eq_builds_adaptive_filters_for_all_bands() {
+    fn smart_eq_uses_compatible_equalizer_filters() {
         let mut spec = flat_spec(1.0);
         spec.smart_enabled = true;
         let result = process(spec).unwrap();
-        assert!(result.filter.starts_with("lavfi=[adynamicequalizer="));
-        assert!(result.filter.contains("auto=adaptive"));
-        assert!(result.filter.contains("dfrequency=16000"));
+        assert!(result.filter.starts_with("equalizer=f=125:t=q:w=1:g="));
+        assert!(result.filter.contains("equalizer=f=8000:t=q:w=1:g="));
+        assert!(!result.filter.contains("adynamicequalizer"));
         assert!(result.filter.ends_with("alimiter=level_in=1.000:limit=1:level=0"));
     }
 
     #[test]
-    fn smart_strength_changes_dynamic_range() {
+    fn smart_strength_changes_profile_gain() {
         let low = smart_eq_filter(0.1);
         let high = smart_eq_filter(1.0);
         assert_ne!(low, high);
-        assert!(high.contains("range=3.0"));
-        assert!(low.contains("range=1.2"));
+        assert!(high.contains("g=1.20"));
+        assert!(low.contains("g=0.12"));
     }
 
     #[test]
