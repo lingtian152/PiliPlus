@@ -23,17 +23,39 @@ void main() {
       expect(config.filter, contains('equalizer=f=31:t=q:w=1:g=12.0'));
       expect(config.filter, contains('equalizer=f=62:t=q:w=1:g=-12.0'));
     });
+
+    test('adds adaptive filters when smart EQ is enabled', () {
+      const config = AudioEffectConfig(smartEnabled: true);
+      expect(config.filter, startsWith('lavfi=['));
+      expect(config.filter, contains('adynamicequalizer='));
+      expect(config.filter, contains('auto=adaptive'));
+      expect(config.filter, contains('tfrequency=16000'));
+    });
   });
 
   group('AudioEffectConfig serialization', () {
-    test('round-trips preset and custom gains', () {
+    test('round-trips preset, gains and smart settings', () {
       const config = AudioEffectConfig(
         preset: AudioEffectPreset.custom,
         customGains: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        smartEnabled: true,
+        smartStrength: 0.8,
       );
       final restored = AudioEffectConfig.fromJson(config.toJson());
       expect(restored.preset, AudioEffectPreset.custom);
       expect(restored.customGains, config.customGains);
+      expect(restored.smartEnabled, isTrue);
+      expect(restored.smartStrength, 0.8);
+    });
+
+    test('loads old persisted config with smart EQ disabled', () {
+      final restored = AudioEffectConfig.fromJson({
+        'preset': 'vocal',
+        'custom': [1, 2, 3],
+      });
+      expect(restored.preset, AudioEffectPreset.vocal);
+      expect(restored.smartEnabled, isFalse);
+      expect(restored.smartStrength, 0.55);
     });
 
     test('falls back to flat for invalid data', () {
