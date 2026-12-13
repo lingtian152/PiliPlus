@@ -43,8 +43,9 @@ abstract final class PlaybackMedia {
     if (audio == null || audio.isEmpty) return video;
     if (onlyPlayAudio) return audio;
 
-    final videoLength = isFileSource ? utf8.encode(video).length : video.length;
-    final audioLength = isFileSource ? utf8.encode(audio).length : audio.length;
+    // mpv EDL length prefixes count UTF-8 bytes for every source.
+    final videoLength = utf8.encode(video).length;
+    final audioLength = utf8.encode(audio).length;
     return 'edl://'
         '!no_chapters;'
         '%$videoLength%$video;'

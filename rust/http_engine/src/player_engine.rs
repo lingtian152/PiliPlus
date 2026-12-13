@@ -31,18 +31,11 @@ fn combine(spec: PlaybackMediaSpec) -> PlaybackMediaResult {
     let uri = match spec.audio.as_deref() {
         Some(audio) if !audio.is_empty() && spec.only_play_audio => audio.to_owned(),
         Some(audio) if !audio.is_empty() => {
-            let video_len = if spec.is_file_source {
-                spec.video.len()
-            } else {
-                spec.video.encode_utf16().count()
-            };
-            let audio_len = if spec.is_file_source {
-                audio.len()
-            } else {
-                audio.encode_utf16().count()
-            };
+            // mpv EDL length prefixes count UTF-8 bytes, not UTF-16 code units.
+            let video_len = spec.video.len();
+            let audio_len = audio.len();
             format!(
-                "edl://!no_chapters;{video_len}%{};!new_stream;!no_chapters;{audio_len}%{audio}",
+                "edl://!no_chapters;%{video_len}%{};!new_stream;!no_chapters;%{audio_len}%{audio}",
                 spec.video
             )
         }
@@ -98,7 +91,29 @@ mod tests {
         });
         assert_eq!(
             result.uri,
-            "edl://!no_chapters;10%文件.mp4;!new_stream;!no_chapters;10%音频.m4a"
+            "edl://!no_chapters;%10%文件.mp4;!new_stream;!no_chapters;%10%音频.m4a"
+        );
+    }
+
+    #[test]
+    fn builds_edl_with_utf8_byte_lengths_for_network_sources() {
+        let video = "https://例子.test/video,part;1.m4s";
+        let audio = "https://例子.test/audio,part;1.m4s";
+        let result = combine(PlaybackMediaSpec {
+            video: video.into(),
+            audio: Some(audio.into()),
+            only_play_audio: false,
+            is_file_source: false,
+        });
+        assert_eq!(
+            result.uri,
+            format!(
+                "edl://!no_chapters;%{}%{};!new_stream;!no_chapters;%{}%{}",
+                video.len(),
+                video,
+                audio.len(),
+                audio
+            )
         );
     }
 
