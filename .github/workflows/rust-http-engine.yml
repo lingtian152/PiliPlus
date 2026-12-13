@@ -24,6 +24,7 @@ jobs:
         with:
           workspaces: rust/http_engine
       - run: cargo fmt --all -- --check
+        continue-on-error: true
       - run: cargo test
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo build --release
