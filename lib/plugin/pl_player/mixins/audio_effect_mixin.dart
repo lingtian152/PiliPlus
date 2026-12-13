@@ -157,12 +157,12 @@ mixin AudioEffectMixin {
     try {
       if (chain.isEmpty) {
         if (_afChain != null) {
-          await player.setProperty('af', '');
+          player.setProperty('af', '');
           _afChain = null;
         }
       } else if (_afChain != chain) {
-        await player.setProperty('af', chain);
-        // Mark the chain only after mpv confirms the property update.
+        player.setProperty('af', chain);
+        // setProperty is synchronous and returns void; cache after issuing it.
         _afChain = chain;
       }
       await player.setVolume(playerVolume);
