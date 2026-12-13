@@ -128,6 +128,12 @@ abstract final class VideoUtils {
   static DateTime? _autoServiceAt;
   static const _autoServiceTtl = Duration(minutes: 10);
 
+  /// Invalidates the automatic CDN choice after a network transition.
+  static void resetCdnSelection() {
+    _autoService = null;
+    _autoServiceAt = null;
+  }
+
   /// Picks the fastest CDN for [urls] when [CDNService.auto] is selected.
   ///
   /// Falls back to the API URL when probing fails. The chosen service is
@@ -175,6 +181,9 @@ abstract final class VideoUtils {
       }
     }
 
+    if (candidates.isEmpty) return urlList.first;
+    if (candidates.length == 1) return candidates.values.first;
+
     final results = await Future.wait(
       candidates.entries.map((entry) async {
         final score = await _probeCdn(entry.value);
@@ -197,11 +206,10 @@ abstract final class VideoUtils {
       return candidates[fastest]!;
     }
 
-    return getCdnUrl(
-      urlList,
-      defaultCDNService: CDNService.backupUrl,
-      isAudio: isAudio,
-    );
+    // Keep the API-provided primary URL when every probe fails. The
+    // backup selector can itself rewrite the first URL and is not a safe
+    // fallback when all candidate hosts are unreachable.
+    return urlList.first;
   }
 
   /// Measures a CDN using a small uncached range request.
@@ -241,7 +249,7 @@ abstract final class VideoUtils {
       await for (final chunk in response.timeout(
         const Duration(seconds: 2),
       )) {
-        received += chunk.length;
+        received += chunk.length.clamp(0, sampleLimit - received);
         if (received >= sampleLimit ||
             stopwatch.elapsedMilliseconds - firstByteMs >= 2000) {
           break;
