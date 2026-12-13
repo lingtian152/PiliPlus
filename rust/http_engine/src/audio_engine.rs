@@ -33,21 +33,23 @@ pub fn process_json(input: &str) -> Result<serde_json::Value, String> {
 }
 
 fn smart_eq_filter(strength: f64) -> String {
+    // Use FFmpeg's long-supported equalizer filter here. Some Android
+    // libmpv/FFmpeg builds do not include adynamicequalizer; an unavailable
+    // lavfi filter can invalidate the entire audio filter chain.
     let strength = strength.clamp(0.1, 1.0);
-    let attack = (140.0 - strength * 80.0).round() as u32;
-    let release = (500.0 - strength * 220.0).round() as u32;
-    let ratio = 1.1 + strength * 0.9;
-    let range = 1.0 + strength * 2.0;
-    let bands = FREQUENCIES
+    let bands = [
+        (125, 1.2 * strength),
+        (500, 0.4 * strength),
+        (3000, -0.6 * strength),
+        (8000, 1.0 * strength),
+    ];
+    bands
         .iter()
-        .map(|frequency| {
-            format!(
-                "adynamicequalizer=threshold=0:dfrequency={frequency}:dqfactor=1:tfrequency={frequency}:tqfactor=1:attack={attack}:release={release}:ratio={ratio:.2}:makeup=0:range={range:.1}:mode=boostbelow:auto=adaptive"
-            )
+        .map(|(frequency, gain)| {
+            format!("equalizer=f={frequency}:t=q:w=1:g={gain:.2}")
         })
         .collect::<Vec<_>>()
-        .join(",");
-    format!("lavfi=[{bands}]")
+        .join(",")
 }
 
 fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
