@@ -249,7 +249,7 @@ abstract final class VideoUtils {
       await for (final chunk in response.timeout(
         const Duration(seconds: 2),
       )) {
-        received += chunk.length.clamp(0, sampleLimit - received);
+        received += chunk.length.clamp(0, sampleLimit - received).toInt();
         if (received >= sampleLimit ||
             stopwatch.elapsedMilliseconds - firstByteMs >= 2000) {
           break;
