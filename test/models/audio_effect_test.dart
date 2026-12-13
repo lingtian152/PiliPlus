@@ -24,12 +24,12 @@ void main() {
       expect(config.filter, contains('equalizer=f=62:t=q:w=1:g=-12.0'));
     });
 
-    test('adds adaptive filters when smart EQ is enabled', () {
+    test('uses standard equalizer filters when smart EQ is enabled', () {
       const config = AudioEffectConfig(smartEnabled: true);
-      expect(config.filter, startsWith('lavfi=['));
-      expect(config.filter, contains('adynamicequalizer='));
-      expect(config.filter, contains('auto=adaptive'));
-      expect(config.filter, contains('tfrequency=16000'));
+      expect(config.filter, contains('equalizer=f=125:t=q:w=1:g='));
+      expect(config.filter, contains('equalizer=f=8000:t=q:w=1:g='));
+      expect(config.filter, isNot(contains('adynamicequalizer')));
+      expect(config.filter, isNot(contains('lavfi=[')));
     });
   });
 
