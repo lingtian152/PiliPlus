@@ -128,6 +128,12 @@ abstract final class VideoUtils {
   static DateTime? _autoServiceAt;
   static const _autoServiceTtl = Duration(minutes: 10);
 
+  /// Invalidates the automatic CDN choice after a network transition.
+  static void resetCdnSelection() {
+    _autoService = null;
+    _autoServiceAt = null;
+  }
+
   /// Picks the fastest CDN for [urls] when [CDNService.auto] is selected.
   ///
   /// Falls back to the API URL when probing fails. The chosen service is
@@ -175,6 +181,9 @@ abstract final class VideoUtils {
       }
     }
 
+    if (candidates.isEmpty) return urlList.first;
+    if (candidates.length == 1) return candidates.values.first;
+
     final results = await Future.wait(
       candidates.entries.map((entry) async {
         final score = await _probeCdn(entry.value);
@@ -197,37 +206,62 @@ abstract final class VideoUtils {
       return candidates[fastest]!;
     }
 
-    return getCdnUrl(
-      urlList,
-      defaultCDNService: CDNService.backupUrl,
-      isAudio: isAudio,
-    );
+    // Keep the API-provided primary URL when every probe fails. The
+    // backup selector can itself rewrite the first URL and is not a safe
+    // fallback when all candidate hosts are unreachable.
+    return urlList.first;
   }
 
-  /// Returns bytes/millisecond from the first 64 KiB of a CDN response.
+  /// Measures a CDN using a small uncached range request.
+  ///
+  /// The score favors sustained transfer speed while penalizing slow
+  /// time-to-first-byte. A CDN that responds quickly but stalls during the
+  /// body read should not win over a consistently fast endpoint.
   static Future<double> _probeCdn(String url) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 2)
+      ..idleTimeout = const Duration(seconds: 1)
+      ..maxConnectionsPerHost = 1;
     final stopwatch = Stopwatch()..start();
     try {
-      final request = await client.getUrl(Uri.parse(url));
+      final request = await client.getUrl(Uri.parse(url)).timeout(
+        const Duration(seconds: 3),
+      );
       request.headers
         ..set(HttpHeaders.userAgentHeader, BrowserUa.pc)
         ..set(HttpHeaders.refererHeader, HttpString.baseUrl)
-        ..set(HttpHeaders.rangeHeader, 'bytes=0-65535');
-      final response = await request.close().timeout(
-        const Duration(seconds: 3),
-      );
-      if (response.statusCode < 200 || response.statusCode >= 300) return 0;
+        ..set(HttpHeaders.rangeHeader, 'bytes=0-131071')
+        ..set(HttpHeaders.acceptEncodingHeader, 'identity')
+        ..set(HttpHeaders.cacheControlHeader, 'no-cache');
 
-      const limit = 64 * 1024;
-      var received = 0;
-      await for (final chunk in response.timeout(const Duration(seconds: 3))) {
-        received += chunk.length;
-        if (received >= limit || stopwatch.elapsedMilliseconds >= 1500) break;
+      final response = await request.close().timeout(
+        const Duration(seconds: 4),
+      );
+      if (response.statusCode != HttpStatus.partialContent &&
+          response.statusCode != HttpStatus.ok) {
+        return 0;
       }
-      if (received == 0) return 0;
-      final elapsed = stopwatch.elapsedMilliseconds.clamp(1, 1 << 31);
-      return received / elapsed;
+
+      final firstByteMs = stopwatch.elapsedMilliseconds;
+      const sampleLimit = 128 * 1024;
+      const minimumSample = 8 * 1024;
+      var received = 0;
+      await for (final chunk in response.timeout(
+        const Duration(seconds: 2),
+      )) {
+        received += chunk.length.clamp(0, sampleLimit - received).toInt();
+        if (received >= sampleLimit ||
+            stopwatch.elapsedMilliseconds - firstByteMs >= 2000) {
+          break;
+        }
+      }
+
+      if (received < minimumSample) return 0;
+      final transferMs = (stopwatch.elapsedMilliseconds - firstByteMs)
+          .clamp(1, 1 << 31);
+      final throughput = received / transferMs;
+      final latencyFactor = 1000 / (1000 + firstByteMs);
+      return throughput * latencyFactor;
     } on Object {
       return 0;
     } finally {

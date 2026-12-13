@@ -60,14 +60,25 @@ class RetryInterceptor extends Interceptor {
               err.error
                   is! TransportConnectionException // 网络中断, 此时请求可能已经被服务器所接收
                   ) {
+            final options = err.requestOptions;
             Timer(
               Duration(
-                milliseconds: ++err.requestOptions.extra['_rt'] * _delay,
+                milliseconds: ++options.extra['_rt'] * _delay,
               ),
-              () => _client
-                  .fetch(err.requestOptions)
-                  .then(handler.resolve)
-                  .onError<DioException>((error, _) => handler.reject(error)),
+              () {
+                // A request may be cancelled while waiting for the retry
+                // delay. Never resurrect cancelled work.
+                if (options.cancelToken?.isCancelled ?? false) {
+                  handler.next(err);
+                  return;
+                }
+                _client
+                    .fetch(options)
+                    .then(handler.resolve)
+                    .onError<DioException>(
+                      (error, _) => handler.reject(error),
+                    );
+              },
             );
           } else {
             handler.next(err);

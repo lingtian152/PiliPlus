@@ -14,6 +14,7 @@ import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/login_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:brotli/brotli.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
@@ -27,6 +28,8 @@ class Request {
 
   static final Request _instance = Request._internal();
   static late AccountManager accountManager;
+  static bool _cookieInterceptorInstalled = false;
+  static StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   static final _enableHttp2 = Pref.enableHttp2;
   static late final Dio dio;
   static Dio? _http11Dio;
@@ -36,8 +39,10 @@ class Request {
 
   /// 设置cookie
   static void setCookie() {
+    if (_cookieInterceptorInstalled) return;
     accountManager = AccountManager();
     dio.interceptors.add(accountManager);
+    _cookieInterceptorInstalled = true;
     Accounts.refresh();
     LoginUtils.setWebCookie();
 
@@ -116,11 +121,33 @@ class Request {
   }
 
   static Timer? _networkChangeDebounce;
+  static bool _isDisposed = false;
+
+  /// Releases network observers and HTTP connection pools.
+  ///
+  /// Call only when the application is shutting down or the HTTP layer is
+  /// being permanently replaced. Ordinary network changes use pool rotation.
+  static Future<void> dispose() async {
+    _isDisposed = true;
+    _networkChangeDebounce?.cancel();
+    _networkChangeDebounce = null;
+    await _connectivitySubscription?.cancel();
+    _connectivitySubscription = null;
+    dio.close(force: true);
+    if (_http11Dio != null && !identical(_http11Dio, dio)) {
+      _http11Dio!.close(force: true);
+    }
+    _http11Dio = null;
+  }
 
   static void _onConnectivityChanged(List<ConnectivityResult> result) {
-    if (listEquals(result, const [ConnectivityResult.none])) {
+    if (_isDisposed || result.isEmpty ||
+        listEquals(result, const [ConnectivityResult.none])) {
       return;
     }
+    // A CDN that was fastest on the previous network may be unreachable on
+    // the new one; force the next playback request to benchmark again.
+    VideoUtils.resetCdnSelection();
     _networkChangeDebounce?.cancel();
     _networkChangeDebounce = Timer(
       const Duration(milliseconds: 500),
@@ -129,7 +156,11 @@ class Request {
   }
 
   static void _watchConnectivity() {
-    Connectivity().onConnectivityChanged.skip(1).listen(_onConnectivityChanged);
+    if (_connectivitySubscription != null) return;
+    _connectivitySubscription = Connectivity()
+        .onConnectivityChanged
+        .skip(1)
+        .listen(_onConnectivityChanged);
   }
 
   static (IOHttpClientAdapter, ConnectionManager?) _createPool() {
@@ -148,11 +179,13 @@ class Request {
       createHttpClient: enableSystemProxy
           ? () => HttpClient()
               ..idleTimeout = const Duration(seconds: 15)
+              ..maxConnectionsPerHost = 8
               ..autoUncompress = false
               ..findProxy = ((_) => 'PROXY $systemProxyHost:$systemProxyPort')
               ..badCertificateCallback = (cert, host, port) => true
           : () => HttpClient()
               ..idleTimeout = const Duration(seconds: 15)
+              ..maxConnectionsPerHost = 8
               ..autoUncompress = false, // Http2Adapter没有自动解压, 统一行为
     );
 
@@ -177,23 +210,33 @@ class Request {
 
   @pragma('vm:notify-debugger-on-exception')
   static void _resetAdaptersForNetworkChange() {
+    if (_isDisposed) return;
     try {
-      final (h11, connectionManager) = _createPool();
-      if (connectionManager != null) {
-        (dio.httpClientAdapter as Http2Adapter)
-          // Let in-flight requests finish before retiring the old pool.
-          ..connectionManager.close(force: false)
-          ..connectionManager = connectionManager
-          ..fallbackAdapter.close(force: false)
-          ..fallbackAdapter = h11;
-        _http11Dio?.httpClientAdapter = h11;
+      final (nextHttp11, nextConnectionManager) = _createPool();
+      final currentAdapter = dio.httpClientAdapter;
+      if (_enableHttp2 && currentAdapter is Http2Adapter &&
+          nextConnectionManager != null) {
+        final oldConnectionManager = currentAdapter.connectionManager;
+        final oldFallback = currentAdapter.fallbackAdapter;
+        currentAdapter
+          ..connectionManager = nextConnectionManager
+          ..fallbackAdapter = nextHttp11;
+        // Retire old idle connections only after the new pool is installed.
+        oldConnectionManager.close(force: false);
+        oldFallback.close(force: false);
       } else {
-        // Keep active HTTP/1.1 requests alive while new requests use the new pool.
         dio
-          ..httpClientAdapter.close(force: false)
-          ..httpClientAdapter = h11;
+          ..httpClientAdapter = nextHttp11;
+        currentAdapter.close(force: false);
       }
-    } catch (_) {}
+      // The cloned HTTP/1.1 client shares the old fallback adapter. Point it
+      // at the new pool before the old fallback is retired.
+      _http11Dio?.httpClientAdapter = nextHttp11;
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint('HTTP connection pool refresh failed: $error');
+      }
+    }
   }
 
   /*
@@ -249,7 +292,7 @@ class Request {
         return status != null && status >= 200 && status < 300;
       };
 
-    if (Platform.isIOS) _watchConnectivity();
+    if (Platform.isAndroid || Platform.isIOS) _watchConnectivity();
   }
 
   /*

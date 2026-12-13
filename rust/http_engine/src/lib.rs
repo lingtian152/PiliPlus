@@ -24,14 +24,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::runtime::Runtime;
 
-static RUNTIME: Lazy<Runtime> = Lazy::new(|| {
+static RUNTIME: Lazy<Result<Runtime, String>> = Lazy::new(|| {
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .expect("failed to create Tokio runtime")
+        .map_err(|error| format!("failed to create Tokio runtime: {error}"))
 });
 
-static CLIENT: Lazy<reqwest::Client> = Lazy::new(|| {
+static CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(30))
@@ -39,8 +39,33 @@ static CLIENT: Lazy<reqwest::Client> = Lazy::new(|| {
         .pool_max_idle_per_host(8)
         .redirect(reqwest::redirect::Policy::limited(10))
         .build()
-        .expect("failed to create reqwest client")
+        .map_err(|error| format!("failed to initialize Rust HTTP client: {error}"))
 });
+
+fn runtime() -> Result<&'static Runtime, String> {
+    RUNTIME.as_ref().map_err(Clone::clone)
+}
+
+fn client() -> Result<&'static reqwest::Client, String> {
+    CLIENT.as_ref().map_err(Clone::clone)
+}
+
+/// Eagerly initialize the native runtime and HTTP client.
+///
+/// Returns 0 on success and -1 if initialization panics. This allows the
+/// Flutter layer to probe the optional native engine during application
+/// startup instead of discovering initialization failures on first request.
+#[no_mangle]
+pub extern "C" fn pili_http_engine_init() -> i32 {
+    match catch_unwind(AssertUnwindSafe(|| {
+        runtime()?;
+        client()?;
+        Ok::<(), String>(())
+    })) {
+        Ok(Ok(())) => 0,
+        Ok(Err(_)) | Err(_) => -1,
+    }
+}
 
 #[derive(Debug, Deserialize)]
 struct RequestSpec {
@@ -137,10 +162,11 @@ fn execute_video_url(spec: VideoUrlSpec) -> Result<Value, String> {
     }
 
     let url = reqwest::Url::parse(&spec.url).map_err(|error| format!("invalid URL: {error}"))?;
-    let (status, response_url, set_cookies, body) = RUNTIME.block_on(async move {
+    let http_client = client()?;
+    let (status, response_url, set_cookies, body) = runtime()?.block_on(async move {
         let mut retries = 0;
         let response = loop {
-            match CLIENT
+            match http_client
                 .get(url.clone())
                 .headers(headers.clone())
                 .query(&params)
@@ -231,7 +257,7 @@ fn execute(spec: RequestSpec) -> Result<Value, String> {
         headers.insert(name, value);
     }
 
-    let mut request = CLIENT
+    let mut request = client()?
         .request(method, &spec.url)
         .headers(headers)
         .timeout(Duration::from_millis(spec.timeout_ms.max(1)));
@@ -243,7 +269,7 @@ fn execute(spec: RequestSpec) -> Result<Value, String> {
         request = request.json(&body);
     }
 
-    let (status, url, headers, bytes) = RUNTIME.block_on(async move {
+    let (status, url, headers, bytes) = runtime()?.block_on(async move {
         let response = request
             .send()
             .await
@@ -526,7 +552,11 @@ pub unsafe extern "C" fn pili_http_video_url(input: *const c_char) -> *mut c_cha
 #[no_mangle]
 pub extern "C" fn pili_http_proxy_start() -> *mut c_char {
     let result = catch_unwind(AssertUnwindSafe(|| {
-        match RUNTIME.block_on(stream_proxy::start()) {
+        match runtime().and_then(|runtime| {
+            runtime
+                .block_on(stream_proxy::start())
+                .map_err(|error| error.to_string())
+        }) {
             Ok(endpoint) => serde_json::to_string(&endpoint).unwrap_or_else(|_| {
                 json!({"error": "proxy response serialization failed"}).to_string()
             }),
