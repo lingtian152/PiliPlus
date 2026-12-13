@@ -16,6 +16,26 @@ void main() {
     VideoUtils.disableAudioCDN = false;
   });
 
+  test('optimized URL handles an empty candidate list', () async {
+    expect(
+      await VideoUtils.getOptimizedCdnUrl(
+        const <String>[],
+        defaultCDNService: CDNService.auto,
+      ),
+      isEmpty,
+    );
+  });
+
+  test('optimized URL preserves explicit manual CDN selection', () async {
+    expect(
+      await VideoUtils.getOptimizedCdnUrl(
+        [cosov, akamai],
+        defaultCDNService: CDNService.akamai,
+      ),
+      akamai,
+    );
+  });
+
   test('Akamai selects its signed backup without changing any bytes', () {
     expect(VideoUtils.getCdnUrl([cosov, akamai]), akamai);
   });
