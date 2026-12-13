@@ -62,7 +62,7 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
           ],
         ),
         Text(
-          '均衡器通过 mpv 音频滤镜实时生效；智能 EQ 可与手动预设叠加。',
+          '均衡器通过 mpv 音频滤镜生效；智能 EQ 使用兼容性更高的自动音色曲线，可与手动预设叠加。',
           style: TextStyle(color: theme.colorScheme.outline),
         ),
         const SizedBox(height: 16),
@@ -92,9 +92,9 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
         const SizedBox(height: 18),
         SwitchListTile.adaptive(
           contentPadding: EdgeInsets.zero,
-          title: const Text('智能动态 EQ'),
+          title: const Text('智能 EQ'),
           subtitle: const Text(
-            '实时分析各频段能量，动态补偿偏弱频段；不会识别歌曲类型或改变音轨。',
+            '根据强度自动调整低频、中频和高频曲线；不会识别歌曲类型或改变音轨。',
           ),
           value: _config.smartEnabled,
           onChanged: (value) {
@@ -125,7 +125,7 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
             },
           ),
           Text(
-            '强度越高，动态补偿范围越大；建议从 55% 开始。',
+            '强度越高，自动音色修正幅度越大；建议从 55% 开始。',
             style: TextStyle(color: theme.colorScheme.outline),
           ),
         ],
