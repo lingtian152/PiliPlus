@@ -27,6 +27,8 @@ class Request {
 
   static final Request _instance = Request._internal();
   static late AccountManager accountManager;
+  static bool _cookieInterceptorInstalled = false;
+  static StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   static final _enableHttp2 = Pref.enableHttp2;
   static late final Dio dio;
   static Dio? _http11Dio;
@@ -36,8 +38,10 @@ class Request {
 
   /// 设置cookie
   static void setCookie() {
+    if (_cookieInterceptorInstalled) return;
     accountManager = AccountManager();
     dio.interceptors.add(accountManager);
+    _cookieInterceptorInstalled = true;
     Accounts.refresh();
     LoginUtils.setWebCookie();
 
@@ -116,9 +120,28 @@ class Request {
   }
 
   static Timer? _networkChangeDebounce;
+  static bool _isDisposed = false;
+
+  /// Releases network observers and HTTP connection pools.
+  ///
+  /// Call only when the application is shutting down or the HTTP layer is
+  /// being permanently replaced. Ordinary network changes use pool rotation.
+  static Future<void> dispose() async {
+    _isDisposed = true;
+    _networkChangeDebounce?.cancel();
+    _networkChangeDebounce = null;
+    await _connectivitySubscription?.cancel();
+    _connectivitySubscription = null;
+    dio.close(force: true);
+    if (_http11Dio != null && !identical(_http11Dio, dio)) {
+      _http11Dio!.close(force: true);
+    }
+    _http11Dio = null;
+  }
 
   static void _onConnectivityChanged(List<ConnectivityResult> result) {
-    if (listEquals(result, const [ConnectivityResult.none])) {
+    if (_isDisposed || result.isEmpty ||
+        listEquals(result, const [ConnectivityResult.none])) {
       return;
     }
     _networkChangeDebounce?.cancel();
@@ -129,7 +152,11 @@ class Request {
   }
 
   static void _watchConnectivity() {
-    Connectivity().onConnectivityChanged.skip(1).listen(_onConnectivityChanged);
+    if (_connectivitySubscription != null) return;
+    _connectivitySubscription = Connectivity()
+        .onConnectivityChanged
+        .skip(1)
+        .listen(_onConnectivityChanged);
   }
 
   static (IOHttpClientAdapter, ConnectionManager?) _createPool() {
@@ -177,23 +204,35 @@ class Request {
 
   @pragma('vm:notify-debugger-on-exception')
   static void _resetAdaptersForNetworkChange() {
+    if (_isDisposed) return;
     try {
-      final (h11, connectionManager) = _createPool();
-      if (connectionManager != null) {
-        (dio.httpClientAdapter as Http2Adapter)
-          // Let in-flight requests finish before retiring the old pool.
-          ..connectionManager.close(force: false)
-          ..connectionManager = connectionManager
-          ..fallbackAdapter.close(force: false)
-          ..fallbackAdapter = h11;
-        _http11Dio?.httpClientAdapter = h11;
+      final (nextHttp11, nextConnectionManager) = _createPool();
+      final currentAdapter = dio.httpClientAdapter;
+      if (_enableHttp2 && currentAdapter is Http2Adapter &&
+          nextConnectionManager != null) {
+        final oldConnectionManager = currentAdapter.connectionManager;
+        final oldFallback = currentAdapter.fallbackAdapter;
+        currentAdapter
+          ..connectionManager = nextConnectionManager
+          ..fallbackAdapter = nextHttp11;
+        // Retire old idle connections only after the new pool is installed.
+        oldConnectionManager.close(force: false);
+        oldFallback.close(force: false);
       } else {
-        // Keep active HTTP/1.1 requests alive while new requests use the new pool.
         dio
-          ..httpClientAdapter.close(force: false)
-          ..httpClientAdapter = h11;
+          ..httpClientAdapter = nextHttp11;
+        currentAdapter.close(force: false);
       }
-    } catch (_) {}
+      final previousHttp11 = _http11Dio?.httpClientAdapter;
+      _http11Dio?.httpClientAdapter = nextHttp11;
+      if (previousHttp11 != null && !identical(previousHttp11, currentAdapter)) {
+        previousHttp11.close(force: false);
+      }
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint('HTTP connection pool refresh failed: $error');
+      }
+    }
   }
 
   /*
@@ -249,7 +288,7 @@ class Request {
         return status != null && status >= 200 && status < 300;
       };
 
-    if (Platform.isIOS) _watchConnectivity();
+    if (Platform.isAndroid || Platform.isIOS) _watchConnectivity();
   }
 
   /*
