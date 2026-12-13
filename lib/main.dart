@@ -101,7 +101,7 @@ Future<void> _initAppPath() async {
   appSupportDirPath = (await getApplicationSupportDirectory()).path;
 }
 
-void main() async {
+Future<void> main() async {
   ScaledWidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   await _initAppPath();
@@ -111,6 +111,7 @@ void main() async {
     await Utils.copyText(e.toString(), needToast: false);
     if (kDebugMode) debugPrint('GStorage init error: $e');
     DeviceUtils.exitApp();
+    return;
   }
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
   await _initializeApplicationResources();
