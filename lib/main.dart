@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/common/widgets/scale_app.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/http/init.dart';
+import 'package:PiliPlus/http/rust_http_engine.dart';
 import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/router/app_pages.dart';
@@ -52,6 +53,15 @@ import 'package:window_manager/window_manager.dart';
 WebViewEnvironment? webViewEnvironment;
 
 EdgeInsets? tmpPadding;
+
+Future<void> _initializeApplicationResources() async {
+  await Future.wait([
+    _initDownPath(),
+    _initTmpPath(),
+    CacheManager.ensureInitialized(),
+    ?FontUtils.init(),
+  ]);
+}
 
 Future<void> _initDownPath() async {
   if (PlatformUtils.isDesktop) {
@@ -103,12 +113,14 @@ void main() async {
     DeviceUtils.exitApp();
   }
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
-  await Future.wait([
-    _initDownPath(),
-    _initTmpPath(),
-    CacheManager.ensureInitialized(),
-    ?FontUtils.init(),
-  ]);
+  await _initializeApplicationResources();
+
+  // The Rust engine is optional. Initialize it eagerly when packaged, while
+  // preserving the existing Dart/Dio fallback on unsupported platforms.
+  final rustReady = RustHttpEngine.initialize();
+  if (kDebugMode) {
+    debugPrint('Rust HTTP engine initialized: $rustReady');
+  }
   Get
     ..lazyPut(AccountService.new)
     ..lazyPut(DownloadService.new);
