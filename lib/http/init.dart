@@ -14,6 +14,7 @@ import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/login_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:brotli/brotli.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
@@ -144,6 +145,9 @@ class Request {
         listEquals(result, const [ConnectivityResult.none])) {
       return;
     }
+    // A CDN that was fastest on the previous network may be unreachable on
+    // the new one; force the next playback request to benchmark again.
+    VideoUtils.resetCdnSelection();
     _networkChangeDebounce?.cancel();
     _networkChangeDebounce = Timer(
       const Duration(milliseconds: 500),
