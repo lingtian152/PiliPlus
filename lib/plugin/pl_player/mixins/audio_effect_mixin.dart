@@ -10,7 +10,6 @@ import 'package:media_kit/media_kit.dart' show Player;
 
 enum AudioNormalization {
   disable('禁用'),
-  // ref https://github.com/KRTirtho/spotube/commit/da10ab2e291d4ba4d3082b9a6ae535639fb8f1b7
   dynaudnorm('预设 dynaudnorm', 'dynaudnorm=g=5:f=250:r=0.9:p=0.5'),
   loudnorm('预设 loudnorm', 'loudnorm=I=-16:LRA=11:TP=-1.5'),
   custom('自定义参数'),
@@ -91,14 +90,9 @@ mixin AudioEffectMixin {
     return {_kNormalizationKey: audioNormalization};
   }
 
-  /// Applies the selected EQ and the >100% volume limiter to [player].
-  ///
-  /// Both live in mpv's `af` chain, so they are rebuilt as one filter string:
-  /// `equalizer=...,alimiter=...`. Calling this again with a different volume
-  /// only updates the filter when the chain actually changes.
+  /// Applies manual EQ, optional adaptive EQ and the >100% volume limiter.
   Future<void> setVolumeCapped(Player? player, double volume) async {
     if (player == null) return;
-    // Bound persisted/caller-provided values before passing them to Rust/mpv.
     volume = volume.isFinite ? volume.clamp(0.0, _maxEffectVolume) : 1.0;
 
     if (!identical(_effectPlayer, player)) {
@@ -118,8 +112,6 @@ mixin AudioEffectMixin {
   }
 
   Future<void> _applyAudioFilters() {
-    // Serialize updates: rapid slider changes must not let an older async
-    // mpv command finish after and overwrite a newer configuration.
     final update = _audioFilterQueue.then((_) => _applyAudioFiltersNow());
     _audioFilterQueue = update.catchError((Object _) {});
     return update;
@@ -141,6 +133,8 @@ mixin AudioEffectMixin {
     final rustResult = RustHttpEngine.processAudioEffects(
       gains: config.gains,
       volume: _effectVolume,
+      smartEnabled: config.smartEnabled,
+      smartStrength: config.smartStrength,
     );
     final chain = rustResult?['filter'] as String? ?? fallbackChain;
     final playerVolume =
@@ -150,6 +144,7 @@ mixin AudioEffectMixin {
     if (kDebugMode) {
       debugPrint(
         '[AudioEffect] af=$chain volume=${_effectVolume.toStringAsFixed(2)} '
+        'smartEQ=${config.smartEnabled} '
         'normalization=${Pref.audioNormalization}',
       );
     }
@@ -162,7 +157,6 @@ mixin AudioEffectMixin {
         }
       } else if (_afChain != chain) {
         player.setProperty('af', chain);
-        // setProperty is synchronous and returns void; cache after issuing it.
         _afChain = chain;
       }
       await player.setVolume(playerVolume);
@@ -171,7 +165,6 @@ mixin AudioEffectMixin {
     }
   }
 
-  /// Stops listening to global EQ changes. Call from controller disposal.
   void unbindAudioEffect() {
     if (_effectListenerAttached) {
       AudioEffectStore.instance.removeListener(_onAudioEffectChanged);
@@ -181,12 +174,8 @@ mixin AudioEffectMixin {
     _afChain = null;
   }
 
-  /// [volume] > 1.0 时返回防削波的增益滤镜串，否则返回 null。
-  ///
-  /// level=0 关闭 alimiter 的自动电平（不做归一化），limit=1 即 0dBFS。
   static String? _boostAf(double volume) {
     if (volume <= 1.0) return null;
-    // mpv 的音量是三次方曲线：gain = v^3
     final db = (60 * math.log(volume) / math.ln10).round() / 2;
     final gain = math.pow(10, db / 20).toDouble();
     return 'alimiter=level_in=${gain.toStringAsFixed(3)}:limit=1:level=0';

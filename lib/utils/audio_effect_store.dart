@@ -21,7 +21,6 @@ class AudioEffectStore extends ChangeNotifier {
   void setPreset(AudioEffectPreset preset) {
     if (preset == _config.preset) return;
     if (preset == AudioEffectPreset.custom) {
-      // Start editing from the curve that is currently audible.
       _update(
         _config.copyWith(
           preset: preset,
@@ -46,6 +45,17 @@ class AudioEffectStore extends ChangeNotifier {
         customGains: gains,
       ),
     );
+  }
+
+  void setSmartEnabled(bool enabled) {
+    if (_config.smartEnabled == enabled) return;
+    _update(_config.copyWith(smartEnabled: enabled));
+  }
+
+  void setSmartStrength(double strength) {
+    final value = strength.clamp(0.1, 1.0).toDouble();
+    if (_config.smartStrength == value) return;
+    _update(_config.copyWith(smartStrength: value));
   }
 
   void reset() => _update(const AudioEffectConfig());
@@ -74,6 +84,7 @@ abstract final class AudioEffectDebug {
 
   static String get summary => [
     'preset: ${AudioEffectStore.instance.config.preset.name}',
+    'smart EQ: ${AudioEffectStore.instance.config.smartEnabled ? 'on' : 'off'}',
     'af: ${_chain.isEmpty ? '(empty)' : _chain}',
     'volume: ${(_volume * 100).toStringAsFixed(0)}%',
     'normalization: ${_normalization == '0' ? 'off' : _normalization}',
