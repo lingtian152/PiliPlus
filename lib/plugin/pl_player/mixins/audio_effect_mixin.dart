@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
+import 'package:PiliPlus/http/rust_http_engine.dart';
 import 'package:PiliPlus/models/video/play/url.dart' show Volume;
 import 'package:PiliPlus/utils/audio_effect_store.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -72,6 +73,8 @@ mixin AudioEffectMixin {
   double _effectVolume = 1.0;
   String? _afChain;
   bool _effectListenerAttached = false;
+  Future<void> _audioFilterQueue = Future<void>.value();
+  static const double _maxEffectVolume = 10.0;
 
   Map<String, String>? audioFilterExtras(
     Volume? volume, {
@@ -94,8 +97,9 @@ mixin AudioEffectMixin {
   /// `equalizer=...,alimiter=...`. Calling this again with a different volume
   /// only updates the filter when the chain actually changes.
   Future<void> setVolumeCapped(Player? player, double volume) async {
-    assert(volume >= 0);
     if (player == null) return;
+    // Bound persisted/caller-provided values before passing them to Rust/mpv.
+    volume = volume.isFinite ? volume.clamp(0.0, _maxEffectVolume) : 1.0;
 
     if (!identical(_effectPlayer, player)) {
       _effectPlayer = player;
@@ -113,19 +117,35 @@ mixin AudioEffectMixin {
     _applyAudioFilters().catchError((Object _) {});
   }
 
-  Future<void> _applyAudioFilters() async {
+  Future<void> _applyAudioFilters() {
+    // Serialize updates: rapid slider changes must not let an older async
+    // mpv command finish after and overwrite a newer configuration.
+    final update = _audioFilterQueue.then((_) => _applyAudioFiltersNow());
+    _audioFilterQueue = update.catchError((Object _) {});
+    return update;
+  }
+
+  Future<void> _applyAudioFiltersNow() async {
     final player = _effectPlayer;
     if (player == null) return;
 
-    final equalizer = AudioEffectStore.instance.config.filter;
+    final config = AudioEffectStore.instance.config;
     final boost = _boostAf(_effectVolume);
-    final limiter =
-        boost ??
-        (equalizer.isEmpty ? null : 'alimiter=level_in=1:limit=1:level=0');
-    final chain = [
+    final equalizer = config.filter;
+    final fallbackChain = [
       if (equalizer.isNotEmpty) equalizer,
-      ?limiter,
+      ?boost,
+      if (boost == null && equalizer.isNotEmpty)
+        'alimiter=level_in=1:limit=1:level=0',
     ].join(',');
+    final rustResult = RustHttpEngine.processAudioEffects(
+      gains: config.gains,
+      volume: _effectVolume,
+    );
+    final chain = rustResult?['filter'] as String? ?? fallbackChain;
+    final playerVolume =
+        (rustResult?['player_volume'] as num?)?.toDouble() ??
+        (boost == null ? _effectVolume * 100 : 100);
     AudioEffectDebug.update(chain: chain, volume: _effectVolume);
     if (kDebugMode) {
       debugPrint(
@@ -137,16 +157,17 @@ mixin AudioEffectMixin {
     try {
       if (chain.isEmpty) {
         if (_afChain != null) {
-          player.setProperty('af', '');
+          await player.setProperty('af', '');
           _afChain = null;
         }
       } else if (_afChain != chain) {
-        player.setProperty('af', chain);
+        await player.setProperty('af', chain);
+        // Mark the chain only after mpv confirms the property update.
         _afChain = chain;
       }
-      await player.setVolume(boost == null ? _effectVolume * 100 : 100);
+      await player.setVolume(playerVolume);
     } on Object {
-      // The player may already have been disposed.
+      // Keep the last confirmed chain so a later update can retry on failure.
     }
   }
 
