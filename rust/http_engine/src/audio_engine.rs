@@ -13,6 +13,14 @@ pub struct AudioEffectSpec {
     smart_strength: f64,
 }
 
+#[derive(Debug, Deserialize)]
+struct AudioEffectRequest {
+    #[serde(flatten)]
+    effect: AudioEffectSpec,
+    #[serde(default)]
+    spatial_width: bool,
+}
+
 fn default_smart_strength() -> f64 {
     0.55
 }
@@ -25,9 +33,9 @@ pub struct AudioEffectResult {
 }
 
 pub fn process_json(input: &str) -> Result<serde_json::Value, String> {
-    let spec: AudioEffectSpec = serde_json::from_str(input)
+    let request: AudioEffectRequest = serde_json::from_str(input)
         .map_err(|error| format!("invalid audio effect JSON: {error}"))?;
-    let result = process(spec)?;
+    let result = process_with_spatial_width(request.effect, request.spatial_width)?;
     serde_json::to_value(result)
         .map_err(|error| format!("audio effect serialization failed: {error}"))
 }
@@ -41,6 +49,13 @@ fn smart_eq_gains(strength: f64) -> [f64; 10] {
 }
 
 fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
+    process_with_spatial_width(spec, false)
+}
+
+fn process_with_spatial_width(
+    spec: AudioEffectSpec,
+    spatial_width: bool,
+) -> Result<AudioEffectResult, String> {
     if spec.gains.len() != FREQUENCIES.len() {
         return Err(format!("expected 10 EQ gains, got {}", spec.gains.len()));
     }
@@ -56,7 +71,7 @@ fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
     } else {
         [0.0; 10]
     };
-    let mut filters = Vec::with_capacity(11);
+    let mut filters = Vec::with_capacity(12);
     for ((frequency, raw_gain), smart_gain) in FREQUENCIES
         .iter()
         .zip(spec.gains.iter())
@@ -72,10 +87,16 @@ fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
         }
         filters.push(format!("equalizer=f={frequency}:t=q:w=1:g={gain:.1}"));
     }
+    if spatial_width {
+        // Keep widening stereo-only; the caller enables this after the player
+        // reports a two-channel video audio stream.
+        filters.push("extrastereo=m=1.35:c=0".to_owned());
+    }
 
     let limiter_gain = if spec.volume > 1.0 {
-        let db = (60.0 * spec.volume.log10()).round() / 2.0;
-        Some(10.0_f64.powf(db / 20.0))
+        // Volume is stored as a linear ratio (1.0 = 100%), so it is already
+        // the correct linear input gain for alimiter.
+        Some(spec.volume)
     } else if !filters.is_empty() {
         Some(1.0)
     } else {

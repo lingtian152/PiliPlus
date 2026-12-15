@@ -1,5 +1,4 @@
 import 'dart:io' show Platform;
-import 'dart:math' as math;
 
 import 'package:PiliPlus/http/rust_http_engine.dart';
 import 'package:PiliPlus/models/video/play/url.dart' show Volume;
@@ -70,6 +69,7 @@ mixin AudioEffectMixin {
 
   Player? _effectPlayer;
   double _effectVolume = 1.0;
+  bool _spatialWidth = false;
   String? _afChain;
   bool _effectListenerAttached = false;
   Future<void> _audioFilterQueue = Future<void>.value();
@@ -90,7 +90,7 @@ mixin AudioEffectMixin {
     return {_kNormalizationKey: audioNormalization};
   }
 
-  /// Applies manual EQ, optional adaptive EQ and the >100% volume limiter.
+  /// Applies EQ, stereo width processing and the >100% volume limiter.
   Future<void> setVolumeCapped(Player? player, double volume) async {
     if (player == null) return;
     volume = volume.isFinite ? volume.clamp(0.0, _maxEffectVolume) : 1.0;
@@ -105,6 +105,13 @@ mixin AudioEffectMixin {
       _effectListenerAttached = true;
     }
     await _applyAudioFilters();
+  }
+
+  /// Enables subtle stereo widening for a confirmed stereo video stream.
+  void setStereoSpatialEnabled(bool enabled) {
+    if (_spatialWidth == enabled) return;
+    _spatialWidth = enabled;
+    _applyAudioFilters().catchError((Object _) {});
   }
 
   void _onAudioEffectChanged() {
@@ -126,8 +133,9 @@ mixin AudioEffectMixin {
     final equalizer = config.filter;
     final fallbackChain = [
       if (equalizer.isNotEmpty) equalizer,
+      if (_spatialWidth) 'extrastereo=m=1.35:c=0',
       ?boost,
-      if (boost == null && equalizer.isNotEmpty)
+      if (boost == null && (equalizer.isNotEmpty || _spatialWidth))
         'alimiter=level_in=1:limit=1:level=0',
     ].join(',');
     final rustResult = RustHttpEngine.processAudioEffects(
@@ -135,6 +143,7 @@ mixin AudioEffectMixin {
       volume: _effectVolume,
       smartEnabled: config.smartEnabled,
       smartStrength: config.smartStrength,
+      spatialWidth: _spatialWidth,
     );
     final chain = rustResult?['filter'] as String? ?? fallbackChain;
     final playerVolume =
@@ -149,19 +158,27 @@ mixin AudioEffectMixin {
       );
     }
 
+    if (_afChain != chain) {
+      await _setAudioFilterChain(player, chain);
+    }
     try {
-      if (chain.isEmpty) {
-        if (_afChain != null) {
-          player.setProperty('af', '');
-          _afChain = null;
-        }
-      } else if (_afChain != chain) {
-        player.setProperty('af', chain);
-        _afChain = chain;
-      }
       await player.setVolume(playerVolume);
     } on Object {
       // Keep the last confirmed chain so a later update can retry on failure.
+    }
+  }
+
+  Future<void> _setAudioFilterChain(Player player, String chain) async {
+    final previousChain = _afChain;
+    final mpvChain = chain.isEmpty ? '' : 'lavfi=[$chain]';
+    try {
+      await player.setProperty('af', mpvChain);
+      _afChain = chain;
+    } on Object catch (error) {
+      _afChain = previousChain;
+      if (kDebugMode) {
+        debugPrint('[AudioEffect] failed to set af chain: $error');
+      }
     }
   }
 
@@ -172,12 +189,11 @@ mixin AudioEffectMixin {
     }
     _effectPlayer = null;
     _afChain = null;
+    _spatialWidth = false;
   }
 
   static String? _boostAf(double volume) {
     if (volume <= 1.0) return null;
-    final db = (60 * math.log(volume) / math.ln10).round() / 2;
-    final gain = math.pow(10, db / 20).toDouble();
-    return 'alimiter=level_in=${gain.toStringAsFixed(3)}:limit=1:level=0';
+    return 'alimiter=level_in=${volume.toStringAsFixed(3)}:limit=1:level=0';
   }
 }

@@ -30,6 +30,9 @@ class AudioEffectConfig {
   ];
 
   static const _flatGains = <double>[0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  static const _smartGains = <double>[
+    0, 0, 1.2, 0.7, 0.2, -0.3, -0.6, -0.2, 1, 0.5,
+  ];
 
   final AudioEffectPreset preset;
   final List<double> customGains;
@@ -38,41 +41,28 @@ class AudioEffectConfig {
 
   List<double> get gains => preset.gains ?? customGains;
 
-  /// Builds the manual EQ and optional compatibility-safe smart tone profile.
+  /// Builds the EQ chain with the same gain composition as the Rust engine.
   String get filter {
     final filters = <String>[];
+    final manualGains = gains;
+    final smartScale = smartEnabled
+        ? (smartStrength.isFinite
+              ? smartStrength.clamp(0.1, 1.0).toDouble()
+              : 0.55)
+        : 0.0;
+    final threshold = smartEnabled ? 0.05 : 0.5;
     for (var i = 0; i < frequencies.length; i++) {
-      final gain = gains[i].clamp(-12.0, 12.0).toDouble();
-      if (gain.abs() < 0.5) continue;
+      final rawGain = i < manualGains.length ? manualGains[i] : 0.0;
+      if (!rawGain.isFinite) continue;
+      final gain = (rawGain + _smartGains[i] * smartScale)
+          .clamp(-12.0, 12.0)
+          .toDouble();
+      if (gain.abs() < threshold) continue;
       filters.add(
         'equalizer=f=${frequencies[i]}:t=q:w=1:g=${gain.toStringAsFixed(1)}',
       );
     }
-    if (smartEnabled) {
-      filters.add(_smartFilter(smartStrength));
-    }
     return filters.join(',');
-  }
-
-  static String _smartFilter(double rawStrength) {
-    // Keep this profile to standard FFmpeg equalizer filters: several Android
-    // libmpv builds omit adynamicequalizer, which can silence the whole chain.
-    final strength = rawStrength.isFinite
-        ? rawStrength.clamp(0.1, 1.0).toDouble()
-        : 0.55;
-    const bands = <(int, double)>[
-      (125, 1.2),
-      (500, 0.4),
-      (3000, -0.6),
-      (8000, 1.0),
-    ];
-    return bands
-        .map(
-          (band) =>
-              'equalizer=f=${band.$1}:t=q:w=1:'
-              'g=${(band.$2 * strength).toStringAsFixed(2)}',
-        )
-        .join(',');
   }
 
   AudioEffectConfig copyWith({

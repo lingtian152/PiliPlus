@@ -918,6 +918,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     Volume? volume,
     int? rotate,
   ) async {
+    setStereoSpatialEnabled(false);
     isBuffering.value = false;
     _heartDuration = 0;
     danmakuController?.clear();
@@ -1310,6 +1311,11 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           _stopWakeLockTimer();
           _updatePlaybackState();
         }
+      }),
+      stream.audioParams.listen((params) {
+        setStereoSpatialEnabled(
+          !onlyPlayAudio.value && params.channelCount == 2,
+        );
       }),
       if (kDebugMode)
         stream.log.listen(((PlayerLog log) {
