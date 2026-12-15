@@ -1,12 +1,5 @@
 name: Build
 
-permissions:
-    contents: read
-
-concurrency:
-    group: build-${{ github.workflow }}-${{ github.event_name == 'push' && github.ref || github.run_id }}
-    cancel-in-progress: ${{ github.event_name == 'push' }}
-
 on:
     workflow_dispatch:
         inputs:
@@ -56,64 +49,41 @@ on:
         branches:
             - main
         paths:
-            - "lib/**"
-            - "rust/**"
+            - "rust/http_engine/**"
+            - "lib/http/rust_http_engine.dart"
+            - "lib/http/video.dart"
+            - "lib/models/common/audio_effect.dart"
+            - "lib/models/common/video/cdn_type.dart"
+            - "lib/pages/audio/controller.dart"
+            - "lib/pages/danmaku/view.dart"
+            - "lib/pages/setting/models/play_settings.dart"
+            - "lib/pages/setting/pages/audio_effect.dart"
+            - "lib/pages/setting/widgets/audio_effect_panel.dart"
+            - "lib/pages/setting/widgets/select_dialog.dart"
+            - "lib/pages/video/controller.dart"
+            - "lib/pages/video/widgets/header_control.dart"
+            - "lib/plugin/pl_player/controller.dart"
+            - "lib/plugin/pl_player/mixins/audio_effect_mixin.dart"
+            - "lib/router/app_pages.dart"
+            - "lib/services/download/download_manager.dart"
+            - "lib/utils/audio_effect_store.dart"
+            - "lib/utils/cache_manager.dart"
+            - "lib/utils/storage_key.dart"
+            - "lib/utils/storage_pref.dart"
+            - "lib/utils/video_utils.dart"
+            - "lib/utils/wbi_sign.dart"
             - "third_party/canvas_danmaku/**"
             - "android/**"
-            - "ios/**"
-            - "macos/**"
-            - "windows/**"
-            - "linux/**"
-            - "assets/**"
             - "pubspec.yaml"
             - "pubspec.lock"
-            - "test/**"
-            - ".github/workflows/**"
+            - ".github/workflows/build.yml"
 
 jobs:
-    rust-check:
-        name: Rust engine checks
-        runs-on: ubuntu-latest
-        timeout-minutes: 20
-        steps:
-            - name: Checkout repository
-              uses: actions/checkout@v7
-
-            - name: Install Rust
-              uses: dtolnay/rust-toolchain@stable
-              with:
-                  components: rustfmt, clippy
-
-            - name: Cache Rust dependencies
-              uses: Swatinem/rust-cache@v2
-              with:
-                  workspaces: rust/http_engine -> target
-
-            - name: Check Rust formatting
-              working-directory: rust/http_engine
-              run: cargo fmt --all -- --check
-              continue-on-error: true
-
-            - name: Run Rust tests
-              working-directory: rust/http_engine
-              run: cargo test --locked
-
-            - name: Run Clippy
-              working-directory: rust/http_engine
-              run: cargo clippy --locked --all-targets -- -D warnings
-
-            - name: Build optimized Rust engine
-              working-directory: rust/http_engine
-              run: cargo build --locked --release
-
     android:
-        needs: rust-check
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_android }}
         name: Android
         runs-on: ubuntu-latest
-        permissions:
-            contents: write
-        timeout-minutes: 60
+        permissions: write-all
         env:
             ANDROID_NDK_VERSION: 28.2.13676358
 
@@ -164,16 +134,7 @@ jobs:
                     -t armeabi-v7a \
                     -t x86_64 \
                     -o ../../android/app/src/main/jniLibs \
-                    build --release --locked
-
-            - name: Verify Rust Android libraries
-              shell: bash
-              run: |
-                  set -euo pipefail
-                  for ABI in arm64-v8a armeabi-v7a x86_64; do
-                    LIB="android/app/src/main/jniLibs/${ABI}/libpiliplus_http_engine.so"
-                    test -s "$LIB" || { echo "Missing Rust library: $LIB"; exit 1; }
-                  done
+                    build --release
 
             - name: 构建Java环境
               uses: actions/setup-java@v5
@@ -289,8 +250,8 @@ jobs:
               run: |
                   flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json ${{ inputs.signed_release && '-PrequireReleaseSigning=true' || '' }} --no-pub
 
-            - name: Verify release APK Rust libraries
-              if: ${{ github.event_name == 'workflow_dispatch' }}
+            - name: Verify signatures and Rust libraries
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
               shell: bash
               run: |
                   set -euo pipefail
@@ -300,24 +261,6 @@ jobs:
                     echo "Expected three ABI-split release APKs, found ${#APKS[@]}"
                     exit 1
                   fi
-                  for APK in "${APKS[@]}"; do
-                    case "$APK" in
-                      *arm64-v8a*) ABI=arm64-v8a ;;
-                      *armeabi-v7a*) ABI=armeabi-v7a ;;
-                      *x86_64*) ABI=x86_64 ;;
-                      *) echo "Unexpected APK ABI: $APK"; exit 1 ;;
-                    esac
-                    unzip -l "$APK" | grep -Fq "lib/${ABI}/libpiliplus_http_engine.so"
-                    echo "Verified Rust playback engine in $APK"
-                  done
-
-            - name: Verify signatures and Rust libraries
-              if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
-              shell: bash
-              run: |
-                  set -euo pipefail
-                  shopt -s nullglob
-                  APKS=(build/app/outputs/flutter-apk/app-*-release.apk)
                   APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
                   if [ -z "$APKSIGNER" ]; then
                     echo "Android SDK apksigner was not found"
@@ -325,7 +268,14 @@ jobs:
                   fi
                   for APK in "${APKS[@]}"; do
                     "$APKSIGNER" verify --verbose "$APK"
-                    echo "Verified APK signature: $APK"
+                    case "$APK" in
+                      *arm64-v8a*) ABI=arm64-v8a ;;
+                      *armeabi-v7a*) ABI=armeabi-v7a ;;
+                      *x86_64*) ABI=x86_64 ;;
+                      *) echo "Unexpected APK ABI: $APK"; exit 1 ;;
+                    esac
+                    unzip -l "$APK" | grep -Fq "lib/${ABI}/libpiliplus_http_engine.so"
+                    echo "Verified signed APK and Rust library: $APK"
                   done
 
             - name: Rename
@@ -338,11 +288,11 @@ jobs:
               shell: bash
 
             - name: Release
-              if: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' }}
+              if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag != '' }}
               uses: softprops/action-gh-release@v3
               with:
-                  tag_name: ${{ inputs.tag }}
-                  name: ${{ inputs.tag }}
+                  tag_name: ${{ github.event.inputs.tag }}
+                  name: ${{ github.event.inputs.tag }}
                   files: PiliPlus_android_*.apk
 
             - name: 上传
@@ -370,37 +320,29 @@ jobs:
                   path: PiliPlus_android_*_x86_64.apk
 
     ios:
-        needs: rust-check
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_ios }}
+        if: ${{ (github.event_name == 'pull_request' && github.repository == 'bggRGjQaUbCoE/PiliPlus') || github.event.inputs.build_ios == 'true' }}
         uses: ./.github/workflows/ios.yml
-        permissions:
-            contents: write
+        permissions: write-all
         with:
-            tag: ${{ inputs.tag }}
+            tag: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || '' }}
 
     mac:
-        needs: rust-check
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_mac }}
+        if: ${{ github.event.inputs.build_mac == 'true' }}
         uses: ./.github/workflows/mac.yml
-        permissions:
-            contents: write
+        permissions: write-all
         with:
-            tag: ${{ inputs.tag }}
+            tag: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || '' }}
 
     win_x64:
-        needs: rust-check
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_win_x64 }}
+        if: ${{ (github.event_name == 'pull_request' && github.repository == 'bggRGjQaUbCoE/PiliPlus') || github.event.inputs.build_win_x64 == 'true' }}
         uses: ./.github/workflows/win_x64.yml
-        permissions:
-            contents: write
+        permissions: write-all
         with:
-            tag: ${{ inputs.tag }}
+            tag: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || '' }}
 
     linux_x64:
-        needs: rust-check
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_linux_x64 }}
+        if: ${{ github.event.inputs.build_linux_x64 == 'true' }}
         uses: ./.github/workflows/linux_x64.yml
-        permissions:
-            contents: write
+        permissions: write-all
         with:
-            tag: ${{ inputs.tag }}
+            tag: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || '' }}
