@@ -29,6 +29,7 @@ void main() {
       expect(config.filter, contains('equalizer=f=125:t=q:w=1:g='));
       expect(config.filter, contains('equalizer=f=8000:t=q:w=1:g='));
       expect(config.filter, isNot(contains('adynamicequalizer')));
+      expect(config.filter, isNot(contains('extrastereo')));
       expect(config.filter, isNot(contains('lavfi=[')));
     });
   });
