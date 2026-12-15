@@ -25,8 +25,9 @@ static PROXY: Lazy<Mutex<Option<ProxyHandle>>> = Lazy::new(|| Mutex::new(None));
 static CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(15))
-        .pool_idle_timeout(Duration::from_secs(60))
-        .pool_max_idle_per_host(16)
+        // Playback streams stay active; only unused upstream sockets expire.
+        .pool_idle_timeout(Duration::from_secs(30))
+        .pool_max_idle_per_host(4)
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
             let host = attempt.url().host_str().unwrap_or_default();
             if attempt.previous().len() >= 8 || is_blocked_host(host) {
@@ -41,6 +42,12 @@ static CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
         .build()
         .map_err(|error| format!("failed to create streaming HTTP client: {error}"))
 });
+
+const UPSTREAM_RETRIES: u32 = 2;
+
+fn is_transient_status(status: u16) -> bool {
+    matches!(status, 408 | 425 | 429 | 500 | 502 | 503 | 504)
+}
 
 #[derive(Clone)]
 struct ProxyState {
@@ -191,9 +198,33 @@ async fn stream_handler(
         Ok(client) => client,
         Err(_) => return StatusCode::BAD_GATEWAY.into_response(),
     };
-    let upstream = match client.request(method, url).headers(headers).send().await {
-        Ok(response) => response,
-        Err(_) => return StatusCode::BAD_GATEWAY.into_response(),
+    let mut upstream = None;
+    for attempt in 0..=UPSTREAM_RETRIES {
+        match client
+            .request(method.clone(), url.clone())
+            .headers(headers.clone())
+            .send()
+            .await
+        {
+            Ok(response)
+                if is_transient_status(response.status().as_u16())
+                    && attempt < UPSTREAM_RETRIES =>
+            {
+                drop(response);
+                tokio::time::sleep(Duration::from_millis(250_u64 << attempt)).await;
+            }
+            Ok(response) => {
+                upstream = Some(response);
+                break;
+            }
+            Err(_) if attempt < UPSTREAM_RETRIES => {
+                tokio::time::sleep(Duration::from_millis(250_u64 << attempt)).await;
+            }
+            Err(_) => break,
+        }
+    }
+    let Some(upstream) = upstream else {
+        return StatusCode::BAD_GATEWAY.into_response();
     };
 
     let status =

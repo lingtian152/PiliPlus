@@ -13,10 +13,29 @@ abstract final class PlaybackMedia {
   /// they must be opened by mpv directly instead of through the loopback
   /// streaming proxy.
   static bool isHls(String url) {
-    final uri = Uri.tryParse(url);
+    final uri = Uri.tryParse(url.trim());
     if (uri == null) return false;
-    if (uri.path.toLowerCase().endsWith('.m3u8')) return true;
-    return uri.query.toLowerCase().contains('.m3u8');
+    if (uri.path.toLowerCase().replaceAll('%2e', '.').endsWith('.m3u8')) {
+      return true;
+    }
+    try {
+      return uri.queryParameters.values.any(
+        (value) => value.toLowerCase().contains('.m3u8'),
+      );
+    } on FormatException {
+      return uri.query.toLowerCase().contains('.m3u8');
+    }
+  }
+
+  static String _normalizeMediaUrl(String value) {
+    final trimmed = value.trim();
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty) {
+      return uri.toString();
+    }
+    return trimmed;
   }
 
   /// Combines separate video and DASH audio sources for mpv.
@@ -28,13 +47,13 @@ abstract final class PlaybackMedia {
     required String video,
     String? audio,
     required bool onlyPlayAudio,
-    required bool isFileSource,
   }) {
+    video = _normalizeMediaUrl(video);
+    audio = audio == null ? null : _normalizeMediaUrl(audio);
     final rustResult = RustHttpEngine.processPlayerMedia(
       video: video,
       audio: audio,
       onlyPlayAudio: onlyPlayAudio,
-      isFileSource: isFileSource,
     );
     final rustUri = rustResult?['uri'];
     if (rustUri is String) return rustUri;

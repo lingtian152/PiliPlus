@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:canvas_danmaku/danmaku_controller.dart';
+import 'package:canvas_danmaku/danmaku_manager.dart';
 import 'package:canvas_danmaku/models/danmaku_content_item.dart';
 import 'package:canvas_danmaku/models/danmaku_item.dart';
 import 'package:canvas_danmaku/models/danmaku_option.dart';
@@ -47,25 +48,21 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
   /// 弹幕配置
   late DanmakuOption _option;
 
-  /// 滚动弹幕
-  final _scrollDanmakuItems = <List<DanmakuItem<T>>>[];
+  late final _danmakuManager = DanmakuManager<T>();
+  List<List<DanmakuItem<T>>> get _scrollDanmakuItems =>
+      _danmakuManager.scrollDanmaku;
+  int get _scrollDanmakuCount => _danmakuManager.scrollCount;
+  ValueNotifier<List<DanmakuItem<T>?>> get _staticDanmakuItems =>
+      _danmakuManager.staticDanmaku;
+  List<DanmakuItem<T>> get _specialDanmakuItems =>
+      _danmakuManager.specialDanmaku;
+  int get _trackCount => _danmakuManager.trackCount;
+  late final _specialNotifier = ValueNotifier(0);
 
-  /// 静态弹幕
-  final _staticDanmakuItems = ListValueNotifier(<DanmakuItem<T>?>[]);
-
-  /// 高级弹幕
-  final _specialDanmakuItems = <DanmakuItem<T>>[];
-
-  bool get _isEmpty =>
-      _scrollDanmakuItems.every((list) => list.isEmpty) &&
-      _staticDanmakuItems.value.nonNulls.isEmpty &&
-      _specialDanmakuItems.isEmpty;
+  bool get _isEmpty => _danmakuManager.isEmpty;
 
   /// 弹幕高度
   double _danmakuHeight = 0;
-
-  /// 弹幕轨道数
-  int _trackCount = 0;
 
   /// 滚动弹幕速度或时间，负号表示速度
   double _scrollVelocityOrDuration = 0;
@@ -73,7 +70,8 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
   late final _random = Random();
 
   late final Ticker _ticker;
-  late final ValueNotifier<int> _notifier;
+  late final ValueNotifier<int> _scrollNotifier;
+  int _currentTick = 0;
   late int _lastTick = 0;
 
   /// 运行状态
@@ -91,7 +89,7 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
     _danmakuHeight = _textPainter.height;
 
     _ticker = createTicker(_tick);
-    _notifier = ValueNotifier(0);
+    _scrollNotifier = ValueNotifier(0);
 
     widget.createdController(DanmakuController<T>(
       addDanmaku: _addDanmaku,
@@ -101,12 +99,8 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
       clear: _clear,
       getOption: () => _option,
       isRunning: () => _running,
-      findDanmaku: findDanmaku,
-      findSingleDanmaku: findSingleDanmaku,
-      getTrackCount: () => _trackCount,
-      scrollDanmaku: _scrollDanmakuItems,
-      staticDanmaku: _staticDanmakuItems.value,
-      specialDanmaku: _specialDanmakuItems,
+      manager: _danmakuManager,
+      getTrackHeight: () => _danmakuHeight,
     ));
 
     _init(widget.size);
@@ -120,27 +114,24 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
     final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
     DmUtils.devicePixelRatio = devicePixelRatio;
     if (devicePixelRatio > this.devicePixelRatio) {
-      for (var i in _scrollDanmakuItems) {
-        for (var e in i) {
-          e.dispose();
-        }
-      }
-      for (var e in _staticDanmakuItems.value) {
-        e?.dispose();
-      }
-      for (var item in _specialDanmakuItems) {
-        item.dispose();
-      }
+      _danmakuManager.invalidateImages();
       this.devicePixelRatio = devicePixelRatio;
     }
   }
 
   int _time = 0;
   void _tick(Duration elapsed) {
-    _notifier.value = elapsed.inMilliseconds + _lastTick;
+    final tick = elapsed.inMilliseconds + _lastTick;
+    _currentTick = tick;
+    if (_scrollDanmakuCount > 0) {
+      _scrollNotifier.value = tick;
+    }
+    if (_specialDanmakuItems.isNotEmpty) {
+      _specialNotifier.value = tick;
+    }
     if (_time++ > 10) {
       _time = 0;
-      _lazyTick(_notifier.value);
+      _lazyTick(_currentTick);
     }
   }
 
@@ -159,9 +150,9 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
   void dispose() {
     _running = false;
     _ticker.dispose();
-    _clearDanmakus();
-    _notifier.dispose();
-    _staticDanmakuItems.dispose();
+    _scrollNotifier.dispose();
+    _specialNotifier.dispose();
+    _danmakuManager.dispose();
     super.dispose();
   }
 
@@ -188,6 +179,7 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
         content.type != DanmakuItemType.scroll &&
         _option.static2Scroll &&
         danmakuWidth > _viewWidth) {
+      paragraph.dispose();
       return false;
     }
 
@@ -219,7 +211,7 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
         : null;
 
     if (rustIndex != null && rustIndex >= 0 && rustIndex < _trackCount) {
-      _scrollDanmakuItems[rustIndex].add(getItem());
+      _addScrollDanmaku(rustIndex, getItem());
       added = true;
     } else {
       for (var i = 0; i < _trackCount; i++) {
@@ -229,9 +221,9 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
         if (added = canAdd(index, danmakuWidth)) {
           final item = getItem();
           if (content.type == DanmakuItemType.scroll || scroll) {
-            _scrollDanmakuItems[index].add(item);
+            _addScrollDanmaku(index, item);
           } else {
-            _staticDanmakuItems.value[index] = item;
+            _danmakuManager.addStatic(index, item);
             if (_running) {
               _staticDanmakuItems.refresh();
             }
@@ -246,11 +238,11 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
       }
     } else {
       if (content.selfSend) {
-        _scrollDanmakuItems[0].add(getItem());
+        _addScrollDanmaku(0, getItem());
         added = true;
       } else if ((content.type == DanmakuItemType.scroll || scroll) &&
           _option.massiveMode) {
-        _scrollDanmakuItems[_random.nextInt(_trackCount)].add(getItem());
+        _addScrollDanmaku(_random.nextInt(_trackCount), getItem());
         added = true;
       }
     }
@@ -283,7 +275,7 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
       case DanmakuItemType.special:
         if (_option.hideSpecial) return false;
         added = true;
-        _specialDanmakuItems.add(
+        _danmakuManager.addSpecial(
           DanmakuItem<T>(
               width: 0,
               height: 0,
@@ -294,6 +286,7 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
                 strokeWidth: _option.strokeWidth,
               )),
         );
+        _refreshSpecialPainter();
         if (_running && !_ticker.isActive) {
           _ticker.start();
         }
@@ -302,12 +295,34 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
     return added;
   }
 
+  void _addScrollDanmaku(int track, DanmakuItem<T> item) {
+    final wasEmpty = _scrollDanmakuCount == 0;
+    _danmakuManager.addScroll(track, item);
+    if (wasEmpty) {
+      final tick = _currentTick;
+      if (_scrollNotifier.value == tick) {
+        _scrollNotifier.refresh();
+      } else {
+        _scrollNotifier.value = tick;
+      }
+    }
+  }
+
+  void _refreshSpecialPainter() {
+    final tick = _currentTick;
+    if (_specialNotifier.value == tick) {
+      _specialNotifier.refresh();
+    } else {
+      _specialNotifier.value = tick;
+    }
+  }
+
   /// 暂停
   void _pause() {
     if (!mounted) return;
     _running = false;
     if (_ticker.isActive) {
-      _lastTick = _notifier.value;
+      _lastTick = _currentTick;
       _ticker.stop();
     }
   }
@@ -326,13 +341,6 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
   void _clear() {
     if (!mounted) return;
     _clearDanmakus();
-    if (_ticker.isActive) {
-      // SchedulerBinding.instance.addPostFrameCallback(
-      //   (_) => _ticker.stop(),
-      // );
-    } else {
-      _notifier.refresh();
-    }
   }
 
   /// 更新弹幕设置
@@ -362,49 +370,32 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
 
     final needRestart = _ticker.isActive && clearScroll && clearParagraph;
     if (needRestart) {
-      _lastTick = _notifier.value;
+      _lastTick = _currentTick;
       _ticker.stop();
     }
 
     /// 需要隐藏弹幕时清理已有弹幕
     if (clearScroll) {
-      for (var i in _scrollDanmakuItems) {
-        for (var e in i) {
-          e.dispose();
-        }
-        i.clear();
-      }
+      _danmakuManager.clearScroll();
+      _scrollNotifier.refresh();
     }
 
     final clearTop = option.hideTop && !_option.hideTop;
     final clearBottom = option.hideBottom && !_option.hideBottom;
     if (clearTop || clearBottom) {
-      _staticDanmakuItems.removeWhere((e) => e.needRemove(
+      _danmakuManager.clearStaticWhere((e) =>
             (clearTop && e.content.type == DanmakuItemType.top) ||
-                (clearBottom && e.content.type == DanmakuItemType.bottom),
-          ));
+            (clearBottom && e.content.type == DanmakuItemType.bottom));
     }
     if (option.hideSpecial && !_option.hideSpecial) {
-      for (var e in _specialDanmakuItems) {
-        e.dispose();
-      }
-      _specialDanmakuItems.clear();
+      _danmakuManager.clearSpecial();
+      _refreshSpecialPainter();
     }
 
     /// 清理已经存在的 Paragraph 缓存
     if (clearParagraph) {
       DmUtils.updateSelfSendPaint(_option.strokeWidth);
-      for (var i in _scrollDanmakuItems) {
-        for (var e in i) {
-          e.dispose();
-        }
-      }
-      for (var e in _staticDanmakuItems.value) {
-        e?.dispose();
-      }
-      for (var item in _specialDanmakuItems) {
-        item.dispose();
-      }
+      _danmakuManager.invalidateImages();
     }
 
     final areaChanged = option.area != _option.area;
@@ -420,30 +411,21 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
     if (needRestart) {
       _ticker.start();
     } else {
-      _notifier.refresh();
+      _scrollNotifier.refresh();
       _staticDanmakuItems.refresh();
+      if (_specialDanmakuItems.isNotEmpty) {
+        _refreshSpecialPainter();
+      }
     }
   }
 
   void _clearDanmakus() {
-    for (var i in _scrollDanmakuItems) {
-      for (var e in i) {
-        e.dispose();
-      }
-      i.clear();
+    final hadSpecialDanmaku = _specialDanmakuItems.isNotEmpty;
+    _danmakuManager.clear();
+    _scrollNotifier.refresh();
+    if (hadSpecialDanmaku) {
+      _refreshSpecialPainter();
     }
-    for (int i = 0; i < _trackCount; i++) {
-      final item = _staticDanmakuItems[i];
-      if (item != null) {
-        item.dispose();
-        _staticDanmakuItems[i] = null;
-      }
-    }
-    _staticDanmakuItems.refresh();
-    for (var e in _specialDanmakuItems) {
-      e.dispose();
-    }
-    _specialDanmakuItems.clear();
   }
 
   /// 确定滚动弹幕是否可以添加
@@ -468,29 +450,22 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
 
   /// 确定静态弹幕是否可以添加
   bool _staticCanAddToTrack(int index, double _) {
-    return _staticDanmakuItems[index] == null;
+    return _staticDanmakuItems.value[index] == null;
   }
 
   @pragma("vm:prefer-inline")
   void _lazyTick(int tick) {
-    // 移除屏幕外滚动弹幕
-    for (var i in _scrollDanmakuItems) {
-      i.removeWhereUnsafe((item) => item.needRemove(item.expired ||
-          // `paint()` is skipped when `opacity` is `0`, `expired` is always `false`
-          (!item.suspend &&
-              item.drawTick != null &&
-              (tick - item.drawTick!) >= _option.durationInMilliseconds)));
+    final changes = _danmakuManager.removeExpired(
+      tick: tick,
+      scrollDuration: _option.durationInMilliseconds,
+      staticDuration: _option.staticDurationInMilliseconds,
+    );
+    if (changes.scrollBecameEmpty) {
+      _scrollNotifier.refresh();
     }
-    // 移除静态弹幕
-    _staticDanmakuItems.removeWhere((item) => item.needRemove(!item.suspend &&
-        item.drawTick != null &&
-        (tick - item.drawTick!) >= _option.staticDurationInMilliseconds));
-    // 移除高级弹幕
-    _specialDanmakuItems.removeWhereUnsafe((item) => item.needRemove(
-        item.expired ||
-            (item.drawTick != null &&
-                (tick - item.drawTick!) >=
-                    (item.content as SpecialDanmakuContentItem).duration)));
+    if (changes.specialChanged) {
+      _refreshSpecialPainter();
+    }
     // 暂停动画
     if (_isEmpty && _ticker.isActive) {
       _lastTick = tick;
@@ -499,18 +474,27 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
   }
 
   void _calcTracks() {
+    if (!_danmakuHeight.isFinite || _danmakuHeight <= 0) {
+      if (_trackCount != 0) {
+        _danmakuManager.resizeTracks(0);
+        _scrollNotifier.refresh();
+      }
+      return;
+    }
+
     final area = _viewHeight * _option.area;
-    int newTrackCount = area ~/ _danmakuHeight;
+    int newTrackCount = area.isFinite && area > 0
+        ? (area / _danmakuHeight).floor()
+        : 0;
 
     /// 为字幕留出余量
     if (_option.safeArea && _option.area == 1.0) {
       newTrackCount--;
     }
+    newTrackCount = newTrackCount < 0 ? 0 : newTrackCount;
     if (newTrackCount != _trackCount) {
-      // 丢弃超出屏幕范围的弹幕
-      _staticDanmakuItems.value.length = newTrackCount;
-      _scrollDanmakuItems.changeLength(newTrackCount);
-      _trackCount = newTrackCount;
+      _danmakuManager.resizeTracks(newTrackCount);
+      _scrollNotifier.refresh();
     }
   }
 
@@ -545,13 +529,12 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
         children: [
           RepaintBoundary.wrap(
             ValueListenableBuilder(
-              valueListenable: _notifier,
+              valueListenable: _scrollNotifier,
               builder: (context, value, child) {
                 return CustomPaint(
                   willChange: _running,
                   painter: ScrollDanmakuPainter(
-                    length: _scrollDanmakuItems.fold<int>(
-                        0, (p, n) => p + n.length),
+                    length: _scrollDanmakuCount,
                     trackHeight: _danmakuHeight,
                     danmakuItems: _scrollDanmakuItems,
                     durationInMilliseconds: _scrollVelocityOrDuration,
@@ -581,7 +564,7 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
                     fontSize: _option.fontSize,
                     fontWeight: _option.fontWeight,
                     strokeWidth: _option.strokeWidth,
-                    tick: _notifier.value,
+                    tick: _currentTick,
                   ),
                   size: widget.size,
                 );
@@ -591,8 +574,11 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
           ),
           RepaintBoundary.wrap(
             ValueListenableBuilder(
-              valueListenable: _notifier, // 与滚动弹幕共用控制器
+              valueListenable: _specialNotifier,
               builder: (context, value, child) {
+                if (_specialDanmakuItems.isEmpty) {
+                  return const SizedBox.shrink();
+                }
                 return CustomPaint(
                   willChange: _running,
                   painter: SpecialDanmakuPainter(
@@ -615,82 +601,6 @@ class _DanmakuScreenState<T> extends State<DanmakuScreen<T>>
     );
   }
 
-  Iterable<(double, DanmakuItem<T>)> findDanmaku(Offset position) sync* {
-    final index = position.dy ~/ _danmakuHeight;
-
-    if (index >= _trackCount) {
-      return;
-    }
-
-    late final trackHeight = index * _danmakuHeight;
-
-    final dx = position.dx;
-    final item = _staticDanmakuItems[index];
-    if (item != null &&
-        item.xPosition <= dx &&
-        dx <= item.xPosition + item.width) {
-      yield (trackHeight, item);
-    }
-
-    for (var i in _scrollDanmakuItems[index].reversed) {
-      if (i.xPosition <= dx && dx <= i.xPosition + i.width) {
-        yield (trackHeight, i);
-      }
-    }
-  }
-
-  (double, DanmakuItem<T>)? findSingleDanmaku(Offset position) {
-    final index = position.dy ~/ _danmakuHeight;
-
-    if (index >= _trackCount) {
-      return null;
-    }
-
-    late final trackHeight = index * _danmakuHeight;
-
-    final dx = position.dx;
-    final item = _staticDanmakuItems[index];
-    if (item != null &&
-        item.xPosition <= dx &&
-        dx <= item.xPosition + item.width) {
-      return (trackHeight, item);
-    }
-
-    for (var i in _scrollDanmakuItems[index].reversed) {
-      if (i.xPosition <= dx && dx <= i.xPosition + i.width) {
-        return (trackHeight, i);
-      }
-    }
-    return null;
-  }
-}
-
-typedef ListValueNotifier<T extends Object> = ValueNotifier<List<T?>>;
-
-extension<T extends Object> on ListValueNotifier<T> {
-  @pragma("vm:prefer-inline")
-  T? operator [](int index) {
-    return value[index];
-  }
-
-  @pragma("vm:prefer-inline")
-  void operator []=(int index, T? item) {
-    value[index] = item;
-  }
-
-  void removeWhere(bool Function(T element) test) {
-    bool remove = false;
-    for (int i = 0; i < value.length; i++) {
-      final item = value[i];
-      if (item != null && test(item)) {
-        value[i] = null;
-        remove = true;
-      }
-    }
-    if (remove) {
-      refresh();
-    }
-  }
 }
 
 extension ValueNotifierExt<T> on ValueNotifier<T> {
@@ -698,35 +608,5 @@ extension ValueNotifierExt<T> on ValueNotifier<T> {
   void refresh() {
     // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
     notifyListeners();
-  }
-}
-
-extension<E> on List<E> {
-  bool removeWhereUnsafe(bool Function(E) test) {
-    int write = 0;
-    final length = this.length;
-    for (int read = 0; read < length; read++) {
-      final element = this[read];
-      if (!test(element)) {
-        if (write < read) this[write] = element;
-        write++;
-      }
-    }
-    if (length != write) {
-      this.length = write;
-      return true;
-    }
-    return false;
-  }
-}
-
-extension<T> on List<List<T>> {
-  @pragma("vm:prefer-inline")
-  void changeLength(int length) {
-    if (length > this.length) {
-      addAll(Iterable.generate(length - this.length, (_) => <T>[]));
-    } else {
-      this.length = length;
-    }
   }
 }

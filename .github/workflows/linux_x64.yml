@@ -34,7 +34,7 @@ jobs:
           workspaces: rust/http_engine
       - name: Build Rust engine
         working-directory: rust/http_engine
-        run: cargo build --release
+        run: cargo build --locked --release
 
       - name: Setup flutter
         uses: subosito/flutter-action@v2
@@ -54,6 +54,9 @@ jobs:
         #TODO: deb and rpm packages need to be build
       - name: Build Linux
         run: flutter build linux --release --dart-define-from-file=pili_release.json --no-pub
+
+      - name: Verify bundled Rust engine
+        run: test -s build/linux/x64/release/bundle/lib/libpiliplus_http_engine.so
 
       - name: Package .tar.gz
         run: tar -zcvf PiliPlus_linux_${{ env.version }}_amd64.tar.gz -C build/linux/x64/release/bundle .

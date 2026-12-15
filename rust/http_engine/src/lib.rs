@@ -8,11 +8,14 @@ mod stream_proxy;
 use std::{
     collections::BTreeMap,
     ffi::{c_char, CStr, CString},
+    fmt::Write as FmtWrite,
     panic::{catch_unwind, AssertUnwindSafe},
+    ptr,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use futures_util::TryStreamExt;
 use md5::Digest;
 use once_cell::sync::Lazy;
 use rand::Rng;
@@ -24,8 +27,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::runtime::Runtime;
 
+const MAX_HTTP_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
+const MAX_PLAY_URL_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+
 static RUNTIME: Lazy<Result<Runtime, String>> = Lazy::new(|| {
     tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .max_blocking_threads(8)
         .enable_all()
         .build()
         .map_err(|error| format!("failed to create Tokio runtime: {error}"))
@@ -35,8 +43,10 @@ static CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(30))
-        .pool_idle_timeout(Duration::from_secs(90))
-        .pool_max_idle_per_host(8)
+        // Reclaim unused sockets promptly while keeping a small warm pool for
+        // the next API and play URL requests.
+        .pool_idle_timeout(Duration::from_secs(30))
+        .pool_max_idle_per_host(2)
         .redirect(reqwest::redirect::Policy::limited(10))
         .build()
         .map_err(|error| format!("failed to initialize Rust HTTP client: {error}"))
@@ -79,10 +89,60 @@ struct RequestSpec {
     body: Option<Value>,
     #[serde(default = "default_timeout_ms")]
     timeout_ms: u64,
+    #[serde(default = "default_retry_count")]
+    retry_count: u32,
+    #[serde(default = "default_retry_delay_ms")]
+    retry_delay_ms: u64,
 }
 
 fn default_timeout_ms() -> u64 {
     30_000
+}
+
+fn default_retry_count() -> u32 {
+    2
+}
+
+fn default_retry_delay_ms() -> u64 {
+    250
+}
+
+fn is_transient_status(status: u16) -> bool {
+    matches!(status, 408 | 425 | 429 | 500 | 502 | 503 | 504)
+}
+
+fn retry_delay(base_ms: u64, attempt: u32) -> Duration {
+    Duration::from_millis(base_ms.saturating_mul(1_u64 << attempt.min(4)).min(4_000))
+}
+
+async fn read_response_limited(
+    response: reqwest::Response,
+    max_bytes: usize,
+) -> Result<Vec<u8>, String> {
+    if response
+        .content_length()
+        .is_some_and(|length| length > max_bytes as u64)
+    {
+        return Err(format!("HTTP response exceeds the {max_bytes}-byte limit"));
+    }
+
+    let initial_capacity = response
+        .content_length()
+        .unwrap_or_default()
+        .min(max_bytes.min(64 * 1024) as u64) as usize;
+    let mut body = Vec::with_capacity(initial_capacity);
+    let mut stream = response.bytes_stream();
+    while let Some(chunk) = stream
+        .try_next()
+        .await
+        .map_err(|error| format!("failed to read HTTP response body: {error}"))?
+    {
+        if body.len().saturating_add(chunk.len()) > max_bytes {
+            return Err(format!("HTTP response exceeds the {max_bytes}-byte limit"));
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
 }
 
 #[derive(Debug, Serialize)]
@@ -91,6 +151,21 @@ struct ResponseData {
     url: String,
     headers: BTreeMap<String, String>,
     body_base64: String,
+}
+
+#[derive(Debug)]
+struct HttpResponse {
+    status: u16,
+    url: String,
+    headers: BTreeMap<String, String>,
+    body: Vec<u8>,
+}
+
+#[derive(Debug, Serialize)]
+struct HttpResponseMetadata<'a> {
+    status: u16,
+    url: &'a str,
+    headers: &'a BTreeMap<String, String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -138,17 +213,23 @@ fn execute_video_url(spec: VideoUrlSpec) -> Result<Value, String> {
             .to_string(),
     );
 
-    let query = params
-        .iter()
-        .map(|(key, value)| {
-            let value = value
-                .chars()
-                .filter(|character| !matches!(*character, '!' | '\'' | '(' | ')' | '*'))
-                .collect::<String>();
-            format!("{}={}", encode_component(key), encode_component(&value))
-        })
-        .collect::<Vec<_>>()
-        .join("&");
+    let mut query = String::new();
+    for (index, (key, value)) in params.iter().enumerate() {
+        if index > 0 {
+            query.push('&');
+        }
+        let value = value
+            .chars()
+            .filter(|character| !matches!(*character, '!' | '\'' | '(' | ')' | '*'))
+            .collect::<String>();
+        write!(
+            query,
+            "{}={}",
+            encode_component(key),
+            encode_component(&value)
+        )
+        .expect("writing to a String cannot fail");
+    }
     let digest = md5::Md5::digest(format!("{query}{mixin_key}").as_bytes());
     params.insert("w_rid".to_owned(), format!("{digest:x}"));
 
@@ -164,44 +245,58 @@ fn execute_video_url(spec: VideoUrlSpec) -> Result<Value, String> {
     let url = reqwest::Url::parse(&spec.url).map_err(|error| format!("invalid URL: {error}"))?;
     let http_client = client()?;
     let (status, response_url, set_cookies, body) = runtime()?.block_on(async move {
-        let mut retries = 0;
-        let response = loop {
-            match http_client
+        let mut last_error = String::from("play URL request failed");
+        let retry_count = spec.retry_count.min(5);
+        for attempt in 0..=retry_count {
+            let response = http_client
                 .get(url.clone())
                 .headers(headers.clone())
                 .query(&params)
                 .timeout(Duration::from_millis(spec.timeout_ms.max(1)))
                 .send()
-                .await
-            {
-                Ok(response) => break response,
-                Err(error)
-                    if retries < spec.retry_count && (error.is_connect() || error.is_timeout()) =>
-                {
-                    retries += 1;
-                    tokio::time::sleep(Duration::from_millis(
-                        spec.retry_delay_ms.saturating_mul(u64::from(retries)),
-                    ))
-                    .await;
+                .await;
+            let response = match response {
+                Ok(response) => response,
+                Err(error) => {
+                    last_error = format!("play URL request failed: {error}");
+                    if attempt < retry_count && (error.is_connect() || error.is_timeout()) {
+                        tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
+                        continue;
+                    }
+                    return Err(last_error);
                 }
-                Err(error) => return Err(format!("play URL request failed: {error}")),
+            };
+
+            let status = response.status().as_u16();
+            let response_url = response.url().to_string();
+            let set_cookies = response
+                .headers()
+                .get_all(reqwest::header::SET_COOKIE)
+                .iter()
+                .filter_map(|value| value.to_str().ok().map(str::to_owned))
+                .collect::<Vec<_>>();
+            let body = match read_response_limited(response, MAX_PLAY_URL_RESPONSE_BYTES).await {
+                Ok(body) => body,
+                Err(error) => {
+                    let oversized = error.contains("exceeds the");
+                    last_error = error;
+                    if attempt < retry_count && !oversized {
+                        tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
+                        continue;
+                    }
+                    return Err(last_error);
+                }
+            };
+            if is_transient_status(status) && attempt < retry_count {
+                tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
+                continue;
             }
-        };
-        let status = response.status().as_u16();
-        let response_url = response.url().to_string();
-        let set_cookies = response
-            .headers()
-            .get_all(reqwest::header::SET_COOKIE)
-            .iter()
-            .filter_map(|value| value.to_str().ok().map(str::to_owned))
-            .collect::<Vec<_>>();
-        let body = response
-            .bytes()
-            .await
-            .map_err(|error| format!("failed to read play URL response: {error}"))?;
-        Ok::<_, String>((status, response_url, set_cookies, body))
+            return Ok::<_, String>((status, response_url, set_cookies, body));
+        }
+        Err(last_error)
     })?;
-    let body: Value = serde_json::from_slice(&body)
+    let body = body.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&body);
+    let body: Value = serde_json::from_slice(body)
         .map_err(|error| format!("invalid play URL JSON response: {error}"))?;
 
     Ok(json!({
@@ -227,7 +322,7 @@ fn encode_component(value: &str) -> String {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
             encoded.push(char::from(byte));
         } else {
-            encoded.push_str(&format!("%{byte:02X}"));
+            write!(encoded, "%{byte:02X}").expect("writing to a String cannot fail");
         }
     }
     encoded
@@ -244,7 +339,7 @@ fn random_dm_string(min_length: usize, max_length: usize) -> String {
     encoded
 }
 
-fn execute(spec: RequestSpec) -> Result<Value, String> {
+fn execute(spec: RequestSpec) -> Result<HttpResponse, String> {
     let method = Method::from_bytes(spec.method.trim().to_ascii_uppercase().as_bytes())
         .map_err(|e| format!("invalid HTTP method: {e}"))?;
     let mut headers = HeaderMap::new();
@@ -257,51 +352,80 @@ fn execute(spec: RequestSpec) -> Result<Value, String> {
         headers.insert(name, value);
     }
 
-    let mut request = client()?
-        .request(method, &spec.url)
-        .headers(headers)
-        .timeout(Duration::from_millis(spec.timeout_ms.max(1)));
-
-    if let Some(query) = spec.query {
-        request = request.query(&query);
-    }
-    if let Some(body) = spec.body {
-        request = request.json(&body);
-    }
-
+    let http_client = client()?;
+    let retryable_method = method == Method::GET
+        || method == Method::HEAD
+        || method == Method::OPTIONS
+        || method == Method::PUT
+        || method == Method::DELETE;
     let (status, url, headers, bytes) = runtime()?.block_on(async move {
-        let response = request
-            .send()
-            .await
-            .map_err(|e| format!("request failed: {e}"))?;
+        let mut last_error = String::from("request failed");
+        let retry_count = spec.retry_count.min(5);
+        for attempt in 0..=retry_count {
+            let mut request = http_client
+                .request(method.clone(), &spec.url)
+                .headers(headers.clone())
+                .timeout(Duration::from_millis(spec.timeout_ms.max(1)));
+            if let Some(query) = spec.query.as_ref() {
+                request = request.query(query);
+            }
+            if let Some(body) = spec.body.as_ref() {
+                request = request.json(body);
+            }
 
-        let status = response.status().as_u16();
-        let url = response.url().to_string();
-        let headers = response
-            .headers()
-            .iter()
-            .filter_map(|(name, value)| {
-                value
-                    .to_str()
-                    .ok()
-                    .map(|value| (name.to_string(), value.to_owned()))
-            })
-            .collect();
-        let bytes = response
-            .bytes()
-            .await
-            .map_err(|e| format!("failed to read response body: {e}"))?;
+            let response = match request.send().await {
+                Ok(response) => response,
+                Err(error) => {
+                    last_error = format!("request failed: {error}");
+                    if retryable_method
+                        && attempt < retry_count
+                        && (error.is_connect() || error.is_timeout())
+                    {
+                        tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
+                        continue;
+                    }
+                    return Err(last_error);
+                }
+            };
 
-        Ok::<_, String>((status, url, headers, bytes))
+            let status = response.status().as_u16();
+            if retryable_method && is_transient_status(status) && attempt < retry_count {
+                drop(response);
+                tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
+                continue;
+            }
+            let url = response.url().to_string();
+            let response_headers = response
+                .headers()
+                .iter()
+                .filter_map(|(name, value)| {
+                    value
+                        .to_str()
+                        .ok()
+                        .map(|value| (name.to_string(), value.to_owned()))
+                })
+                .collect();
+            let bytes = match read_response_limited(response, MAX_HTTP_RESPONSE_BYTES).await {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    let oversized = error.contains("exceeds the");
+                    last_error = error;
+                    if retryable_method
+                        && attempt < retry_count
+                        && !oversized
+                    {
+                        tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
+                        continue;
+                    }
+                    return Err(last_error);
+                }
+            };
+            return Ok::<_, String>((status, url, response_headers, bytes));
+        }
+        Err(last_error)
     })?;
 
-    Ok(serde_json::to_value(ResponseData {
-        status,
-        url,
-        headers,
-        body_base64: BASE64.encode(bytes),
-    })
-    .expect("response serialization cannot fail"))
+    Ok(HttpResponse { status, url, headers, body: bytes })
 }
 
 /// Select the first free scroll-danmaku track for a new item.
@@ -369,7 +493,13 @@ pub unsafe extern "C" fn pili_http_request(input: *const c_char) -> *mut c_char 
         };
 
         match execute(spec) {
-            Ok(response) => response.to_string(),
+            Ok(response) => serde_json::to_string(&ResponseData {
+                status: response.status,
+                url: response.url,
+                headers: response.headers,
+                body_base64: BASE64.encode(response.body),
+            })
+            .expect("response serialization cannot fail"),
             Err(error) => json!({"error": error}).to_string(),
         }
     }))
@@ -378,6 +508,82 @@ pub unsafe extern "C" fn pili_http_request(input: *const c_char) -> *mut c_char 
     CString::new(result)
         .unwrap_or_else(|_| CString::new("{\"error\":\"invalid response string\"}").unwrap())
         .into_raw()
+}
+
+/// Execute an HTTP request and return a four-byte little-endian metadata size,
+/// JSON metadata, then the unencoded response body. `output_len` receives the
+/// total allocation size; release the result with `pili_http_bytes_free`.
+///
+/// # Safety
+/// `input` must be readable as a NUL-terminated string and `output_len` must
+/// point to writable `usize` storage.
+#[no_mangle]
+pub unsafe extern "C" fn pili_http_request_binary(
+    input: *const c_char,
+    output_len: *mut usize,
+) -> *mut u8 {
+    if output_len.is_null() {
+        return ptr::null_mut();
+    }
+    // SAFETY: output_len is required by the caller contract.
+    unsafe { *output_len = 0 };
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let result = if input.is_null() {
+            Err("request input is null".to_owned())
+        } else {
+            // SAFETY: the C caller supplies a valid NUL-terminated input.
+            let input = unsafe { CStr::from_ptr(input) };
+            input
+                .to_str()
+                .map_err(|error| format!("input is not UTF-8: {error}"))
+                .and_then(|input| {
+                    serde_json::from_str::<RequestSpec>(input)
+                        .map_err(|error| format!("invalid request JSON: {error}"))
+                })
+                .and_then(execute)
+        };
+
+        let (metadata, body) = match result {
+            Ok(response) => (
+                serde_json::to_vec(&HttpResponseMetadata {
+                    status: response.status,
+                    url: &response.url,
+                    headers: &response.headers,
+                })
+                .expect("response metadata serialization cannot fail"),
+                response.body,
+            ),
+            Err(error) => (json!({"error": error}).to_string().into_bytes(), Vec::new()),
+        };
+        let metadata_len = u32::try_from(metadata.len()).ok()?;
+        let total_len = 4usize.checked_add(metadata.len())?.checked_add(body.len())?;
+        let mut output = Vec::with_capacity(total_len);
+        output.extend_from_slice(&metadata_len.to_le_bytes());
+        output.extend_from_slice(&metadata);
+        output.extend_from_slice(&body);
+        let output = output.into_boxed_slice();
+        // SAFETY: output_len was checked non-null at entry.
+        unsafe { *output_len = output.len() };
+        Some(Box::into_raw(output).cast::<u8>())
+    }))
+    .ok()
+    .flatten();
+
+    result.unwrap_or(ptr::null_mut())
+}
+
+/// Release a byte buffer returned by `pili_http_request_binary`.
+///
+/// # Safety
+/// `buffer` and `len` must be the pointer and length returned by that function.
+#[no_mangle]
+pub unsafe extern "C" fn pili_http_bytes_free(buffer: *mut u8, len: usize) {
+    if !buffer.is_null() {
+        // SAFETY: the caller passes the original pointer and allocation length.
+        let slice = ptr::slice_from_raw_parts_mut(buffer, len);
+        drop(unsafe { Box::from_raw(slice) });
+    }
 }
 
 /// Measure files below a directory, optionally excluding one direct child.
@@ -432,13 +638,39 @@ pub unsafe extern "C" fn pili_player_media_process(input: *const c_char) -> *mut
     ffi_json(input, "player media input is null", player_engine::process_json)
 }
 
+/// Build the playback URI and optionally route network media through the Rust proxy.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_media_plan(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "player media input is null", player_engine::plan_json)
+}
+
+/// Calculate playback cache options for on-demand and live streams.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_buffer_options(input: *const c_char) -> *mut c_char {
+    ffi_json(
+        input,
+        "player buffer options input is null",
+        player_engine::process_buffer_options_json,
+    )
+}
+
 /// Apply a playback lifecycle event through the Rust player state machine.
 ///
 /// # Safety
 /// `input` must be null or point to a valid NUL-terminated UTF-8 string.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_state_process(input: *const c_char) -> *mut c_char {
-    ffi_json(input, "player state input is null", player_engine::process_state_json)
+    ffi_json(
+        input,
+        "player state input is null",
+        player_engine::process_managed_state_json,
+    )
 }
 
 /// Apply playback progress policy to a backend position event.
@@ -453,13 +685,31 @@ pub unsafe extern "C" fn pili_player_progress_process(input: *const c_char) -> *
 /// Coordinate playback heartbeat eligibility and reporting progress.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_heartbeat_policy(input: *const c_char) -> *mut c_char {
-    ffi_json(input, "player heartbeat input is null", player_engine::process_heartbeat_json)
+    ffi_json(
+        input,
+        "player heartbeat input is null",
+        player_engine::process_managed_heartbeat_json,
+    )
+}
+
+/// Synchronize Rust's heartbeat checkpoint after a seek or source change.
+#[no_mangle]
+pub unsafe extern "C" fn pili_player_heartbeat_reset(input: *const c_char) -> *mut c_char {
+    ffi_json(
+        input,
+        "player heartbeat reset input is null",
+        player_engine::reset_managed_heartbeat_json,
+    )
 }
 
 /// Decide player instance acquire/release lifecycle transitions.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_lifecycle_process(input: *const c_char) -> *mut c_char {
-    ffi_json(input, "player lifecycle input is null", player_engine::process_player_lifecycle_json)
+    ffi_json(
+        input,
+        "player lifecycle input is null",
+        player_engine::process_managed_player_lifecycle_json,
+    )
 }
 
 /// Resolve repeat behavior after an item completes.

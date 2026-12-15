@@ -32,24 +32,12 @@ pub fn process_json(input: &str) -> Result<serde_json::Value, String> {
         .map_err(|error| format!("audio effect serialization failed: {error}"))
 }
 
-fn smart_eq_filter(strength: f64) -> String {
-    // Use FFmpeg's long-supported equalizer filter here. Some Android
-    // libmpv/FFmpeg builds do not include adynamicequalizer; an unavailable
-    // lavfi filter can invalidate the entire audio filter chain.
+/// A gentle ten-band clarity curve. It is blended with the user's EQ before
+/// filter generation so each frequency gets one predictable filter stage.
+fn smart_eq_gains(strength: f64) -> [f64; 10] {
     let strength = strength.clamp(0.1, 1.0);
-    let bands = [
-        (125, 1.2 * strength),
-        (500, 0.4 * strength),
-        (3000, -0.6 * strength),
-        (8000, 1.0 * strength),
-    ];
-    bands
-        .iter()
-        .map(|(frequency, gain)| {
-            format!("equalizer=f={frequency}:t=q:w=1:g={gain:.2}")
-        })
-        .collect::<Vec<_>>()
-        .join(",")
+    [0.0, 0.0, 1.2, 0.7, 0.2, -0.3, -0.6, -0.2, 1.0, 0.5]
+        .map(|gain| gain * strength)
 }
 
 fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
@@ -63,20 +51,26 @@ fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
         return Err("smart EQ strength must be between 0.1 and 1.0".to_owned());
     }
 
-    let mut filters = Vec::with_capacity(12);
-    for (frequency, raw_gain) in FREQUENCIES.iter().zip(spec.gains.iter()) {
+    let smart_gains = if spec.smart_enabled {
+        smart_eq_gains(spec.smart_strength)
+    } else {
+        [0.0; 10]
+    };
+    let mut filters = Vec::with_capacity(11);
+    for ((frequency, raw_gain), smart_gain) in FREQUENCIES
+        .iter()
+        .zip(spec.gains.iter())
+        .zip(smart_gains)
+    {
         if !raw_gain.is_finite() {
             return Err("EQ gains must be finite numbers".to_owned());
         }
-        let gain = raw_gain.clamp(-12.0, 12.0);
-        if gain.abs() < 0.5 {
+        let gain = (raw_gain + smart_gain).clamp(-12.0, 12.0);
+        let threshold = if spec.smart_enabled { 0.05 } else { 0.5 };
+        if gain.abs() < threshold {
             continue;
         }
         filters.push(format!("equalizer=f={frequency}:t=q:w=1:g={gain:.1}"));
-    }
-
-    if spec.smart_enabled {
-        filters.push(smart_eq_filter(spec.smart_strength));
     }
 
     let limiter_gain = if spec.volume > 1.0 {
@@ -145,11 +139,11 @@ mod tests {
 
     #[test]
     fn smart_strength_changes_profile_gain() {
-        let low = smart_eq_filter(0.1);
-        let high = smart_eq_filter(1.0);
+        let low = smart_eq_gains(0.1);
+        let high = smart_eq_gains(1.0);
         assert_ne!(low, high);
-        assert!(high.contains("g=1.20"));
-        assert!(low.contains("g=0.12"));
+        assert_eq!(high[2], 1.2);
+        assert!((low[2] - 0.12).abs() < f64::EPSILON);
     }
 
     #[test]

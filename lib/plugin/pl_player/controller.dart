@@ -698,7 +698,6 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     final instance = (_instance ??= PlPlayerController._())..isLive = isLive;
     final lifecycle = RustHttpEngine.processPlayerLifecycle(
       event: 'acquire',
-      playerCount: instance._playerCount,
     );
     instance._playerCount =
         (lifecycle?['player_count'] as int?) ?? (instance._playerCount + 1);
@@ -742,6 +741,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       _processing = true;
       _retryTimer?.cancel();
       _retryTimer = null;
+      RustHttpEngine.resetPlayerHeartbeat(0);
       this.isLive = isLive;
       _videoType = videoType ?? VideoType.ugc;
       this.width = width;
@@ -903,8 +903,13 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     return player;
   }
 
-  late final buffer = Pref.initBuffer(_playbackSpeed.value);
-  late final liveBuffer = Pref.initLiveBuffer();
+  Map<String, String> get buffer => Pref.initBuffer(
+    playbackSpeed: _playbackSpeed.value,
+    audioOnly: onlyPlayAudio.value,
+  );
+  Map<String, String> get liveBuffer => Pref.initLiveBuffer(
+    audioOnly: onlyPlayAudio.value,
+  );
 
   // 配置播放器
   Future<void> _createVideoController(
@@ -986,6 +991,24 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   }) {
     var video = request.dataSource.videoSource;
     var audio = request.dataSource.audioSource;
+    final rustPlan = RustHttpEngine.planPlayerMedia(
+      video: video,
+      audio: audio,
+      onlyPlayAudio: request.onlyPlayAudio,
+      useProxy: useProxy,
+      isLive: request.isLive,
+      headers: _mediaHeaders,
+    );
+    final plannedUri = rustPlan?['uri'];
+    if (plannedUri is String) {
+      return Media(
+        plannedUri,
+        start: start,
+        extras: request.extras.isEmpty ? null : request.extras,
+      );
+    }
+
+    // Compatibility path for older native libraries without the Rust planner.
     if (useProxy && !request.isLive && !PlaybackMedia.isHls(video)) {
       final hasAudio = audio != null && audio.isNotEmpty;
       if (!request.onlyPlayAudio || !hasAudio) {
@@ -1015,7 +1038,6 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         video: video,
         audio: audio,
         onlyPlayAudio: request.onlyPlayAudio,
-        isFileSource: request.isFileSource,
       ),
       start: start,
       extras: request.extras.isEmpty ? null : request.extras,
@@ -1160,7 +1182,6 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   /// The Dart fallback preserves behavior when the native library is absent.
   void _transitionPlayerStatus(String event) {
     final next = RustHttpEngine.processPlayerState(
-      currentStatus: playerStatus.name,
       event: event,
     );
     playerStatus = switch (next) {
@@ -1368,6 +1389,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     if (_playerCount == 0) return;
 
     _heartDuration = position.inSeconds;
+    RustHttpEngine.resetPlayerHeartbeat(_heartDuration);
 
     danmakuController?.clear();
     try {
@@ -1385,7 +1407,10 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     if (speed == _videoPlayerController?.state.rate) return;
 
     await _videoPlayerController?.setRate(speed);
-    if (!isLive) _playbackSpeed.value = speed;
+    if (!isLive) {
+      _playbackSpeed.value = speed;
+      _applyPlaybackSpeedBuffer(speed);
+    }
     _updatePlaybackState();
     if (danmakuController != null) {
       try {
@@ -1396,6 +1421,24 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           ),
         );
       } catch (_) {}
+    }
+  }
+
+  void _applyPlaybackSpeedBuffer(double speed) {
+    final player = _videoPlayerController;
+    if (player == null) return;
+    final options = Pref.initBuffer(
+      playbackSpeed: speed,
+      audioOnly: onlyPlayAudio.value,
+    );
+    for (final key in const ['cache-secs', 'demuxer-hysteresis-secs']) {
+      final value = options[key];
+      if (value == null) continue;
+      try {
+        player.setProperty(key, value);
+      } on Object {
+        // Some mpv builds reject changing cache options during playback.
+      }
     }
   }
 
@@ -1758,7 +1801,6 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         (durationInMilliseconds - positionInMilliseconds) <= 1000;
     final policy = RustHttpEngine.processPlayerHeartbeat(
       progress: progress,
-      previousProgress: _heartDuration,
       event: event,
       isLive: isLive,
       enabled: enableHeart,
@@ -1862,7 +1904,6 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     cancelLongPressTimer();
     final lifecycle = RustHttpEngine.processPlayerLifecycle(
       event: 'release',
-      playerCount: _playerCount,
       forceClose: _isCloseAll,
     );
     if (lifecycle != null) {

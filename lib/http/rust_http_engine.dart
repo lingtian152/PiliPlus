@@ -8,12 +8,22 @@ import 'package:ffi/ffi.dart';
 
 typedef _RequestNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _RequestDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _RequestBinaryNative = Pointer<Uint8> Function(
+  Pointer<Utf8>,
+  Pointer<IntPtr>,
+);
+typedef _RequestBinaryDart = Pointer<Uint8> Function(
+  Pointer<Utf8>,
+  Pointer<IntPtr>,
+);
 typedef _InitializeNative = Int32 Function();
 typedef _InitializeDart = int Function();
 typedef _VideoUrlNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _VideoUrlDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _FreeNative = Void Function(Pointer<Utf8>);
 typedef _FreeDart = void Function(Pointer<Utf8>);
+typedef _BytesFreeNative = Void Function(Pointer<Uint8>, IntPtr);
+typedef _BytesFreeDart = void Function(Pointer<Uint8>, int);
 typedef _ProxyStartNative = Pointer<Utf8> Function();
 typedef _ProxyStartDart = Pointer<Utf8> Function();
 typedef _ProxyStopNative = Void Function();
@@ -97,6 +107,9 @@ abstract final class RustHttpEngine {
   static DynamicLibrary? _library;
   static _InitializeDart? _initialize;
   static _RequestDart? _request;
+  static _RequestBinaryDart? _requestBinary;
+  static _BytesFreeDart? _bytesFree;
+  static bool _binaryLookupAttempted = false;
   static _VideoUrlDart? _videoUrl;
   static _FreeDart? _free;
   static _ProxyStartDart? _proxyStart;
@@ -104,10 +117,13 @@ abstract final class RustHttpEngine {
   static _DanmakuSelectDart? _danmakuSelect;
   static _AudioEffectDart? _audioEffectProcess;
   static _PlayerMediaDart? _playerMediaProcess;
+  static _PlayerMediaDart? _playerMediaPlan;
+  static _PlayerMediaDart? _playerBufferOptions;
   static _PlayerStateDart? _playerStateProcess;
   static _PlayerErrorPolicyDart? _playerErrorPolicy;
   static _PlayerProgressDart? _playerProgressProcess;
   static _PlayerHeartbeatDart? _playerHeartbeatPolicy;
+  static _PlayerHeartbeatDart? _playerHeartbeatReset;
   static _PlayerQueueDart? _playerQueueCompletion;
   static _PlayerLifecycleDart? _playerLifecycleProcess;
   static _CacheOperationDart? _cacheMeasure;
@@ -307,6 +323,52 @@ abstract final class RustHttpEngine {
     final (request, free) = _bindings();
     final input = jsonEncode(spec).toNativeUtf8(allocator: calloc);
     try {
+      final binaryRequest = _requestBinary;
+      final bytesFree = _bytesFree;
+      if (binaryRequest != null && bytesFree != null) {
+        final outputLength = calloc<IntPtr>();
+        try {
+          final output = binaryRequest(input, outputLength);
+          final length = outputLength.value;
+          if (output == nullptr) {
+            throw StateError('Rust HTTP engine returned a null response');
+          }
+          try {
+            if (length < 4) throw const FormatException('Invalid binary HTTP response');
+            final bytes = output.asTypedList(length);
+            final metadataLength = ByteData.sublistView(bytes, 0, 4)
+                .getUint32(0, Endian.little);
+            if (metadataLength > length - 4) {
+              throw const FormatException('Invalid HTTP response metadata length');
+            }
+            final metadata = jsonDecode(
+              utf8.decode(bytes.sublist(4, 4 + metadataLength)),
+            );
+            if (metadata is! Map<String, dynamic>) {
+              throw const FormatException('Invalid Rust HTTP response metadata');
+            }
+            final error = metadata['error'];
+            if (error != null) throw StateError(error.toString());
+            final headers = (metadata['headers'] as Map?)?.map(
+                  (key, value) => MapEntry(key.toString(), value.toString()),
+                ) ??
+                const <String, String>{};
+            final ownedBytes = Uint8List.fromList(bytes);
+            final bodyOffset = 4 + metadataLength;
+            return RustHttpResponse(
+              statusCode: metadata['status'] as int,
+              url: metadata['url'] as String,
+              headers: Map<String, String>.unmodifiable(headers),
+              bodyBytes: Uint8List.sublistView(ownedBytes, bodyOffset),
+            );
+          } finally {
+            bytesFree(output, length);
+          }
+        } finally {
+          calloc.free(outputLength);
+        }
+      }
+
       final output = request(input);
       if (output == nullptr) {
         throw StateError('Rust HTTP engine returned a null response');
@@ -434,7 +496,6 @@ abstract final class RustHttpEngine {
   ///
   /// Returns the next status, or null when the native engine is unavailable.
   static String? processPlayerState({
-    required String currentStatus,
     required String event,
   }) {
     try {
@@ -447,7 +508,6 @@ abstract final class RustHttpEngine {
         'pili_http_string_free',
       );
       final input = jsonEncode({
-        'status': currentStatus,
         'event': event,
       }).toNativeUtf8(allocator: calloc);
       try {
@@ -537,7 +597,8 @@ abstract final class RustHttpEngine {
         'previous_seconds': previousSeconds,
         'position_milliseconds': positionMilliseconds,
         'is_playing': isPlaying,
-      }).toNativeUtf8(allocator: calloc);      try {
+      }).toNativeUtf8(allocator: calloc);
+      try {
         final output = process(input);
         if (output == nullptr) return null;
         try {
@@ -560,7 +621,6 @@ abstract final class RustHttpEngine {
   /// Applies Rust heartbeat eligibility and throttling policy.
   static Map<String, Object?>? processPlayerHeartbeat({
     required int progress,
-    required int previousProgress,
     required String event,
     required bool isLive,
     required bool enabled,
@@ -580,7 +640,6 @@ abstract final class RustHttpEngine {
       );
       final input = jsonEncode({
         'progress': progress,
-        'previous_progress': previousProgress,
         'event': event,
         'is_live': isLive,
         'enabled': enabled,
@@ -609,10 +668,40 @@ abstract final class RustHttpEngine {
     }
   }
 
+  /// Resets Rust's heartbeat checkpoint after a seek or media change.
+  static bool resetPlayerHeartbeat(int progress) {
+    try {
+      final library = _library ??= _openLibrary();
+      final process = _playerHeartbeatReset ??= library
+          .lookupFunction<_PlayerHeartbeatNative, _PlayerHeartbeatDart>(
+            'pili_player_heartbeat_reset',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({'progress': progress}).toNativeUtf8(
+        allocator: calloc,
+      );
+      try {
+        final output = process(input);
+        if (output == nullptr) return false;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          return decoded is Map<String, dynamic> && decoded['error'] == null;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return false;
+    }
+  }
+
   /// Applies Rust player instance acquire/release lifecycle policy.
   static Map<String, Object?>? processPlayerLifecycle({
     required String event,
-    required int playerCount,
     bool forceClose = false,
   }) {
     try {
@@ -626,7 +715,6 @@ abstract final class RustHttpEngine {
       );
       final input = jsonEncode({
         'event': event,
-        'player_count': playerCount,
         'force_close': forceClose,
       }).toNativeUtf8(allocator: calloc);
       try {
@@ -690,7 +778,6 @@ abstract final class RustHttpEngine {
     required String video,
     String? audio,
     required bool onlyPlayAudio,
-    required bool isFileSource,
   }) {
     try {
       final library = _library ??= _openLibrary();
@@ -705,7 +792,6 @@ abstract final class RustHttpEngine {
         'video': video,
         'audio': audio,
         'only_play_audio': onlyPlayAudio,
-        'is_file_source': isFileSource,
       }).toNativeUtf8(allocator: calloc);
       try {
         final output = process(input);
@@ -716,6 +802,103 @@ abstract final class RustHttpEngine {
             return null;
           }
           return decoded;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Plans the media URI and proxy routing through the Rust playback engine.
+  ///
+  /// Returns null when the native library does not export the planner; callers
+  /// can then use the existing Dart compatibility path.
+  static Map<String, Object?>? planPlayerMedia({
+    required String video,
+    String? audio,
+    required bool onlyPlayAudio,
+    required bool useProxy,
+    required bool isLive,
+    Map<String, String> headers = const {},
+  }) {
+    try {
+      final library = _library ??= _openLibrary();
+      final process = _playerMediaPlan ??= library
+          .lookupFunction<_PlayerMediaNative, _PlayerMediaDart>(
+            'pili_player_media_plan',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({
+        'video': video,
+        'audio': audio,
+        'only_play_audio': onlyPlayAudio,
+        'use_proxy': useProxy,
+        'is_live': isLive,
+        'headers': headers,
+      }).toNativeUtf8(allocator: calloc);
+      try {
+        final output = process(input);
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          return decoded;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Calculates mpv cache options using the Rust playback engine.
+  static Map<String, String>? processPlayerBufferOptions({
+    required double bufferSizeMb,
+    required double bufferSeconds,
+    double playbackSpeed = 1,
+    bool isLive = false,
+    bool audioOnly = false,
+    double liveBufferSizeMb = 0,
+    double liveBufferSeconds = 0,
+  }) {
+    try {
+      final library = _library ??= _openLibrary();
+      final process = _playerBufferOptions ??= library
+          .lookupFunction<_PlayerMediaNative, _PlayerMediaDart>(
+            'pili_player_buffer_options',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({
+        'buffer_size_mb': bufferSizeMb,
+        'buffer_secs': bufferSeconds,
+        'playback_speed': playbackSpeed,
+        'is_live': isLive,
+        'audio_only': audioOnly,
+        'live_buffer_size_mb': liveBufferSizeMb,
+        'live_buffer_secs': liveBufferSeconds,
+      }).toNativeUtf8(allocator: calloc);
+      try {
+        final output = process(input);
+        if (output == nullptr) return null;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
+            return null;
+          }
+          return decoded.map((key, value) => MapEntry(key, value.toString()));
         } finally {
           free(output);
         }
@@ -781,6 +964,21 @@ abstract final class RustHttpEngine {
     _request = library.lookupFunction<_RequestNative, _RequestDart>(
       'pili_http_request',
     );
+    if (!_binaryLookupAttempted) {
+      _binaryLookupAttempted = true;
+      try {
+        _requestBinary = library.lookupFunction<
+          _RequestBinaryNative,
+          _RequestBinaryDart
+        >('pili_http_request_binary');
+        _bytesFree = library.lookupFunction<_BytesFreeNative, _BytesFreeDart>(
+          'pili_http_bytes_free',
+        );
+      } on Object {
+        _requestBinary = null;
+        _bytesFree = null;
+      }
+    }
     _videoUrl = library.lookupFunction<_VideoUrlNative, _VideoUrlDart>(
       'pili_http_video_url',
     );

@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recogniz
     show deviceTouchSlop;
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/http/constants.dart';
+import 'package:PiliPlus/http/rust_http_engine.dart';
 import 'package:PiliPlus/models/common/bar_hide_type.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamic_badge_mode.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
@@ -854,30 +855,71 @@ abstract final class Pref {
   static double get liveBufferSec =>
       _setting.get(SettingBoxKey.liveBufferSec, defaultValue: 0.0);
 
-  static Map<String, String> initBuffer([double playbackSpeed = 1.0]) {
-    final bufSec = Pref.bufferSec * playbackSpeed;
-    final bufSiz = (Pref.bufferSize * 0x100000).toStringAsFixed(0);
+  static Map<String, String> initBuffer({
+    double playbackSpeed = 1.0,
+    bool audioOnly = false,
+  }) {
+    final rustOptions = RustHttpEngine.processPlayerBufferOptions(
+      bufferSizeMb: bufferSize,
+      bufferSeconds: bufferSec,
+      playbackSpeed: playbackSpeed,
+      audioOnly: audioOnly,
+    );
+    if (rustOptions != null) return rustOptions;
+
+    final safeSize = bufferSize.isFinite && bufferSize > 0
+        ? bufferSize.clamp(1.0, audioOnly ? 16.0 : 256.0)
+        : 4.0;
+    final safeSpeed = playbackSpeed.isFinite && playbackSpeed > 0
+        ? playbackSpeed.clamp(0.25, 4.0)
+        : 1.0;
+    final safeSeconds = bufferSec.isFinite && bufferSec >= 0
+        ? bufferSec.clamp(0.0, 600.0)
+        : 16.0;
+    final bufSec = (safeSeconds * safeSpeed).clamp(0.0, 600.0);
+    final bufSiz = (safeSize * 0x100000).round().toString();
     return {
       'cache': 'yes',
       'cache-secs': bufSec.toStringAsFixed(3),
       'demuxer-hysteresis-secs': (bufSec / 1.5).toStringAsFixed(3),
       'demuxer-max-bytes': bufSiz,
-      'demuxer-max-back-bytes': bufSiz,
+      'demuxer-max-back-bytes': audioOnly
+          ? (safeSize * 0x100000 / 4).round().toString()
+          : bufSiz,
     };
   }
 
-  static Map<String, String> initLiveBuffer() {
+  static Map<String, String> initLiveBuffer({bool audioOnly = false}) {
     final liveBufMb = liveBufferSize;
-    final effectiveSizeMb = liveBufMb > 0 ? liveBufMb : bufferSize * 2;
+    final rustOptions = RustHttpEngine.processPlayerBufferOptions(
+      bufferSizeMb: bufferSize,
+      bufferSeconds: bufferSec,
+      isLive: true,
+      audioOnly: audioOnly,
+      liveBufferSizeMb: liveBufMb,
+      liveBufferSeconds: liveBufferSec,
+    );
+    if (rustOptions != null) return rustOptions;
+
+    final maxSizeMb = audioOnly ? 16.0 : 512.0;
+    final baseSizeMb = bufferSize.isFinite && bufferSize > 0
+        ? bufferSize.clamp(1.0, audioOnly ? 16.0 : 256.0)
+        : 4.0;
+    final effectiveSizeMb = (liveBufMb.isFinite && liveBufMb > 0
+            ? liveBufMb
+            : baseSizeMb * 2)
+        .clamp(1.0, maxSizeMb);
     final buffer = {
       'cache': 'yes',
-      'demuxer-max-bytes': (effectiveSizeMb * 0x100000).toStringAsFixed(0),
+      'demuxer-max-bytes': (effectiveSizeMb * 0x100000).round().toString(),
       'demuxer-max-back-bytes': '0',
     };
-    final sec = Pref.liveBufferSec;
-    if (sec > 0) {
-      buffer['cache-secs'] = sec.toStringAsFixed(3);
-      buffer['demuxer-hysteresis-secs'] = (sec / 1.5).toStringAsFixed(3);
+    final sec = liveBufferSec;
+    if (sec.isFinite && sec > 0) {
+      final safeSeconds = sec.clamp(0.0, 600.0);
+      buffer['cache-secs'] = safeSeconds.toStringAsFixed(3);
+      buffer['demuxer-hysteresis-secs'] =
+          (safeSeconds / 1.5).toStringAsFixed(3);
     }
     return buffer;
   }

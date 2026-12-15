@@ -19,25 +19,31 @@ fn same_path(left: &Path, right: &Path) -> bool {
 }
 
 fn walk(path: &Path, excluded: Option<&Path>, total: &mut u64) -> Result<(), String> {
-    let entries = fs::read_dir(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-    for entry in entries {
-        let entry = entry.map_err(|e| format!("cannot read directory entry: {e}"))?;
-        let child = entry.path();
-        if excluded.is_some_and(|excluded| same_path(&child, excluded)) {
-            continue;
-        }
-        let kind = entry
-            .file_type()
-            .map_err(|e| format!("cannot inspect {}: {e}", child.display()))?;
-        if kind.is_dir() {
-            walk(&child, None, total)?;
-        } else if kind.is_file() {
-            *total = total.saturating_add(
-                entry
-                    .metadata()
-                    .map_err(|e| format!("cannot inspect {}: {e}", child.display()))?
-                    .len(),
-            );
+    let mut pending = vec![path.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        let entries = fs::read_dir(&directory)
+            .map_err(|e| format!("cannot read {}: {e}", directory.display()))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| format!("cannot read directory entry: {e}"))?;
+            let child = entry.path();
+            if directory == path
+                && excluded.is_some_and(|excluded| same_path(&child, excluded))
+            {
+                continue;
+            }
+            let kind = entry
+                .file_type()
+                .map_err(|e| format!("cannot inspect {}: {e}", child.display()))?;
+            if kind.is_dir() {
+                pending.push(child);
+            } else if kind.is_file() {
+                *total = total.saturating_add(
+                    entry
+                        .metadata()
+                        .map_err(|e| format!("cannot inspect {}: {e}", child.display()))?
+                        .len(),
+                );
+            }
         }
     }
     Ok(())

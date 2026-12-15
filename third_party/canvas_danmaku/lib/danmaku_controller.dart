@@ -1,3 +1,4 @@
+import 'package:canvas_danmaku/danmaku_manager.dart';
 import 'package:canvas_danmaku/models/danmaku_content_item.dart';
 import 'package:canvas_danmaku/models/danmaku_item.dart';
 import 'package:canvas_danmaku/models/danmaku_option.dart';
@@ -11,19 +12,24 @@ class DanmakuController<T> {
   final VoidCallback clear;
   final ValueGetter<DanmakuOption> getOption;
   final ValueGetter<bool> isRunning;
-  final Iterable<(double, DanmakuItem<T>)> Function(Offset) findDanmaku;
-  final (double, DanmakuItem<T>)? Function(Offset) findSingleDanmaku;
-  final ValueGetter<int> getTrackCount;
+  final DanmakuManager<T> manager;
+  final ValueGetter<double> getTrackHeight;
 
-  final List<List<DanmakuItem<T>>> scrollDanmaku;
-  final List<DanmakuItem<T>?> staticDanmaku;
-  final List<DanmakuItem<T>> specialDanmaku;
+  Iterable<(double, DanmakuItem<T>)> findDanmaku(Offset position) =>
+      manager.findDanmaku(position, getTrackHeight());
+
+  (double, DanmakuItem<T>)? findSingleDanmaku(Offset position) =>
+      manager.findSingleDanmaku(position, getTrackHeight());
+
+  List<List<DanmakuItem<T>>> get scrollDanmaku => manager.scrollDanmaku;
+  List<DanmakuItem<T>?> get staticDanmaku => manager.staticDanmaku.value;
+  List<DanmakuItem<T>> get specialDanmaku => manager.specialDanmaku;
 
   DanmakuOption get option => getOption();
 
   bool get running => isRunning();
 
-  int get trackCount => getTrackCount();
+  int get trackCount => manager.trackCount;
 
   DanmakuController({
     required this.addDanmaku,
@@ -33,11 +39,7 @@ class DanmakuController<T> {
     required this.clear,
     required this.getOption,
     required this.isRunning,
-    required this.findDanmaku,
-    required this.findSingleDanmaku,
-    required this.getTrackCount,
-    required this.scrollDanmaku,
-    required this.staticDanmaku,
-    required this.specialDanmaku,
+    required this.manager,
+    required this.getTrackHeight,
   });
 }

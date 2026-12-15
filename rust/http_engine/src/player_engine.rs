@@ -1,4 +1,33 @@
+use std::{
+    collections::BTreeMap,
+    sync::Mutex,
+};
+
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
+
+/// Owns the native player reference count. Flutter mirrors the returned count
+/// for UI and platform lifecycle checks, while Rust decides when the shared
+/// player instance has reached its final release.
+struct PlayerManager {
+    player_count: u32,
+    status: String,
+    heart_duration: i64,
+}
+
+impl Default for PlayerManager {
+    fn default() -> Self {
+        Self {
+            player_count: 0,
+            status: default_status(),
+            heart_duration: 0,
+        }
+    }
+}
+
+static PLAYER_MANAGER: Lazy<Mutex<PlayerManager>> =
+    Lazy::new(|| Mutex::new(PlayerManager::default()));
 
 #[derive(Debug, Deserialize)]
 pub struct PlaybackMediaSpec {
@@ -8,7 +37,11 @@ pub struct PlaybackMediaSpec {
     #[serde(default)]
     only_play_audio: bool,
     #[serde(default)]
-    is_file_source: bool,
+    use_proxy: bool,
+    #[serde(default)]
+    is_live: bool,
+    #[serde(default)]
+    headers: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -18,77 +51,277 @@ pub struct PlaybackMediaResult {
 }
 
 fn is_hls(url: &str) -> bool {
-    let lower = url.to_ascii_lowercase();
-    let path_or_query = lower.split('#').next().unwrap_or(&lower);
-    let path = path_or_query.split('?').next().unwrap_or(path_or_query);
-    path.ends_with(".m3u8")
-        || path_or_query
-            .split_once('?')
-            .is_some_and(|(_, query)| query.contains(".m3u8"))
+    let clean_url = url.split('#').next().unwrap_or(url);
+    let lower = clean_url.to_ascii_lowercase().replace("%2e", ".");
+    let path = lower.split('?').next().unwrap_or(&lower);
+    if path.ends_with(".m3u8") {
+        return true;
+    }
+
+    reqwest::Url::parse(clean_url)
+        .ok()
+        .and_then(|parsed| {
+            parsed.query().map(|query| {
+                parsed
+                    .query_pairs()
+                    .any(|(key, value)| format!("{key}={value}").to_ascii_lowercase().contains(".m3u8"))
+                    || query.to_ascii_lowercase().contains("%2em3u8")
+            })
+        })
+        .unwrap_or_else(|| lower.contains(".m3u8"))
 }
 
-fn combine(spec: PlaybackMediaSpec) -> PlaybackMediaResult {
-    let uri = match spec.audio.as_deref() {
+/// Normalize HTTP URLs for mpv, which is stricter than browsers about raw
+/// spaces, Unicode path characters and malformed escape sequences. Local file
+/// paths stay untouched.
+fn normalize_media_url(value: &str) -> String {
+    let value = value.trim();
+    let lower = value.to_ascii_lowercase();
+    if !lower.starts_with("http://") && !lower.starts_with("https://") {
+        return value.to_owned();
+    }
+
+    match reqwest::Url::parse(value) {
+        Ok(url) if matches!(url.scheme(), "http" | "https") && url.host_str().is_some() => {
+            url.to_string()
+        }
+        _ => value.to_owned(),
+    }
+}
+
+#[derive(Clone, Debug)]
+struct ProxyEndpoint {
+    port: u16,
+    token: String,
+}
+
+fn proxy_url(
+    url: &str,
+    headers: &BTreeMap<String, String>,
+    endpoint: &ProxyEndpoint,
+) -> Result<String, String> {
+    let headers_json = serde_json::to_vec(headers)
+        .map_err(|error| format!("failed to serialize media headers: {error}"))?;
+    let encoded_headers = BASE64.encode(headers_json);
+    let mut proxy = reqwest::Url::parse(&format!(
+        "http://127.0.0.1:{}/stream/{}",
+        endpoint.port, endpoint.token
+    ))
+    .map_err(|error| format!("invalid loopback proxy endpoint: {error}"))?;
+    proxy
+        .query_pairs_mut()
+        .append_pair("url", url)
+        .append_pair("headers", &encoded_headers);
+    Ok(proxy.to_string())
+}
+
+fn combine(
+    spec: PlaybackMediaSpec,
+    endpoint: Option<&ProxyEndpoint>,
+) -> Result<PlaybackMediaResult, String> {
+    let video_source = normalize_media_url(&spec.video);
+    let audio_source = spec.audio.map(|audio| normalize_media_url(&audio));
+    let should_proxy = spec.use_proxy && !spec.is_live && !is_hls(&video_source);
+    let (video, audio) = if should_proxy {
+        let endpoint = endpoint.ok_or_else(|| "Rust streaming proxy is unavailable".to_owned())?;
+        let has_audio = audio_source.as_deref().is_some_and(|audio| !audio.is_empty());
+        let video = if !spec.only_play_audio || !has_audio {
+            proxy_url(&video_source, &spec.headers, endpoint)?
+        } else {
+            video_source
+        };
+        let audio = match audio_source.filter(|audio| !audio.is_empty()) {
+            Some(audio) => Some(proxy_url(&audio, &spec.headers, endpoint)?),
+            None => None,
+        };
+        (video, audio)
+    } else {
+        (video_source, audio_source)
+    };
+
+    let uri = match audio.as_deref() {
         Some(audio) if !audio.is_empty() && spec.only_play_audio => audio.to_owned(),
         Some(audio) if !audio.is_empty() => {
             // mpv EDL length prefixes count UTF-8 bytes, not UTF-16 code units.
-            let video_len = spec.video.len();
+            let video_len = video.len();
             let audio_len = audio.len();
             format!(
                 "edl://!no_chapters;%{video_len}%{};!new_stream;!no_chapters;%{audio_len}%{audio}",
-                spec.video
+                video
             )
         }
-        _ => spec.video,
+        _ => video,
     };
     let hls = is_hls(&uri);
-    PlaybackMediaResult { uri, is_hls: hls }
+    Ok(PlaybackMediaResult { uri, is_hls: hls })
 }
 
 pub fn process_json(input: &str) -> Result<serde_json::Value, String> {
     let spec: PlaybackMediaSpec = serde_json::from_str(input)
         .map_err(|error| format!("invalid playback media JSON: {error}"))?;
-    let result = combine(spec);
+    let result = combine(spec, None)?;
     serde_json::to_value(result)
         .map_err(|error| format!("playback media serialization failed: {error}"))
+}
+
+/// Build a media URI and apply the optional loopback proxy route in Rust.
+pub fn plan_json(input: &str) -> Result<serde_json::Value, String> {
+    let spec: PlaybackMediaSpec = serde_json::from_str(input)
+        .map_err(|error| format!("invalid playback media JSON: {error}"))?;
+    let should_proxy = spec.use_proxy && !spec.is_live && !is_hls(&spec.video);
+    let endpoint = if should_proxy {
+        let runtime = super::runtime()?;
+        let endpoint = runtime
+            .block_on(super::stream_proxy::start())
+            .map_err(|error| format!("failed to start Rust streaming proxy: {error}"))?;
+        Some(ProxyEndpoint {
+            port: endpoint.port,
+            token: endpoint.token,
+        })
+    } else {
+        None
+    };
+    let result = combine(spec, endpoint.as_ref())?;
+    serde_json::to_value(result)
+        .map_err(|error| format!("playback media serialization failed: {error}"))
+}
+
+#[derive(Debug, Deserialize)]
+struct BufferOptionsSpec {
+    #[serde(default)]
+    is_live: bool,
+    #[serde(default)]
+    audio_only: bool,
+    buffer_size_mb: f64,
+    buffer_secs: f64,
+    #[serde(default = "default_playback_speed")]
+    playback_speed: f64,
+    #[serde(default)]
+    live_buffer_size_mb: f64,
+    #[serde(default)]
+    live_buffer_secs: f64,
+}
+
+fn default_playback_speed() -> f64 {
+    1.0
+}
+
+/// Calculate the mpv demuxer cache options for on-demand and live media.
+pub fn process_buffer_options_json(input: &str) -> Result<serde_json::Value, String> {
+    let spec: BufferOptionsSpec = serde_json::from_str(input)
+        .map_err(|error| format!("invalid player buffer options JSON: {error}"))?;
+    let max_size_mb = if spec.audio_only { 16.0 } else { 256.0 };
+    let buffer_size_mb = bounded_size_mb(spec.buffer_size_mb, 4.0, max_size_mb);
+    let playback_speed = if spec.playback_speed.is_finite() && spec.playback_speed > 0.0 {
+        spec.playback_speed.clamp(0.25, 4.0)
+    } else {
+        1.0
+    };
+    let mut options = BTreeMap::from([
+        ("cache".to_owned(), "yes".to_owned()),
+        ("demuxer-max-back-bytes".to_owned(), "0".to_owned()),
+    ]);
+
+    if spec.is_live {
+        let max_live_size_mb = if spec.audio_only { 16.0 } else { 512.0 };
+        let requested_live_size = if spec.live_buffer_size_mb.is_finite()
+            && spec.live_buffer_size_mb > 0.0
+        {
+            spec.live_buffer_size_mb
+        } else {
+            buffer_size_mb * 2.0
+        };
+        let size_mb = bounded_size_mb(
+            requested_live_size,
+            (buffer_size_mb * 2.0).min(max_live_size_mb),
+            max_live_size_mb,
+        );
+        options.insert(
+            "demuxer-max-bytes".to_owned(),
+            mb_to_bytes(size_mb),
+        );
+        if spec.live_buffer_secs.is_finite() && spec.live_buffer_secs > 0.0 {
+            options.insert(
+                "cache-secs".to_owned(),
+                format!("{:.3}", spec.live_buffer_secs.min(600.0)),
+            );
+            options.insert(
+                "demuxer-hysteresis-secs".to_owned(),
+                format!("{:.3}", (spec.live_buffer_secs.min(600.0)) / 1.5),
+            );
+        }
+    } else {
+        let buffer_seconds = if spec.buffer_secs.is_finite() && spec.buffer_secs >= 0.0 {
+            spec.buffer_secs.min(600.0)
+        } else {
+            16.0
+        };
+        let seconds = (buffer_seconds * playback_speed).min(600.0);
+        let size_bytes = mb_to_bytes(buffer_size_mb);
+        options.insert("cache-secs".to_owned(), format!("{seconds:.3}"));
+        options.insert(
+            "demuxer-hysteresis-secs".to_owned(),
+            format!("{:.3}", seconds / 1.5),
+        );
+        options.insert("demuxer-max-bytes".to_owned(), size_bytes.clone());
+        let back_bytes = if spec.audio_only {
+            ((buffer_size_mb * 1_048_576.0 / 4.0).round() as u64).to_string()
+        } else {
+            size_bytes.clone()
+        };
+        options.insert("demuxer-max-back-bytes".to_owned(), back_bytes);
+    }
+
+    serde_json::to_value(options)
+        .map_err(|error| format!("player buffer options serialization failed: {error}"))
+}
+
+fn bounded_size_mb(value: f64, default: f64, maximum: f64) -> f64 {
+    if value.is_finite() && value > 0.0 {
+        value.clamp(1.0, maximum)
+    } else {
+        default.clamp(1.0, maximum)
+    }
+}
+
+fn mb_to_bytes(size_mb: f64) -> String {
+    ((size_mb * 1_048_576.0).round() as u64).to_string()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn media_spec(video: &str, audio: Option<&str>) -> PlaybackMediaSpec {
+        PlaybackMediaSpec {
+            video: video.into(),
+            audio: audio.map(str::to_owned),
+            only_play_audio: false,
+            use_proxy: false,
+            is_live: false,
+            headers: BTreeMap::new(),
+        }
+    }
+
     #[test]
     fn returns_video_when_audio_is_missing() {
-        let result = combine(PlaybackMediaSpec {
-            video: "https://cdn.example/video.m3u8".into(),
-            audio: None,
-            only_play_audio: false,
-            is_file_source: false,
-        });
+        let result = combine(media_spec("https://cdn.example/video.m3u8", None), None).unwrap();
         assert_eq!(result.uri, "https://cdn.example/video.m3u8");
         assert!(result.is_hls);
     }
 
     #[test]
     fn audio_only_uses_audio_url() {
-        let result = combine(PlaybackMediaSpec {
-            video: "video".into(),
-            audio: Some("https://cdn.example/audio.m4a".into()),
-            only_play_audio: true,
-            is_file_source: false,
-        });
+        let mut spec = media_spec("video", Some("https://cdn.example/audio.m4a"));
+        spec.only_play_audio = true;
+        let result = combine(spec, None).unwrap();
         assert_eq!(result.uri, "https://cdn.example/audio.m4a");
         assert!(!result.is_hls);
     }
 
     #[test]
-    fn builds_edl_with_utf8_byte_lengths_for_file_sources() {
-        let result = combine(PlaybackMediaSpec {
-            video: "文件.mp4".into(),
-            audio: Some("音频.m4a".into()),
-            only_play_audio: false,
-            is_file_source: true,
-        });
+    fn builds_edl_with_utf8_byte_lengths() {
+        let result = combine(media_spec("文件.mp4", Some("音频.m4a")), None).unwrap();
         assert_eq!(
             result.uri,
             "edl://!no_chapters;%10%文件.mp4;!new_stream;!no_chapters;%10%音频.m4a"
@@ -96,15 +329,10 @@ mod tests {
     }
 
     #[test]
-    fn builds_edl_with_utf8_byte_lengths_for_network_sources() {
+    fn builds_edl_with_utf8_byte_lengths_for_urls() {
         let video = "https://例子.test/video,part;1.m4s";
         let audio = "https://例子.test/audio,part;1.m4s";
-        let result = combine(PlaybackMediaSpec {
-            video: video.into(),
-            audio: Some(audio.into()),
-            only_play_audio: false,
-            is_file_source: false,
-        });
+        let result = combine(media_spec(video, Some(audio)), None).unwrap();
         assert_eq!(
             result.uri,
             format!(
@@ -121,6 +349,67 @@ mod tests {
     fn detects_hls_in_query_string() {
         assert!(is_hls("https://cdn.example/play?format=.m3u8"));
         assert!(!is_hls("https://cdn.example/video.mp4"));
+    }
+
+    #[test]
+    fn proxy_plan_routes_both_dash_streams_through_one_endpoint() {
+        let mut spec = media_spec(
+            "https://cdn.example/video.m4s",
+            Some("https://cdn.example/audio.m4s"),
+        );
+        spec.use_proxy = true;
+        spec.headers.insert("referer".into(), "https://www.example/".into());
+        let endpoint = ProxyEndpoint {
+            port: 4321,
+            token: "test-token".into(),
+        };
+
+        let result = combine(spec, Some(&endpoint)).unwrap();
+        assert_eq!(
+            result
+                .uri
+                .matches("127.0.0.1:4321/stream/test-token")
+                .count(),
+            2
+        );
+        assert!(result.uri.contains("url=https%3A%2F%2Fcdn.example%2Fvideo.m4s"));
+        assert!(result.uri.contains("url=https%3A%2F%2Fcdn.example%2Faudio.m4s"));
+    }
+
+    #[test]
+    fn proxy_plan_keeps_live_and_hls_media_direct() {
+        let mut hls = media_spec("https://cdn.example/live.m3u8", None);
+        hls.use_proxy = true;
+        assert_eq!(
+            combine(hls, None).unwrap().uri,
+            "https://cdn.example/live.m3u8"
+        );
+
+        let mut live = media_spec("https://cdn.example/live.m4s", None);
+        live.use_proxy = true;
+        live.is_live = true;
+        assert_eq!(
+            combine(live, None).unwrap().uri,
+            "https://cdn.example/live.m4s"
+        );
+    }
+
+    #[test]
+    fn audio_only_proxy_plan_does_not_proxy_unused_video() {
+        let mut spec = media_spec(
+            "https://cdn.example/video.m4s",
+            Some("https://cdn.example/audio.m4s"),
+        );
+        spec.only_play_audio = true;
+        spec.use_proxy = true;
+        let endpoint = ProxyEndpoint {
+            port: 4321,
+            token: "test-token".into(),
+        };
+
+        let result = combine(spec, Some(&endpoint)).unwrap();
+        assert!(result.uri.contains("url=https%3A%2F%2Fcdn.example%2Faudio.m4s"));
+        assert!(!result.uri.contains("url=https%3A%2F%2Fcdn.example%2Fvideo.m4s"));
     }
 }
 
@@ -139,6 +428,10 @@ fn default_status() -> String {
 pub fn process_state_json(input: &str) -> Result<serde_json::Value, String> {
     let spec: PlaybackStateEvent = serde_json::from_str(input)
         .map_err(|error| format!("invalid playback state JSON: {error}"))?;
+    process_state_event(&spec)
+}
+
+fn process_state_event(spec: &PlaybackStateEvent) -> Result<serde_json::Value, String> {
     let status = match spec.event.as_str() {
         "play" => "playing",
         "pause" => "paused",
@@ -375,6 +668,10 @@ struct HeartbeatPolicySpec {
 pub fn process_heartbeat_json(input: &str) -> Result<serde_json::Value, String> {
     let spec: HeartbeatPolicySpec = serde_json::from_str(input)
         .map_err(|error| format!("invalid heartbeat policy JSON: {error}"))?;
+    Ok(process_heartbeat_spec(&spec))
+}
+
+fn process_heartbeat_spec(spec: &HeartbeatPolicySpec) -> serde_json::Value {
     let completed = spec.event == "completed";
     let eligible = !spec.is_live
         && spec.enabled
@@ -393,11 +690,11 @@ pub fn process_heartbeat_json(input: &str) -> Result<serde_json::Value, String> 
     } else {
         spec.progress
     };
-    Ok(serde_json::json!({
+    serde_json::json!({
         "should_send": should_send,
         "next_progress": if should_send && !completed { spec.progress } else { spec.previous_progress },
         "report_progress": report_progress,
-    }))
+    })
 }
 
 #[derive(Debug, Deserialize)]
@@ -484,6 +781,7 @@ mod coordination_policy_tests {
 #[derive(Debug, Deserialize)]
 struct PlayerLifecycleSpec {
     event: String,
+    #[serde(default)]
     player_count: u32,
     #[serde(default)]
     force_close: bool,
@@ -493,6 +791,84 @@ struct PlayerLifecycleSpec {
 pub fn process_player_lifecycle_json(input: &str) -> Result<serde_json::Value, String> {
     let spec: PlayerLifecycleSpec = serde_json::from_str(input)
         .map_err(|error| format!("invalid player lifecycle JSON: {error}"))?;
+    process_player_lifecycle_spec(&spec)
+}
+
+/// Apply a player lifecycle event to the Rust-owned manager state.
+pub fn process_managed_player_lifecycle_json(
+    input: &str,
+) -> Result<serde_json::Value, String> {
+    let mut manager = PLAYER_MANAGER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut spec: PlayerLifecycleSpec = serde_json::from_str(input)
+        .map_err(|error| format!("invalid player lifecycle JSON: {error}"))?;
+    spec.player_count = manager.player_count;
+    let result = process_player_lifecycle_spec(&spec)?;
+    let next_count = result["player_count"]
+        .as_u64()
+        .ok_or_else(|| "invalid player manager count".to_owned())?;
+    manager.player_count = u32::try_from(next_count)
+        .map_err(|_| "player manager count is out of range".to_owned())?;
+    if spec.event == "release" {
+        manager.heart_duration = 0;
+    }
+    if result["should_dispose"] == true {
+        manager.status = default_status();
+    }
+    Ok(result)
+}
+
+/// Apply a playback status transition to the Rust-owned player manager.
+pub fn process_managed_state_json(input: &str) -> Result<serde_json::Value, String> {
+    let mut manager = PLAYER_MANAGER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut spec: PlaybackStateEvent = serde_json::from_str(input)
+        .map_err(|error| format!("invalid playback state JSON: {error}"))?;
+    spec.status.clone_from(&manager.status);
+    let result = process_state_event(&spec)?;
+    manager.status = result["status"]
+        .as_str()
+        .ok_or_else(|| "invalid managed player status".to_owned())?
+        .to_owned();
+    Ok(result)
+}
+
+/// Apply heartbeat policy using Rust's stored progress checkpoint.
+pub fn process_managed_heartbeat_json(input: &str) -> Result<serde_json::Value, String> {
+    let mut manager = PLAYER_MANAGER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut spec: HeartbeatPolicySpec = serde_json::from_str(input)
+        .map_err(|error| format!("invalid heartbeat policy JSON: {error}"))?;
+    spec.previous_progress = manager.heart_duration;
+    let result = process_heartbeat_spec(&spec);
+    manager.heart_duration = result["next_progress"]
+        .as_i64()
+        .ok_or_else(|| "invalid managed heartbeat progress".to_owned())?;
+    Ok(result)
+}
+
+/// Synchronize Rust's heartbeat checkpoint after a seek or source change.
+pub fn reset_managed_heartbeat_json(input: &str) -> Result<serde_json::Value, String> {
+    #[derive(Deserialize)]
+    struct ResetSpec {
+        progress: i64,
+    }
+
+    let spec: ResetSpec = serde_json::from_str(input)
+        .map_err(|error| format!("invalid heartbeat reset JSON: {error}"))?;
+    let mut manager = PLAYER_MANAGER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    manager.heart_duration = spec.progress.max(0);
+    Ok(serde_json::json!({ "progress": manager.heart_duration }))
+}
+
+fn process_player_lifecycle_spec(
+    spec: &PlayerLifecycleSpec,
+) -> Result<serde_json::Value, String> {
     let (next_count, should_dispose) = match spec.event.as_str() {
         "acquire" => (spec.player_count.saturating_add(1), false),
         "release" if spec.force_close || spec.player_count <= 1 => (0, true),
@@ -534,5 +910,34 @@ mod lifecycle_policy_tests {
     fn release_disposes_last_reference_or_forced_close() {
         assert_eq!(lifecycle("release", 1, false)["should_dispose"], true);
         assert_eq!(lifecycle("release", 3, true)["should_dispose"], true);
+    }
+}
+
+#[cfg(test)]
+mod buffer_options_tests {
+    use super::process_buffer_options_json;
+
+    #[test]
+    fn vod_buffer_options_scale_seconds_with_playback_speed() {
+        let result = process_buffer_options_json(
+            r#"{"buffer_size_mb":20,"buffer_secs":16,"playback_speed":1.5}"#,
+        )
+        .unwrap();
+        assert_eq!(result["cache-secs"], "24.000");
+        assert_eq!(result["demuxer-hysteresis-secs"], "16.000");
+        assert_eq!(result["demuxer-max-bytes"], "20971520");
+        assert_eq!(result["demuxer-max-back-bytes"], "20971520");
+    }
+
+    #[test]
+    fn live_buffer_options_keep_unbounded_duration_when_unset() {
+        let result = process_buffer_options_json(
+            r#"{"is_live":true,"buffer_size_mb":20,"buffer_secs":16,"live_buffer_size_mb":0,"live_buffer_secs":0}"#,
+        )
+        .unwrap();
+        assert_eq!(result["demuxer-max-bytes"], "41943040");
+        assert_eq!(result["demuxer-max-back-bytes"], "0");
+        assert_eq!(result.get("cache-secs"), None);
+        assert_eq!(result.get("demuxer-hysteresis-secs"), None);
     }
 }

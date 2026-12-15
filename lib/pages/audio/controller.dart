@@ -94,6 +94,16 @@ class AudioController extends GetxController
     if (player case final player?) {
       speed = value;
       player.setRate(value);
+      final options = Pref.initBuffer(playbackSpeed: value, audioOnly: true);
+      for (final key in const ['cache-secs', 'demuxer-hysteresis-secs']) {
+        final option = options[key];
+        if (option == null) continue;
+        try {
+          player.setProperty(key, option);
+        } on Object {
+          // Some mpv builds reject changing cache options during playback.
+        }
+      }
       _updatePlaybackState();
     }
   }
@@ -443,7 +453,7 @@ class AudioController extends GetxController
       configuration: PlayerConfiguration(
         options: {
           if (Platform.isAndroid) 'ao': Pref.audioOutput,
-          ...Pref.initBuffer(),
+          ...Pref.initBuffer(playbackSpeed: speed, audioOnly: true),
         },
       ),
     );

@@ -28,7 +28,7 @@ jobs:
           workspaces: rust/http_engine
       - name: Build Rust engine
         working-directory: rust/http_engine
-        run: cargo build --release
+        run: cargo build --locked --release
 
       - name: Setup flutter
         uses: subosito/flutter-action@v2
@@ -58,6 +58,14 @@ jobs:
       - name: Build Windows
         run: |
           fastforge package --platform windows --targets exe --flutter-build-args="dart-define-from-file=pili_release.json,no-pub" --skip-clean
+
+      - name: Verify bundled Rust engine
+        shell: pwsh
+        run: |
+          $engine = "build/windows/x64/runner/Release/piliplus_http_engine.dll"
+          if (!(Test-Path -LiteralPath $engine)) {
+            throw "Rust engine was not bundled: $engine"
+          }
 
       - name: Prepare Upload
         run: |
