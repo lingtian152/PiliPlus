@@ -69,7 +69,6 @@ mixin AudioEffectMixin {
 
   Player? _effectPlayer;
   double _effectVolume = 1.0;
-  bool _spatialWidth = false;
   String? _afChain;
   bool _effectListenerAttached = false;
   Future<void> _audioFilterQueue = Future<void>.value();
@@ -90,7 +89,7 @@ mixin AudioEffectMixin {
     return {_kNormalizationKey: audioNormalization};
   }
 
-  /// Applies EQ, stereo width processing and the >100% volume limiter.
+  /// Applies EQ and the >100% volume limiter.
   Future<void> setVolumeCapped(Player? player, double volume) async {
     if (player == null) return;
     volume = volume.isFinite ? volume.clamp(0.0, _maxEffectVolume) : 1.0;
@@ -105,13 +104,6 @@ mixin AudioEffectMixin {
       _effectListenerAttached = true;
     }
     await _applyAudioFilters();
-  }
-
-  /// Enables subtle stereo widening for a confirmed stereo video stream.
-  void setStereoSpatialEnabled(bool enabled) {
-    if (_spatialWidth == enabled) return;
-    _spatialWidth = enabled;
-    _applyAudioFilters().catchError((Object _) {});
   }
 
   void _onAudioEffectChanged() {
@@ -133,9 +125,8 @@ mixin AudioEffectMixin {
     final equalizer = config.filter;
     final fallbackChain = [
       if (equalizer.isNotEmpty) equalizer,
-      if (_spatialWidth) 'extrastereo=m=1.35:c=0',
       ?boost,
-      if (boost == null && (equalizer.isNotEmpty || _spatialWidth))
+      if (boost == null && equalizer.isNotEmpty)
         'alimiter=level_in=1:limit=1:level=0',
     ].join(',');
     final rustResult = RustHttpEngine.processAudioEffects(
@@ -143,7 +134,6 @@ mixin AudioEffectMixin {
       volume: _effectVolume,
       smartEnabled: config.smartEnabled,
       smartStrength: config.smartStrength,
-      spatialWidth: _spatialWidth,
     );
     final chain = rustResult?['filter'] as String? ?? fallbackChain;
     final playerVolume =
@@ -189,7 +179,6 @@ mixin AudioEffectMixin {
     }
     _effectPlayer = null;
     _afChain = null;
-    _spatialWidth = false;
   }
 
   static String? _boostAf(double volume) {

@@ -17,8 +17,6 @@ pub struct AudioEffectSpec {
 struct AudioEffectRequest {
     #[serde(flatten)]
     effect: AudioEffectSpec,
-    #[serde(default)]
-    spatial_width: bool,
 }
 
 fn default_smart_strength() -> f64 {
@@ -35,7 +33,7 @@ pub struct AudioEffectResult {
 pub fn process_json(input: &str) -> Result<serde_json::Value, String> {
     let request: AudioEffectRequest = serde_json::from_str(input)
         .map_err(|error| format!("invalid audio effect JSON: {error}"))?;
-    let result = process_with_spatial_width(request.effect, request.spatial_width)?;
+    let result = process(request.effect)?;
     serde_json::to_value(result)
         .map_err(|error| format!("audio effect serialization failed: {error}"))
 }
@@ -44,18 +42,10 @@ pub fn process_json(input: &str) -> Result<serde_json::Value, String> {
 /// filter generation so each frequency gets one predictable filter stage.
 fn smart_eq_gains(strength: f64) -> [f64; 10] {
     let strength = strength.clamp(0.1, 1.0);
-    [0.0, 0.0, 1.2, 0.7, 0.2, -0.3, -0.6, -0.2, 1.0, 0.5]
-        .map(|gain| gain * strength)
+    [0.0, 0.0, 1.2, 0.7, 0.2, -0.3, -0.6, -0.2, 1.0, 0.5].map(|gain| gain * strength)
 }
 
 fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
-    process_with_spatial_width(spec, false)
-}
-
-fn process_with_spatial_width(
-    spec: AudioEffectSpec,
-    spatial_width: bool,
-) -> Result<AudioEffectResult, String> {
     if spec.gains.len() != FREQUENCIES.len() {
         return Err(format!("expected 10 EQ gains, got {}", spec.gains.len()));
     }
@@ -72,10 +62,8 @@ fn process_with_spatial_width(
         [0.0; 10]
     };
     let mut filters = Vec::with_capacity(12);
-    for ((frequency, raw_gain), smart_gain) in FREQUENCIES
-        .iter()
-        .zip(spec.gains.iter())
-        .zip(smart_gains)
+    for ((frequency, raw_gain), smart_gain) in
+        FREQUENCIES.iter().zip(spec.gains.iter()).zip(smart_gains)
     {
         if !raw_gain.is_finite() {
             return Err("EQ gains must be finite numbers".to_owned());
@@ -87,12 +75,6 @@ fn process_with_spatial_width(
         }
         filters.push(format!("equalizer=f={frequency}:t=q:w=1:g={gain:.1}"));
     }
-    if spatial_width {
-        // Keep widening stereo-only; the caller enables this after the player
-        // reports a two-channel video audio stream.
-        filters.push("extrastereo=m=1.35:c=0".to_owned());
-    }
-
     let limiter_gain = if spec.volume > 1.0 {
         // Volume is stored as a linear ratio (1.0 = 100%), so it is already
         // the correct linear input gain for alimiter.
@@ -155,7 +137,9 @@ mod tests {
         assert!(result.filter.starts_with("equalizer=f=125:t=q:w=1:g="));
         assert!(result.filter.contains("equalizer=f=8000:t=q:w=1:g="));
         assert!(!result.filter.contains("adynamicequalizer"));
-        assert!(result.filter.ends_with("alimiter=level_in=1.000:limit=1:level=0"));
+        assert!(result
+            .filter
+            .ends_with("alimiter=level_in=1.000:limit=1:level=0"));
     }
 
     #[test]
@@ -190,30 +174,51 @@ mod tests {
     }
 
     #[test]
+    fn avoids_filters_missing_from_android_libmpv() {
+        let result = process(AudioEffectSpec {
+            gains: vec![4.0, 3.0, 2.0, 0.0, -1.0, -1.0, 0.0, 2.0, 3.0, 4.0],
+            volume: 1.2,
+            smart_enabled: true,
+            smart_strength: 0.55,
+        })
+        .unwrap();
+        assert!(!result.filter.contains("extrastereo"));
+        assert!(!result.filter.contains("volume="));
+        assert!(!result.filter.contains("adynamicequalizer"));
+        assert!(result
+            .filter
+            .ends_with("alimiter=level_in=1.200:limit=1:level=0"));
+    }
+
+    #[test]
     fn rejects_invalid_gain_count_and_nan() {
         assert!(process(AudioEffectSpec {
             gains: vec![0.0; 9],
             volume: 1.0,
             smart_enabled: false,
             smart_strength: 0.55,
-        }).is_err());
+        })
+        .is_err());
         assert!(process(AudioEffectSpec {
             gains: vec![f64::NAN; 10],
             volume: 1.0,
             smart_enabled: false,
             smart_strength: 0.55,
-        }).is_err());
+        })
+        .is_err());
         assert!(process(AudioEffectSpec {
             gains: vec![0.0; 10],
             volume: f64::MAX,
             smart_enabled: false,
             smart_strength: 0.55,
-        }).is_err());
+        })
+        .is_err());
         assert!(process(AudioEffectSpec {
             gains: vec![0.0; 10],
             volume: -0.1,
             smart_enabled: false,
             smart_strength: 0.55,
-        }).is_err());
+        })
+        .is_err());
     }
 }

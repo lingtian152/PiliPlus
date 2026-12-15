@@ -915,7 +915,6 @@ abstract final class RustHttpEngine {
     required double volume,
     bool smartEnabled = false,
     double smartStrength = 0.55,
-    bool spatialWidth = false,
   }) {
     try {
       final library = _library ??= _openLibrary();
@@ -931,7 +930,6 @@ abstract final class RustHttpEngine {
         'volume': volume,
         'smart_enabled': smartEnabled,
         'smart_strength': smartStrength,
-        'spatial_width': spatialWidth,
       }).toNativeUtf8(allocator: calloc);
       try {
         final output = process(input);
