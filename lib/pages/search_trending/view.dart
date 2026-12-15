@@ -182,7 +182,7 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
                       const SizedBox(width: 4),
                       CachedNetworkImage(
                         height: 16,
-                        memCacheHeight: 16.cacheSize(context),
+                        maxHeightDiskCache: 16.cacheSize(context),
                         imageUrl: ImageUtils.thumbnailUrl(item.icon!),
                         placeholder: (_, _) => const SizedBox.shrink(),
                       ),

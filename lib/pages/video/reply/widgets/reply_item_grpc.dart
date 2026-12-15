@@ -212,7 +212,7 @@ Widget _replyHeaderLayout({
         height: cardHeight,
         child: CachedNetworkImage(
           height: cardHeight,
-          memCacheHeight: cardHeight.cacheSize(context),
+          maxHeightDiskCache: cardHeight.cacheSize(context),
           imageUrl: ImageUtils.safeThumbnailUrl(cardImage),
           placeholder: (_, _) => const SizedBox.shrink(),
         ),
@@ -1039,7 +1039,7 @@ class ReplyItemGrpc extends StatelessWidget {
           WidgetSpan(
             child: CachedNetworkImage(
               height: 19,
-              memCacheHeight: 19.cacheSize(context),
+              maxHeightDiskCache: 19.cacheSize(context),
               color: colorScheme.primary,
               imageUrl: ImageUtils.thumbnailUrl(url.prefixIcon),
               placeholder: (_, _) => const SizedBox.shrink(),

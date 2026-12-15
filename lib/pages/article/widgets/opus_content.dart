@@ -371,7 +371,7 @@ class OpusContent extends StatelessWidget {
                   width: width,
                   height: height,
                   gaplessPlayback: true,
-                  memCacheWidth: width.cacheSize(context),
+                  maxWidthDiskCache: width.cacheSize(context),
                   imageUrl: ImageUtils.thumbnailUrl(pic.url!, 60),
                   fadeInDuration: const Duration(milliseconds: 120),
                   fadeOutDuration: const Duration(milliseconds: 120),
@@ -414,7 +414,7 @@ class OpusContent extends StatelessWidget {
                   height: height,
                   width: maxWidth,
                   gaplessPlayback: true,
-                  memCacheWidth: maxWidth.cacheSize(context),
+                  maxWidthDiskCache: maxWidth.cacheSize(context),
                   imageUrl: ImageUtils.thumbnailUrl(pic.url!),
                   placeholder: (_, _) => const SizedBox.shrink(),
                 );
@@ -1287,7 +1287,7 @@ Widget moduleBlockedItem(
   Widget icon(double width) {
     return CachedNetworkImage(
       width: width,
-      memCacheWidth: width.cacheSize(context),
+      maxWidthDiskCache: width.cacheSize(context),
       fit: .contain,
       gaplessPlayback: true,
       imageUrl: ImageUtils.thumbnailUrl(
@@ -1325,7 +1325,7 @@ Widget moduleBlockedItem(
               height: 16,
               color: Colors.white,
               gaplessPlayback: true,
-              memCacheHeight: 16.cacheSize(context),
+              maxHeightDiskCache: 16.cacheSize(context),
               placeholder: (_, _) => const SizedBox.shrink(),
               imageUrl: ImageUtils.safeThumbnailUrl(moduleBlocked.button!.icon),
             ),

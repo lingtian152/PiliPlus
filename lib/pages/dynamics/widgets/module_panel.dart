@@ -144,7 +144,7 @@ Widget module(
                       width: 45,
                       height: 45,
                       fit: BoxFit.cover,
-                      memCacheWidth: 45.cacheSize(context),
+                      maxWidthDiskCache: 45.cacheSize(context),
                       imageUrl: ImageUtils.safeThumbnailUrl(common.cover),
                     ),
                   ),

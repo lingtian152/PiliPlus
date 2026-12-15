@@ -74,7 +74,7 @@ class ArticleOpus extends StatelessWidget {
                         width: width,
                         height: height,
                         gaplessPlayback: true,
-                        memCacheWidth: width.cacheSize(context),
+                        maxWidthDiskCache: width.cacheSize(context),
                         imageUrl: ImageUtils.thumbnailUrl(card.url, 60),
                         placeholder: (_, _) => const SizedBox.shrink(),
                       ),

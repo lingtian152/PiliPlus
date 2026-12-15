@@ -629,16 +629,16 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
             itemCount: length,
             itemBuilder: (context, index) {
               final pic = pics[index];
-              int? memCacheWidth, memCacheHeight;
+              int? maxWidthDiskCache, maxHeightDiskCache;
               if (pic.isLongPic ?? false) {
-                memCacheWidth = maxWidth.cacheSize(context);
+                maxWidthDiskCache = maxWidth.cacheSize(context);
               } else if (pic.width != null && pic.height != null) {
                 if (pic.width! > pic.height!) {
-                  memCacheWidth = maxWidth.cacheSize(
+                  maxWidthDiskCache = maxWidth.cacheSize(
                     context,
                   );
                 } else {
-                  memCacheHeight = height.cacheSize(
+                  maxHeightDiskCache = height.cacheSize(
                     context,
                   );
                 }
@@ -660,8 +660,8 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                         height: height,
                         width: maxWidth,
                         gaplessPlayback: true,
-                        memCacheWidth: memCacheWidth,
-                        memCacheHeight: memCacheHeight,
+                        maxWidthDiskCache: maxWidthDiskCache,
+                        maxHeightDiskCache: maxHeightDiskCache,
                         fit: pic.isLongPic == true ? BoxFit.cover : null,
                         imageUrl: ImageUtils.thumbnailUrl(pic.url, 60),
                         fadeInDuration: const Duration(milliseconds: 120),

@@ -64,22 +64,22 @@ class NetworkImgLayer extends StatelessWidget {
     required bool isEmote,
     required bool isAvatar,
   }) {
-    int? memCacheWidth, memCacheHeight;
+    int? maxWidthDiskCache, maxHeightDiskCache;
     if (cacheWidth == true) {
-      memCacheWidth = width.cacheSize(context);
+      maxWidthDiskCache = width.cacheSize(context);
     } else if (cacheWidth == false) {
-      memCacheHeight = height.cacheSize(context);
+      maxHeightDiskCache = height.cacheSize(context);
     } else {
-      memCacheWidth = width.cacheSize(context);
-      memCacheHeight = height.cacheSize(context);
+      maxWidthDiskCache = width.cacheSize(context);
+      maxHeightDiskCache = height.cacheSize(context);
     }
     return CachedNetworkImage(
       gaplessPlayback: true,
       imageUrl: ImageUtils.thumbnailUrl(src, quality),
       width: width,
       height: height,
-      memCacheWidth: memCacheWidth,
-      memCacheHeight: memCacheHeight,
+      maxWidthDiskCache: maxWidthDiskCache,
+      maxHeightDiskCache: maxHeightDiskCache,
       fit: fit,
       alignment: alignment,
       fadeOutDuration: fadeOutDuration,

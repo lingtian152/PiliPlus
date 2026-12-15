@@ -12,11 +12,22 @@ import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show BouncingScrollPhysicsExt;
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:extended_nested_scroll_view/refresh.dart';
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:material_ui/material_ui.dart' hide RefreshIndicator;
 
 const kIndicatorSize = 49.0;
+
+typedef OnDrag = bool Function(double offset);
+
+mixin RefreshScrollPhysicsMixin on ScrollPhysics {
+  OnDrag get onDrag;
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    if (offset < 0.0 && onDrag(offset)) return 0.0;
+    return parent?.applyPhysicsToUserOffset(position, offset) ?? offset;
+  }
+}
 
 /// The distance from the child's top or bottom [edgeOffset] where
 /// the refresh indicator will settle. During the drag that exposes the refresh

@@ -44,7 +44,7 @@ Widget htmlRender({
             return CachedNetworkImage(
               width: maxWidth,
               gaplessPlayback: true,
-              memCacheWidth: maxWidth.cacheSize(context),
+              maxWidthDiskCache: maxWidth.cacheSize(context),
               height: height != null ? double.parse(height) : null,
               imageUrl: ImageUtils.thumbnailUrl(imgUrl),
               fit: BoxFit.contain,
@@ -63,7 +63,7 @@ Widget htmlRender({
                 width: width,
                 gaplessPlayback: true,
                 height: isEmote ? 22.0 : null,
-                memCacheWidth: width.cacheSize(context),
+                maxWidthDiskCache: width.cacheSize(context),
                 imageUrl: ImageUtils.thumbnailUrl(imgUrl, 60),
                 fadeInDuration: const Duration(milliseconds: 120),
                 fadeOutDuration: const Duration(milliseconds: 120),

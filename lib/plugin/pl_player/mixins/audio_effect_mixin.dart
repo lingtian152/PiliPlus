@@ -159,7 +159,7 @@ mixin AudioEffectMixin {
     }
 
     if (_afChain != chain) {
-      await _setAudioFilterChain(player, chain);
+      _setAudioFilterChain(player, chain);
     }
     try {
       await player.setVolume(playerVolume);
@@ -168,11 +168,11 @@ mixin AudioEffectMixin {
     }
   }
 
-  Future<void> _setAudioFilterChain(Player player, String chain) async {
+  void _setAudioFilterChain(Player player, String chain) {
     final previousChain = _afChain;
     final mpvChain = chain.isEmpty ? '' : 'lavfi=[$chain]';
     try {
-      await player.setProperty('af', mpvChain);
+      player.setProperty('af', mpvChain);
       _afChain = chain;
     } on Object catch (error) {
       _afChain = previousChain;
