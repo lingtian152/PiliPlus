@@ -80,6 +80,13 @@ List<SettingsModel> get playSettings => [
     onTap: _showSuperResolutionDialog,
   ),
   const SwitchModel(
+    title: '视频插帧',
+    subtitle: '尝试平滑视频运动；需要显示同步模式，可能增加 GPU 负载、耗电或产生画面重影',
+    leading: Icon(Icons.slow_motion_video_outlined),
+    setKey: SettingBoxKey.frameInterpolation,
+    defaultVal: false,
+  ),
+  const SwitchModel(
     title: '自动播放',
     subtitle: '进入详情页自动播放',
     leading: Icon(Icons.motion_photos_auto_outlined),

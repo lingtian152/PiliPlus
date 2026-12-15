@@ -272,6 +272,9 @@ abstract final class Pref {
   static String get videoSync =>
       _setting.get(SettingBoxKey.videoSync, defaultValue: 'display-resample');
 
+  static bool get frameInterpolation =>
+      _setting.get(SettingBoxKey.frameInterpolation, defaultValue: false);
+
   static String get autosync => _setting.get(
     SettingBoxKey.autosync,
     defaultValue: Platform.isAndroid ? '30' : '0',

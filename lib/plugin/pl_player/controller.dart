@@ -860,6 +860,10 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     assert(_videoPlayerController == null);
     final opt = {
       'video-sync': Pref.videoSync,
+      if (Pref.frameInterpolation) ...{
+        'interpolation': 'yes',
+        'tscale': 'oversample',
+      },
       if (Platform.isAndroid) 'ao': Pref.audioOutput,
     };
     final autosync = Pref.autosync;
