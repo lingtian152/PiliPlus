@@ -290,9 +290,17 @@ class MainController extends GetxController
     if (value != selectedIndex.value) {
       selectedIndex.value = value;
       if (mainTabBarView) {
-        controller.animateTo(value);
+        controller.animateTo(
+          value,
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeInOutCubicEmphasized,
+        );
       } else {
-        controller.jumpToPage(value);
+        controller.animateToPage(
+          value,
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeInOutCubicEmphasized,
+        );
       }
       if (currentNav == NavigationBarType.home) {
         checkDefaultSearch();
