@@ -78,7 +78,7 @@ class MainController extends GetxController
             vsync: this,
             initialIndex: selectedIndex.value,
             length: navigationBars.length,
-          )
+          )..addListener(_syncTabIndex)
         : PageController(initialPage: selectedIndex.value);
 
     hideBottomBar =
@@ -283,6 +283,13 @@ class MainController extends GetxController
     }
   }
 
+  void _syncTabIndex() {
+    final index = (controller as TabController).index;
+    if (selectedIndex.value != index) {
+      selectedIndex.value = index;
+    }
+  }
+
   void setIndex(int value) {
     feedBack();
 
@@ -290,9 +297,17 @@ class MainController extends GetxController
     if (value != selectedIndex.value) {
       selectedIndex.value = value;
       if (mainTabBarView) {
-        controller.animateTo(value);
+        controller.animateTo(
+          value,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+        );
       } else {
-        controller.jumpToPage(value);
+        controller.animateToPage(
+          value,
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeInOutCubicEmphasized,
+        );
       }
       if (currentNav == NavigationBarType.home) {
         checkDefaultSearch();
