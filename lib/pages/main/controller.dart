@@ -74,11 +74,11 @@ class MainController extends GetxController
     setNavBarConfig();
 
     controller = mainTabBarView
-        ? TabController(
+        ? (TabController(
             vsync: this,
             initialIndex: selectedIndex.value,
             length: navigationBars.length,
-          )..addListener(_syncTabIndex)
+          )..addListener(_syncTabIndex))
         : PageController(initialPage: selectedIndex.value);
 
     hideBottomBar =
