@@ -3,6 +3,7 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoThemeData;
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart' show PlatformDispatcher;
 import 'package:material_ui/material_ui.dart';
 
@@ -90,12 +91,6 @@ abstract final class ThemeUtils {
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        animationStyle: const AnimationStyle(
-          duration: Duration(milliseconds: 220),
-          reverseDuration: Duration(milliseconds: 160),
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        ),
         surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,
       ),
       cardTheme: CardThemeData(
@@ -113,12 +108,6 @@ abstract final class ThemeUtils {
           // ignore: deprecated_member_use
           : const ProgressIndicatorThemeData(year2023: false),
       dialogTheme: DialogThemeData(
-        animationStyle: const AnimationStyle(
-          duration: Duration(milliseconds: 260),
-          reverseDuration: Duration(milliseconds: 190),
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        ),
         titleTextStyle: TextStyle(
           fontSize: 18,
           fontWeight: fontWeight,
@@ -129,12 +118,6 @@ abstract final class ThemeUtils {
         constraints: const BoxConstraints(minWidth: 280, maxWidth: 420),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        animationStyle: const AnimationStyle(
-          duration: Duration(milliseconds: 320),
-          reverseDuration: Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        ),
         backgroundColor: colorScheme.surface,
         shape: const RoundedRectangleBorder(
           borderRadius: Style.bottomSheetRadius,
