@@ -1,6 +1,13 @@
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
+const _dialogAnimationStyle = AnimationStyle(
+  duration: Duration(milliseconds: 240),
+  reverseDuration: Duration(milliseconds: 180),
+  curve: Curves.easeOutCubic,
+  reverseCurve: Curves.easeInCubic,
+);
+
 Future<bool> showConfirmDialog({
   required BuildContext context,
   required Widget title,
@@ -10,6 +17,7 @@ Future<bool> showConfirmDialog({
 }) async {
   return await showDialog<bool>(
         context: context,
+        animationStyle: _dialogAnimationStyle,
         builder: (context) => AlertDialog(
           title: title,
           content: content,
@@ -62,6 +70,7 @@ void showPgcFollowDialog({
 }) {
   showDialog(
     context: context,
+    animationStyle: _dialogAnimationStyle,
     builder: (context) => SimpleDialog(
       clipBehavior: Clip.hardEdge,
       contentPadding: const EdgeInsets.symmetric(vertical: 12),
