@@ -1861,47 +1861,47 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           if (plPlayerController.dataStatus.loading ||
               (plPlayerController.isBuffering.value &&
                   plPlayerController.playerStatus.isPlaying)) {
-            return Center(
+            return Positioned.fill(
               child: GestureDetector(
                 onTap: plPlayerController.refreshPlayer,
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [Colors.black26, Colors.transparent],
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                child: ColoredBox(
+                  color: Colors.white,
+                  child: Stack(
+                    alignment: Alignment.center,
                     children: [
                       Image.asset(
-                        Assets.buffering,
-                        height: 25,
-                        cacheHeight: 25.cacheSize(context),
-                        semanticLabel: "加载中",
-                        color: Colors.white,
+                        'assets/images/legacy_player_loading.gif',
+                        width: 226,
+                        fit: BoxFit.contain,
+                        semanticLabel: '哔哩哔哩旧版小电视加载动画',
+                        gaplessPlayback: true,
                       ),
-                      if (plPlayerController.isBuffering.value)
-                        Obx(() {
-                          final buffered = plPlayerController.buffered.value;
-                          if (buffered == 0) {
-                            return const Text(
-                              '加载中...',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                              ),
-                            );
-                          }
-                          return Text(
-                            DurationUtils.formatDuration(buffered),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                            ),
-                          );
-                        }),
+                      Positioned(
+                        left: 16,
+                        bottom: 12,
+                        child: DefaultTextStyle(
+                          style: const TextStyle(
+                            color: Color(0xFF212121),
+                            fontSize: 11,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text('哔哩哔哩动画'),
+                              Obx(() {
+                                final buffered =
+                                    plPlayerController.buffered.value;
+                                return Text(
+                                  buffered > 0
+                                      ? '正在缓冲 ${DurationUtils.formatDuration(buffered)}'
+                                      : '正在加载视频...',
+                                );
+                              }),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
