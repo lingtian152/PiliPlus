@@ -320,15 +320,14 @@ class _MainAppState extends PopScopeState<MainApp>
     if (_mainController.mainTabBarView) {
       child = TabBarView(
         controller: _mainController.controller,
-        physics: const BouncingScrollPhysics(parent: PageScrollPhysics()),
+        physics: const NeverScrollableScrollPhysics(),
         scrollDirection: _mainController.useBottomNav ? .horizontal : .vertical,
         children: _mainController.navigationBars.map((i) => i.page).toList(),
       );
     } else {
       child = PageView(
         controller: _mainController.controller,
-        physics: const BouncingScrollPhysics(parent: PageScrollPhysics()),
-        onPageChanged: (index) => _mainController.selectedIndex.value = index,
+        physics: const NeverScrollableScrollPhysics(),
         children: _mainController.navigationBars.map((i) => i.page).toList(),
       );
     }
