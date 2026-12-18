@@ -377,9 +377,9 @@ class NavigationIndicator extends StatelessWidget {
   final double height;
 
   static final _anim = Tween<double>(
-    begin: .5,
+    begin: .42,
     end: 1.0,
-  ).chain(CurveTween(curve: Curves.easeInOutCubicEmphasized));
+  ).chain(CurveTween(curve: Curves.easeOutBack));
 
   @override
   Widget build(BuildContext context) {
