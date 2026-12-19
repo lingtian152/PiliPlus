@@ -62,6 +62,7 @@ class DownloadService extends GetxService {
 
   DownloadManager? _downloadManager;
   DownloadManager? _audioDownloadManager;
+  bool _isClosing = false;
 
   late Future<void> waitForInitialization;
 
@@ -75,6 +76,22 @@ class DownloadService extends GetxService {
   void onInit() {
     super.onInit();
     initDownloadList();
+  }
+
+  @override
+  void onClose() {
+    _isClosing = true;
+    final cleanup = _downloadLock.synchronized(
+      () => cancelDownload(isDelete: false, downloadNext: false),
+    );
+    unawaited(
+      cleanup.catchError((Object error, StackTrace stackTrace) {
+        if (kDebugMode) debugPrint('download cleanup failed: $error');
+      }),
+    );
+    flagNotifier.clear();
+    waitDownloadQueue.clear();
+    super.onClose();
   }
 
   void initDownloadList() {
@@ -309,7 +326,11 @@ class DownloadService extends GetxService {
   }
 
   Future<void> queueDownload(BiliDownloadEntryInfo entry) {
-    return _downloadLock.synchronized(() => _prepareDownload(entry));
+    if (_isClosing) return Future<void>.value();
+    return _downloadLock.synchronized(() async {
+      if (_isClosing) return;
+      await _prepareDownload(entry);
+    });
   }
 
   Future<void> _prepareDownload(BiliDownloadEntryInfo entry) async {
@@ -701,6 +722,7 @@ class DownloadService extends GetxService {
   }
 
   void _onReceive(int progress, int total) {
+    if (_isClosing) return;
     if (curDownload.value case final entry?) {
       if (progress == 0 && total != 0) {
         _updateBiliDownloadEntryJson(entry..totalBytes = total);
@@ -713,6 +735,7 @@ class DownloadService extends GetxService {
   }
 
   void _onDone([Object? error]) {
+    if (_isClosing) return;
     if (error != null) {
       _updateCurStatus(_downloadManager?.status ?? DownloadStatus.pause);
       return;
@@ -736,6 +759,7 @@ class DownloadService extends GetxService {
   }
 
   void _onAudioDone([Object? error]) {
+    if (_isClosing) return;
     if (_downloadManager?.status == DownloadStatus.completed) {
       if (error == null) {
         _completeDownload();
@@ -770,7 +794,7 @@ class DownloadService extends GetxService {
   }
 
   void nextDownload() {
-    if (waitDownloadQueue.isNotEmpty) {
+    if (!_isClosing && waitDownloadQueue.isNotEmpty) {
       queueDownload(waitDownloadQueue.first);
     }
   }
