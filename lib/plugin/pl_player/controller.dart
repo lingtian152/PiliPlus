@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, Timer;
+import 'dart:async' show Completer, StreamSubscription, Timer, unawaited;
 import 'dart:convert' show ascii;
 import 'dart:io' show Platform;
 import 'dart:math' show max, min;
@@ -75,13 +75,28 @@ import 'package:window_manager/window_manager.dart';
 typedef PlayCallback = Future<void>? Function();
 typedef PlayOwner = ({String tag, Type? type});
 
+enum _PlayerControllerLifecycle { active, disposing, disposed }
+
 class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   Player? _videoPlayerController;
   VideoController? _videoController;
 
   _PlaybackRequest? _playbackRequest;
+  _PlayerControllerLifecycle _lifecycle =
+      _PlayerControllerLifecycle.active;
+  int _lifecycleGeneration = 0;
+  int _sourceGeneration = 0;
+  Future<void> _sourceLoadQueue = Future<void>.value();
+
+  bool get _isActive =>
+      _lifecycle == _PlayerControllerLifecycle.active && _playerCount > 0;
+
+  bool _isCurrentSource(int generation) =>
+      _isActive && generation == _sourceGeneration;
+
   bool _proxyFallback = false;
   bool _proxyFallbackPending = false;
+  int _playbackRequestGeneration = 0;
 
   static PlPlayerController? _instance;
 
@@ -615,8 +630,9 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   StreamSubscription<OrientationParams>? _orientationListener;
 
   void _stopOrientationListener() {
-    _orientationListener?.cancel();
+    final listener = _orientationListener;
     _orientationListener = null;
+    if (listener != null) unawaited(listener.cancel());
   }
 
   void _onOrientationChanged(OrientationParams param) {
@@ -739,6 +755,14 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     bool autoFullScreenFlag = false,
     int? rotate,
   }) async {
+    if (!_isActive) return;
+    final generation = ++_sourceGeneration;
+    final lifecycleGeneration = _lifecycleGeneration;
+    bool isCurrent() =>
+        _isActive &&
+        generation == _sourceGeneration &&
+        lifecycleGeneration == _lifecycleGeneration;
+
     try {
       _processing = true;
       _retryTimer?.cancel();
@@ -770,15 +794,20 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         await pause(notify: false);
       }
 
-      if (_playerCount == 0) {
-        return;
-      }
-      // 配置Player 音轨、字幕等等
-      await _createVideoController(dataSource, seekTo, volume, rotate);
+      if (!isCurrent()) return;
+      // Serialize source replacement so an older open cannot overtake a newer one.
+      await _createVideoController(
+        dataSource,
+        seekTo,
+        volume,
+        rotate,
+        generation,
+      );
 
+      if (!isCurrent()) return;
       if (_playerCount == 0) {
         _removeListeners();
-        _videoPlayerController?.dispose();
+        await _videoPlayerController?.dispose();
         _videoPlayerController = null;
         _videoController = null;
         return;
@@ -787,6 +816,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       updateDuration(duration ?? _videoPlayerController!.state.duration);
       position.value = buffered.value = seekTo?.inSeconds ?? 0;
 
+      if (!isCurrent()) return;
       hasCompletedInitialLoad = true;
       dataStatus.value = .loaded;
 
@@ -795,8 +825,10 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       }
 
       await _initializePlayer();
+      if (!isCurrent()) return;
       onInit?.call();
     } catch (err, stackTrace) {
+      if (!isCurrent()) return;
       hasCompletedInitialLoad = true;
       dataStatus.value = DataStatus.error;
       if (kDebugMode) {
@@ -804,7 +836,10 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         debugPrint('plPlayer err:  $err');
       }
     } finally {
-      _processing = false;
+      if (generation == _sourceGeneration &&
+          lifecycleGeneration == _lifecycleGeneration) {
+        _processing = false;
+      }
     }
   }
 
@@ -882,33 +917,35 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       ),
     );
 
-    // >100% 的音量走 af 增益+限幅，避免直接放大 mpv volume 导致削波
-    await setVolumeCapped(
-      player,
-      PlatformUtils.isMobile ? Pref.playerVolume / 100 : volume.value,
-    );
-
-    assert(_videoController == null);
-
-    _videoController = await VideoController.create(
-      player,
-      configuration: VideoControllerConfiguration(
-        enableHardwareAcceleration: hwdec != null,
-        androidAttachSurfaceAfterVideoParameters: false,
-        hwdec: hwdec,
-      ),
-    );
-
-    if (Platform.isAndroid) {
-      // Avoid sizing the surface using mpv's idle window between media loads.
-      player.setProperty('force-window', 'no');
+    try {
+      // >100% 的音量走 af 增益+限幅，避免直接放大 mpv volume 导致削波
+      await setVolumeCapped(
+        player,
+        PlatformUtils.isMobile ? Pref.playerVolume / 100 : volume.value,
+      );
+      assert(_videoController == null);
+      final videoController = await VideoController.create(
+        player,
+        configuration: VideoControllerConfiguration(
+          enableHardwareAcceleration: hwdec != null,
+          androidAttachSurfaceAfterVideoParameters: false,
+          hwdec: hwdec,
+        ),
+      );
+      _videoController = videoController;
+      if (Platform.isAndroid) {
+        // Avoid sizing the surface using mpv's idle window between media loads.
+        player.setProperty('force-window', 'no');
+      }
+      player.setMediaHeader(userAgent: BrowserUa.pc, referer: HttpString.baseUrl);
+      _startListeners(player);
+      return player;
+    } catch (_) {
+      _removeListeners();
+      _videoController = null;
+      await player.dispose();
+      rethrow;
     }
-
-    player.setMediaHeader(userAgent: BrowserUa.pc, referer: HttpString.baseUrl);
-
-    _startListeners(player);
-
-    return player;
   }
 
   Map<String, String> get buffer => Pref.initBuffer(
@@ -925,7 +962,34 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     Duration? seekTo,
     Volume? volume,
     int? rotate,
+    int generation,
   ) async {
+    final previous = _sourceLoadQueue;
+    final completer = Completer<void>();
+    _sourceLoadQueue = completer.future;
+    try {
+      await previous;
+      if (!_isCurrentSource(generation)) return;
+      await _createVideoControllerInternal(
+        dataSource,
+        seekTo,
+        volume,
+        rotate,
+        generation,
+      );
+    } finally {
+      completer.complete();
+    }
+  }
+
+  Future<void> _createVideoControllerInternal(
+    DataSource dataSource,
+    Duration? seekTo,
+    Volume? volume,
+    int? rotate,
+    int generation,
+  ) async {
+    if (!_isCurrentSource(generation)) return;
     isBuffering.value = false;
     _heartDuration = 0;
     danmakuController?.clear();
@@ -934,9 +998,15 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
     if (player == null) {
       player = await _initPlayer();
+      if (!_isCurrentSource(generation)) {
+        _removeListeners();
+        await player.dispose();
+        _videoController = null;
+        return;
+      }
       if (_playerCount == 0) {
         _removeListeners();
-        player.dispose();
+        await player.dispose();
         player = null;
         _videoController = null;
         return;
@@ -971,17 +1041,19 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       isFileSource: dataSource is FileSource,
     );
     _playbackRequest = request;
+    _playbackRequestGeneration = generation;
     _proxyFallback = false;
     _proxyFallbackPending = false;
 
     assert(!isLive || seekTo == null);
+    if (!_isCurrentSource(generation)) return;
     try {
       await player.open(
         _buildMedia(request, useProxy: false, start: seekTo),
         play: false,
       );
     } on Object {
-      await _retryWithProxy();
+      await _retryWithProxy(generation: generation, inSourceQueue: true);
     }
   }
 
@@ -1082,26 +1154,53 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         event.startsWith('tcp: ffurl_read returned ');
   }
 
-  Future<void> _retryWithProxy() async {
+  Future<void> _retryWithProxy({
+    required int generation,
+    bool inSourceQueue = false,
+  }) async {
+    if (!inSourceQueue) {
+      // Serialize proxy fallback with source replacement in both directions.
+      final previous = _sourceLoadQueue;
+      final completer = Completer<void>();
+      _sourceLoadQueue = completer.future;
+      try {
+        await previous;
+        await _retryWithProxy(
+          generation: generation,
+          inSourceQueue: true,
+        );
+      } finally {
+        completer.complete();
+      }
+      return;
+    }
+    if (!_isCurrentSource(generation) ||
+        generation != _playbackRequestGeneration) return;
     final request = _playbackRequest;
     final player = _videoPlayerController;
     if (request == null || player == null) return;
     if (_proxyFallback || _proxyFallbackPending) return;
-
     _proxyFallback = true;
     _proxyFallbackPending = true;
     try {
       final position = player.state.position;
+      if (!_isCurrentSource(generation) ||
+          !identical(player, _videoPlayerController) ||
+          !identical(request, _playbackRequest)) return;
       final start = position > Duration.zero ? position : request.seekTo;
       await player.open(
         _buildMedia(request, useProxy: true, start: start),
         play: true,
       );
     } on Object {
-      // The proxy could not be started or built; retry the direct path.
-      _scheduleRefresh();
+      if (_isCurrentSource(generation) &&
+          generation == _playbackRequestGeneration) {
+        _scheduleRefresh();
+      }
     } finally {
-      _proxyFallbackPending = false;
+      if (generation == _playbackRequestGeneration) {
+        _proxyFallbackPending = false;
+      }
     }
   }
 
@@ -1221,10 +1320,14 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   /// 播放事件监听
   void _startListeners(NativePlayer player) {
     assert(_subscriptions == null);
+    final lifecycleGeneration = _lifecycleGeneration;
+    bool isCurrent() =>
+        _isActive && lifecycleGeneration == _lifecycleGeneration;
     final stream = player.stream;
     _subscriptions = [
       /// playing
       stream.playing.listen((bool playing) {
+        if (!isCurrent()) return;
         if (playing) {
           _transitionPlayerStatus('play');
           _stopWakeLockTimer();
@@ -1257,6 +1360,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
       ///completed
       stream.completed.listen((bool completed) {
+        if (!isCurrent()) return;
         if (completed) {
           _transitionPlayerStatus('complete');
           _startWakeLockTimer();
@@ -1271,6 +1375,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
       /// position
       stream.position.listen((Duration position) {
+        if (!isCurrent()) return;
         final policy = RustHttpEngine.processPlayerProgress(
           previousSeconds: this.position.value,
           positionMilliseconds: position.inMilliseconds,
@@ -1301,16 +1406,19 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         }
       }),
       stream.duration.listen((Duration duration) {
+        if (!isCurrent()) return;
         updateDuration(duration);
         _updateIOSPip();
       }),
       stream.buffer.listen((Duration buffer) {
+        if (!isCurrent()) return;
         final seconds = buffer.inSeconds;
         if (buffered.value != seconds) {
           buffered.value = seconds;
         }
       }),
       stream.buffering.listen((bool buffering) {
+        if (!isCurrent()) return;
         if (isBuffering.value == buffering) return;
 
         isBuffering.value = buffering;
@@ -1321,6 +1429,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       }),
       if (kDebugMode)
         stream.log.listen(((PlayerLog log) {
+          if (!isCurrent()) return;
           if (log.level == 'error' || log.level == 'fatal') {
             Utils.reportError(
               '${log.level}: ${log.prefix}: ${log.text}\n${player.state.playlist}',
@@ -1331,6 +1440,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           }
         })),
       stream.error.listen((String event) {
+        if (!isCurrent()) return;
         if (dataSource is FileSource &&
             event.startsWith("Failed to open file")) {
           return;
@@ -1346,7 +1456,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           return;
         }
         if (_shouldTryProxy(event)) {
-          _retryWithProxy();
+          _retryWithProxy(generation: _playbackRequestGeneration);
           return;
         }
         final policy = _playerErrorPolicy(event);
@@ -1384,9 +1494,20 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   void _removeListeners() {
     _retryTimer?.cancel();
     _retryTimer = null;
-    _subscriptions?.forEach((e) => e.cancel());
-    _subscriptions?.clear();
+    final subscriptions = _subscriptions;
     _subscriptions = null;
+    if (subscriptions != null) {
+      for (final subscription in subscriptions) {
+        unawaited(
+          subscription.cancel().catchError((Object error, StackTrace stackTrace) {
+            if (kDebugMode) {
+              debugPrint('player listener cleanup failed: $error');
+            }
+          }),
+        );
+      }
+      subscriptions.clear();
+    }
     _playbackRequest = null;
     _proxyFallback = false;
     _proxyFallbackPending = false;
@@ -1907,6 +2028,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   }
 
   void dispose() {
+    if (_lifecycle != _PlayerControllerLifecycle.active) return;
     // 每次减1，最后销毁
     resetScreenRotation();
     cancelLongPressTimer();
@@ -1926,6 +2048,10 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       return;
     }
 
+    _lifecycle = _PlayerControllerLifecycle.disposing;
+    _lifecycleGeneration++;
+    _sourceGeneration++;
+    _processing = false;
     _playerCount = 0;
     if (removeSafeArea) {
       showSystemBar();
@@ -1935,9 +2061,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     _disableAutoEnterPip();
     setPlayCallBack(null);
     dmState.clear();
-    if (showSeekPreview) {
-      _clearPreview();
-    }
+    _clearPreview();
     if (Platform.isAndroid) {
       AndroidHelper$ToDart.onUserLeaveHint = null;
     } else if (Platform.isIOS) {
@@ -1949,6 +2073,10 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     volumeTimer = null;
     _retryTimer?.cancel();
     _retryTimer = null;
+    _stopWakeLockTimer();
+    cancelLongPressTimer();
+    volumeIndicator.value = false;
+    volumeInterceptEventStream = false;
     // _position.close();
     // _playerEventSubs?.cancel();
     // _sliderPosition.close();
@@ -1970,15 +2098,19 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     unbindAudioEffect();
     _positionListeners.clear();
     _statusListeners.clear();
-    _stopWakeLockTimer();
-    WakelockPlus.disable();
+    unawaited(WakelockPlus.disable());
     if (kDebugMode) {
       debugPrint('dispose player');
     }
-    _videoPlayerController?.dispose();
+    final player = _videoPlayerController;
     _videoPlayerController = null;
     _videoController = null;
-    _instance = null;
+    if (player != null) unawaited(player.dispose());
+    _playbackRequest = null;
+    _playbackRequestGeneration = -1;
+    _sourceLoadQueue = Future<void>.value();
+    _lifecycle = _PlayerControllerLifecycle.disposed;
+    if (identical(_instance, this)) _instance = null;
     videoPlayerServiceHandler?.clear();
   }
 

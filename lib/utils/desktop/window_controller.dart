@@ -2,6 +2,8 @@ import 'dart:async' show Timer;
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/services/service_locator.dart';
+import 'package:PiliPlus/services/shutdown_timer_service.dart';
 import 'package:PiliPlus/utils/desktop/tray_controller.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -34,8 +36,10 @@ class WindowController {
   late bool minimizeOnExit = Pref.minimizeOnExit;
   late bool pauseOnMinimize = Pref.pauseOnMinimize;
   late bool isPlaying = false;
+  bool _isClosing = false;
 
   void init() {
+    if (_isClosing) return;
     assert(_window == null);
 
     final window = WindowManager.instance.getCurrent();
@@ -46,6 +50,7 @@ class WindowController {
   }
 
   void _windowListener(WindowEvent event) {
+    if (_isClosing) return;
     switch (event) {
       case WindowFocusedEvent():
         // https://github.com/leanflutter/window_manager/issues/571
@@ -140,10 +145,31 @@ class WindowController {
   }
 
   Future<void> onClose() async {
-    await GStorage.compact();
-    await GStorage.close();
-    TrayController.instance.dispose();
-    DeviceUtils.exitApp();
+    if (_isClosing) return;
+    _isClosing = true;
+    dispose();
+    shutdownTimerService.dispose();
+    try {
+      await audioSessionHandler?.dispose();
+    } catch (_) {
+      // Continue shutdown even if platform audio cleanup fails.
+    }
+    try {
+      TrayController.instance.dispose();
+    } catch (_) {
+      // Continue shutdown if native tray teardown fails.
+    }
+    try {
+      await GStorage.compact();
+    } catch (_) {
+      // Compaction is best effort; always close the storage handles.
+    } finally {
+      try {
+        await GStorage.close();
+      } finally {
+        DeviceUtils.exitApp();
+      }
+    }
   }
 
   void _setOpacityOnWindows(double opacity) {
@@ -161,6 +187,7 @@ class WindowController {
   }
 
   void show() {
+    if (_isClosing) return;
     _window
       ?..focus()
       ..show();
@@ -175,8 +202,19 @@ class WindowController {
 
   void dispose() {
     _moveTimer?.cancel();
+    _moveTimer = null;
     _resizeTimer?.cancel();
-    _window?.removeListener(_windowId!);
+    _resizeTimer = null;
+    final window = _window;
+    final listenerId = _windowId;
     _window = null;
+    _windowId = null;
+    if (window != null && listenerId != null) {
+      try {
+        window.removeListener(listenerId);
+      } catch (_) {
+        // The native window may already be shutting down.
+      }
+    }
   }
 }
