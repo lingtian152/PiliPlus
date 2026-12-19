@@ -806,7 +806,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       if (!isCurrent()) return;
       if (_playerCount == 0) {
         _removeListeners();
-        _videoPlayerController?.dispose();
+        await _videoPlayerController?.dispose();
         _videoPlayerController = null;
         _videoController = null;
         return;
@@ -1003,7 +1003,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       }
       if (_playerCount == 0) {
         _removeListeners();
-        player.dispose();
+        await player.dispose();
         player = null;
         _videoController = null;
         return;
@@ -2059,7 +2059,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     unbindAudioEffect();
     _positionListeners.clear();
     _statusListeners.clear();
-    WakelockPlus.disable();
+    unawaited(WakelockPlus.disable());
     if (kDebugMode) {
       debugPrint('dispose player');
     }
