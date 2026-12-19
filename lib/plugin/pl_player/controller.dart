@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, Timer;
+import 'dart:async' show Completer, StreamSubscription, Timer, unawaited;
 import 'dart:convert' show ascii;
 import 'dart:io' show Platform;
 import 'dart:math' show max, min;
@@ -629,8 +629,9 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   StreamSubscription<OrientationParams>? _orientationListener;
 
   void _stopOrientationListener() {
-    _orientationListener?.cancel();
+    final listener = _orientationListener;
     _orientationListener = null;
+    if (listener != null) unawaited(listener.cancel());
   }
 
   void _onOrientationChanged(OrientationParams param) {
@@ -1462,9 +1463,12 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   void _removeListeners() {
     _retryTimer?.cancel();
     _retryTimer = null;
-    _subscriptions?.forEach((e) => e.cancel());
-    _subscriptions?.clear();
+    final subscriptions = _subscriptions;
     _subscriptions = null;
+    if (subscriptions != null && subscriptions.isNotEmpty) {
+      unawaited(Future.wait(subscriptions.map((subscription) => subscription.cancel())));
+      subscriptions.clear();
+    }
     _playbackRequest = null;
     _proxyFallback = false;
     _proxyFallbackPending = false;
@@ -2018,9 +2022,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     _disableAutoEnterPip();
     setPlayCallBack(null);
     dmState.clear();
-    if (showSeekPreview) {
-      _clearPreview();
-    }
+    _clearPreview();
     if (Platform.isAndroid) {
       AndroidHelper$ToDart.onUserLeaveHint = null;
     } else if (Platform.isIOS) {
@@ -2032,6 +2034,10 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     volumeTimer = null;
     _retryTimer?.cancel();
     _retryTimer = null;
+    _stopWakeLockTimer();
+    cancelLongPressTimer();
+    volumeIndicator.value = false;
+    volumeInterceptEventStream = false;
     // _position.close();
     // _playerEventSubs?.cancel();
     // _sliderPosition.close();
@@ -2053,7 +2059,6 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     unbindAudioEffect();
     _positionListeners.clear();
     _statusListeners.clear();
-    _stopWakeLockTimer();
     WakelockPlus.disable();
     if (kDebugMode) {
       debugPrint('dispose player');
@@ -2061,8 +2066,9 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     final player = _videoPlayerController;
     _videoPlayerController = null;
     _videoController = null;
-    player?.dispose();
+    if (player != null) unawaited(player.dispose());
     _playbackRequest = null;
+    _sourceLoadQueue = Future<void>.value();
     _lifecycle = _PlayerControllerLifecycle.disposed;
     if (identical(_instance, this)) _instance = null;
     videoPlayerServiceHandler?.clear();
