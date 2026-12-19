@@ -1,3 +1,5 @@
+import 'dart:async' show StreamSubscription;
+
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:audio_session/audio_session.dart';
@@ -5,10 +7,13 @@ import 'package:audio_session/audio_session.dart';
 class AudioSessionHandler {
   late final AudioSession _session;
   late final Future<void> _initFuture;
+  final List<StreamSubscription<dynamic>> _subscriptions = [];
   bool _shouldResume = false;
+  bool _disposed = false;
 
   Future<bool> setActive(bool active) async {
     await _initFuture;
+    if (_disposed) return false;
     return _session.setActive(active);
   }
 
@@ -19,17 +24,36 @@ class AudioSessionHandler {
   Future<void> initSession() async {
     _session = await AudioSession.instance;
     await _session.configure(const AudioSessionConfiguration.music());
+    if (_disposed) return;
 
-    _session.interruptionEventStream.listen(_onInterrupted);
+    _subscriptions
+      ..add(_session.interruptionEventStream.listen(_onInterrupted))
+      // 耳机拔出暂停
+      ..add(_session.becomingNoisyEventStream.listen((_) {
+        if (_disposed) return;
+        videoPlayerServiceHandler?.onPause?.call() ??
+            PlPlayerController.pauseIfExists();
+      }));
+  }
 
-    // 耳机拔出暂停
-    _session.becomingNoisyEventStream.listen((_) {
-      videoPlayerServiceHandler?.onPause?.call() ??
-          PlPlayerController.pauseIfExists();
-    });
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    try {
+      await _initFuture;
+    } catch (_) {
+      // Initialization may fail when the platform audio session is unavailable.
+    }
+    final subscriptions = List<StreamSubscription<dynamic>>.of(_subscriptions);
+    _subscriptions.clear();
+    await Future.wait(
+      subscriptions.map((subscription) => subscription.cancel()),
+    );
+    _shouldResume = false;
   }
 
   void _onInterrupted(AudioInterruptionEvent event) {
+    if (_disposed) return;
     if (event.begin) {
       final player = PlPlayerController.instance;
       switch (event.type) {
