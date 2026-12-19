@@ -121,8 +121,6 @@ class PLVideoPlayer extends StatefulWidget {
 
 class _PLVideoPlayerState extends State<PLVideoPlayer>
     with WidgetsBindingObserver, TickerProviderStateMixin {
-  bool _initialLoadFinished = false;
-  Worker? _dataStatusWorker;
   late AnimationController _animationController;
   late VideoController videoController;
   late final CommonIntroController introController = widget.introController!;
@@ -256,18 +254,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     super.initState();
     addObserverMobile(this);
 
-    _initialLoadFinished =
-        plPlayerController.dataStatus.value != DataStatus.none &&
-        plPlayerController.dataStatus.value != DataStatus.loading;
-    _dataStatusWorker = ever<DataStatus>(
-      plPlayerController.dataStatus,
-      (status) {
-        if (status == DataStatus.loaded || status == DataStatus.error) {
-          _initialLoadFinished = true;
-        }
-      },
-    );
-
     _controlsListener = plPlayerController.showControls.listen(
       _onControlChanged,
     );
@@ -391,7 +377,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
   @override
   void dispose() {
-    _dataStatusWorker?.dispose();
     removeObserverMobile(this);
     _danmakuListener?.cancel();
     _tapGestureRecognizer.dispose();
@@ -1966,7 +1951,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         Obx(() {
           final dataStatus = plPlayerController.dataStatus.value;
           final isInitialLoading =
-              dataStatus == DataStatus.loading && !_initialLoadFinished;
+              dataStatus == DataStatus.loading &&
+              !plPlayerController.hasCompletedInitialLoad;
           final isDataLoading = dataStatus == DataStatus.loading;
           final isPlaybackBuffering =
               plPlayerController.isBuffering.value &&
