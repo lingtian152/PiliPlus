@@ -823,6 +823,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       }
 
       await _initializePlayer();
+      if (!isCurrent()) return;
       onInit?.call();
     } catch (err, stackTrace) {
       if (!isCurrent()) return;
