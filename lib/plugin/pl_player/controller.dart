@@ -1158,8 +1158,20 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     bool inSourceQueue = false,
   }) async {
     if (!inSourceQueue) {
-      // Wait for queued source replacements so stale proxy opens cannot overtake them.
-      await _sourceLoadQueue;
+      // Serialize proxy fallback with source replacement in both directions.
+      final previous = _sourceLoadQueue;
+      final completer = Completer<void>();
+      _sourceLoadQueue = completer.future;
+      try {
+        await previous;
+        await _retryWithProxy(
+          generation: generation,
+          inSourceQueue: true,
+        );
+      } finally {
+        completer.complete();
+      }
+      return;
     }
     if (!_isCurrentSource(generation) ||
         generation != _playbackRequestGeneration) return;
