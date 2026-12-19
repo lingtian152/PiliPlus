@@ -808,8 +808,8 @@ class DownloadService extends GetxService {
       await _updateBiliDownloadEntryJson(entry);
       if (_isClosing || curDownload.value?.cid != entry.cid) return;
       waitDownloadQueue.remove(entry);
-    downloadList.insert(0, entry);
-    flagNotifier.refresh();
+      downloadList.insert(0, entry);
+      flagNotifier.refresh();
       _curCid = null;
       curDownload.value = null;
       _downloadManager = null;
