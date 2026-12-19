@@ -47,7 +47,13 @@ class AudioSessionHandler {
     final subscriptions = List<StreamSubscription<dynamic>>.of(_subscriptions);
     _subscriptions.clear();
     await Future.wait(
-      subscriptions.map((subscription) => subscription.cancel()),
+      subscriptions.map((subscription) async {
+        try {
+          await subscription.cancel();
+        } catch (_) {
+          // Continue releasing the remaining subscriptions.
+        }
+      }),
     );
     _shouldResume = false;
   }

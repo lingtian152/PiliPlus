@@ -96,6 +96,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
   bool _proxyFallback = false;
   bool _proxyFallbackPending = false;
+  int _playbackRequestGeneration = 0;
 
   static PlPlayerController? _instance;
 
@@ -916,33 +917,34 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       ),
     );
 
-    // >100% 的音量走 af 增益+限幅，避免直接放大 mpv volume 导致削波
-    await setVolumeCapped(
-      player,
-      PlatformUtils.isMobile ? Pref.playerVolume / 100 : volume.value,
-    );
-
-    assert(_videoController == null);
-
-    _videoController = await VideoController.create(
-      player,
-      configuration: VideoControllerConfiguration(
-        enableHardwareAcceleration: hwdec != null,
-        androidAttachSurfaceAfterVideoParameters: false,
-        hwdec: hwdec,
-      ),
-    );
-
-    if (Platform.isAndroid) {
-      // Avoid sizing the surface using mpv's idle window between media loads.
-      player.setProperty('force-window', 'no');
+    try {
+      // >100% 的音量走 af 增益+限幅，避免直接放大 mpv volume 导致削波
+      await setVolumeCapped(
+        player,
+        PlatformUtils.isMobile ? Pref.playerVolume / 100 : volume.value,
+      );
+      assert(_videoController == null);
+      final videoController = await VideoController.create(
+        player,
+        configuration: VideoControllerConfiguration(
+          enableHardwareAcceleration: hwdec != null,
+          androidAttachSurfaceAfterVideoParameters: false,
+          hwdec: hwdec,
+        ),
+      );
+      _videoController = videoController;
+      if (Platform.isAndroid) {
+        // Avoid sizing the surface using mpv's idle window between media loads.
+        player.setProperty('force-window', 'no');
+      }
+      player.setMediaHeader(userAgent: BrowserUa.pc, referer: HttpString.baseUrl);
+      _startListeners(player);
+      return player;
+    } catch (_) {
+      _videoController = null;
+      await player.dispose();
+      rethrow;
     }
-
-    player.setMediaHeader(userAgent: BrowserUa.pc, referer: HttpString.baseUrl);
-
-    _startListeners(player);
-
-    return player;
   }
 
   Map<String, String> get buffer => Pref.initBuffer(
@@ -1038,6 +1040,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       isFileSource: dataSource is FileSource,
     );
     _playbackRequest = request;
+    _playbackRequestGeneration = generation;
     _proxyFallback = false;
     _proxyFallbackPending = false;
 
@@ -1049,7 +1052,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         play: false,
       );
     } on Object {
-      await _retryWithProxy();
+      await _retryWithProxy(generation: generation, inSourceQueue: true);
     }
   }
 
@@ -1150,26 +1153,41 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         event.startsWith('tcp: ffurl_read returned ');
   }
 
-  Future<void> _retryWithProxy() async {
+  Future<void> _retryWithProxy({
+    required int generation,
+    bool inSourceQueue = false,
+  }) async {
+    if (!inSourceQueue) {
+      // Wait for queued source replacements so stale proxy opens cannot overtake them.
+      await _sourceLoadQueue;
+    }
+    if (!_isCurrentSource(generation) ||
+        generation != _playbackRequestGeneration) return;
     final request = _playbackRequest;
     final player = _videoPlayerController;
     if (request == null || player == null) return;
     if (_proxyFallback || _proxyFallbackPending) return;
-
     _proxyFallback = true;
     _proxyFallbackPending = true;
     try {
       final position = player.state.position;
+      if (!_isCurrentSource(generation) ||
+          !identical(player, _videoPlayerController) ||
+          !identical(request, _playbackRequest)) return;
       final start = position > Duration.zero ? position : request.seekTo;
       await player.open(
         _buildMedia(request, useProxy: true, start: start),
         play: true,
       );
     } on Object {
-      // The proxy could not be started or built; retry the direct path.
-      _scheduleRefresh();
+      if (_isCurrentSource(generation) &&
+          generation == _playbackRequestGeneration) {
+        _scheduleRefresh();
+      }
     } finally {
-      _proxyFallbackPending = false;
+      if (generation == _playbackRequestGeneration) {
+        _proxyFallbackPending = false;
+      }
     }
   }
 
@@ -1425,7 +1443,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           return;
         }
         if (_shouldTryProxy(event)) {
-          _retryWithProxy();
+          _retryWithProxy(generation: _playbackRequestGeneration);
           return;
         }
         final policy = _playerErrorPolicy(event);
@@ -2076,6 +2094,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     _videoController = null;
     if (player != null) unawaited(player.dispose());
     _playbackRequest = null;
+    _playbackRequestGeneration = -1;
     _sourceLoadQueue = Future<void>.value();
     _lifecycle = _PlayerControllerLifecycle.disposed;
     if (identical(_instance, this)) _instance = null;

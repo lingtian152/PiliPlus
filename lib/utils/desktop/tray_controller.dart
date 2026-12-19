@@ -72,6 +72,7 @@ class TrayController {
   }
 
   Future<void> _trayListener(TrayIconEvent event) async {
+    if (_disposed) return;
     switch (event) {
       case TrayIconClickedEvent():
         WindowController.instance.toggleVisibility();
@@ -86,25 +87,37 @@ class TrayController {
     _disposed = true;
 
     for (final (item, id) in _trayMenuItems) {
-      item
-        ..removeListener(id)
-        ..dispose();
+      try {
+        item.removeListener(id);
+      } catch (_) {}
+      try {
+        item.dispose();
+      } catch (_) {}
     }
     _trayMenuItems.clear();
-
-    _trayMenu?.dispose();
+    final trayMenu = _trayMenu;
     _trayMenu = null;
-
-    _icon?.dispose();
+    try {
+      trayMenu?.dispose();
+    } catch (_) {}
+    final icon = _icon;
     _icon = null;
-
+    try {
+      icon?.dispose();
+    } catch (_) {}
     final trayIcon = _trayIcon;
     final listenerId = _trayListenerId;
     _trayIcon = null;
     _trayListenerId = null;
     if (trayIcon != null) {
-      if (listenerId != null) trayIcon.removeListener(listenerId);
-      trayIcon.dispose();
+      if (listenerId != null) {
+        try {
+          trayIcon.removeListener(listenerId);
+        } catch (_) {}
+      }
+      try {
+        trayIcon.dispose();
+      } catch (_) {}
     }
   }
 }

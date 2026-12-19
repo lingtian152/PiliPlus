@@ -63,6 +63,13 @@ class DownloadService extends GetxService {
   DownloadManager? _downloadManager;
   DownloadManager? _audioDownloadManager;
   bool _isClosing = false;
+  bool _isCompleting = false;
+  int _downloadGeneration = 0;
+
+  bool _isCurrentDownload(BiliDownloadEntryInfo entry, int generation) =>
+      !_isClosing &&
+      generation == _downloadGeneration &&
+      curDownload.value?.cid == entry.cid;
 
   late Future<void> waitForInitialization;
 
@@ -81,6 +88,7 @@ class DownloadService extends GetxService {
   @override
   void onClose() {
     _isClosing = true;
+    _downloadGeneration++;
     final cleanup = _downloadLock.synchronized(
       () => cancelDownload(isDelete: false, downloadNext: false),
     );
@@ -101,11 +109,14 @@ class DownloadService extends GetxService {
   Future<void> _readDownloadList() async {
     downloadList.clear();
     final downloadDir = Directory(await _getDownloadPath());
+    if (_isClosing) return;
     await for (final dir in downloadDir.list()) {
+      if (_isClosing) return;
       if (dir is Directory) {
         downloadList.addAll(await _readDownloadDirectory(dir));
       }
     }
+    if (_isClosing) return;
     downloadList.sort((a, b) => b.timeUpdateStamp.compareTo(a.timeUpdateStamp));
   }
 
@@ -133,9 +144,10 @@ class DownloadService extends GetxService {
                   )
                   ..pageDirPath = pageDir.path
                   ..entryDirPath = entryDirPath;
+            if (_isClosing) return result;
             if (entry.isCompleted) {
               result.add(entry);
-            } else {
+            } else if (!_isClosing) {
               waitDownloadQueue.add(entry..status = DownloadStatus.wait);
             }
           } catch (_) {
@@ -284,17 +296,21 @@ class DownloadService extends GetxService {
   }
 
   Future<void> _createDownload(BiliDownloadEntryInfo entry) async {
+    if (_isClosing) return;
     final entryDir = await _getDownloadEntryDir(entry);
+    if (_isClosing) return;
     final entryDirPath = entryDir.path;
     final entryJsonFile = File(path.join(entryDirPath, _entryFile));
     await entryJsonFile.writeAsString(jsonEncode(entry.toJson()));
+    if (_isClosing) return;
     entry
       ..pageDirPath = entryDir.parent.path
       ..entryDirPath = entryDirPath
       ..status = DownloadStatus.wait;
+    if (_isClosing) return;
     waitDownloadQueue.add(entry);
-    if (curDownload.value?.status.isDownloading != true) {
-      queueDownload(entry);
+    if (!_isClosing && curDownload.value?.status.isDownloading != true) {
+      await queueDownload(entry);
     }
   }
 
@@ -346,8 +362,10 @@ class DownloadService extends GetxService {
 
     _curCid = entry.cid;
     curDownload.value = entry;
+    _isCompleting = false;
     waitDownloadQueue.refresh();
-    await _startDownload(entry);
+    final generation = ++_downloadGeneration;
+    await _startDownload(entry, generation);
   }
 
   Future<bool> downloadDanmaku({
@@ -373,7 +391,9 @@ class DownloadService extends GetxService {
           cid: cid,
           segmentIndex: 1,
         )).data;
+        if (!isUpdate && (_isClosing || curDownload.value?.cid != cid)) return false;
         for (var start = 2; start <= seg; start += _maxDanmakuConcurrency) {
+          if (!isUpdate && (_isClosing || curDownload.value?.cid != cid)) return false;
           final end = start + _maxDanmakuConcurrency - 1;
           final responses = await Future.wait([
             for (var index = start; index <= seg && index <= end; index++)
@@ -384,11 +404,12 @@ class DownloadService extends GetxService {
           }
           responses.clear();
         }
+        if (!isUpdate && (_isClosing || curDownload.value?.cid != cid)) return false;
         await danmakuFile.writeAsBytes(danmaku.writeToBuffer());
 
         return true;
       } catch (e) {
-        if (!isUpdate) {
+        if (!isUpdate && !_isClosing && curDownload.value?.cid == cid) {
           _updateCurStatus(DownloadStatus.failDanmaku);
         }
         if (kDebugMode) SmartDialog.showToast(e.toString());
@@ -623,11 +644,10 @@ class DownloadService extends GetxService {
     return false;
   }
 
-  Future<void> _startDownload(BiliDownloadEntryInfo entry) async {
+  Future<void> _startDownload(BiliDownloadEntryInfo entry, int generation) async {
+    bool isCurrent() => _isCurrentDownload(entry, generation);
     try {
-      if (!await downloadDanmaku(entry: entry)) {
-        return;
-      }
+      if (!await downloadDanmaku(entry: entry) || !isCurrent()) return;
 
       // ugc segments
       if (entry.pageData != null && Pref.enableSponsorBlock) {
@@ -646,6 +666,7 @@ class DownloadService extends GetxService {
         source: entry.source,
         pageData: entry.pageData,
       );
+      if (!isCurrent()) return;
       if (qaBefore != entry.preferedVideoQuality) waitDownloadQueue.refresh();
 
       // pgc segments, volume
@@ -666,7 +687,7 @@ class DownloadService extends GetxService {
         if (cachePlayInfo) updatePlayInfo(entry),
       ]);
 
-      if (curDownload.value?.cid != entry.cid) {
+      if (!isCurrent()) {
         return;
       }
 
@@ -709,6 +730,7 @@ class DownloadService extends GetxService {
           break;
       }
     } catch (e, s) {
+      if (!isCurrent()) return;
       _updateCurStatus(DownloadStatus.failPlayUrl);
       if (kDebugMode) {
         debugPrint('get download url error: $e\n\n$s');
@@ -775,22 +797,27 @@ class DownloadService extends GetxService {
   }
 
   Future<void> _completeDownload() async {
+    if (_isClosing || _isCompleting) return;
     final entry = curDownload.value;
-    if (entry == null) {
-      return;
-    }
+    if (entry == null) return;
+    _isCompleting = true;
     entry
       ..downloadedBytes = entry.totalBytes
       ..isCompleted = true;
-    await _updateBiliDownloadEntryJson(entry);
-    waitDownloadQueue.remove(entry);
+    try {
+      await _updateBiliDownloadEntryJson(entry);
+      if (_isClosing || curDownload.value?.cid != entry.cid) return;
+      waitDownloadQueue.remove(entry);
     downloadList.insert(0, entry);
     flagNotifier.refresh();
-    _curCid = null;
-    curDownload.value = null;
-    _downloadManager = null;
-    _audioDownloadManager = null;
-    nextDownload();
+      _curCid = null;
+      curDownload.value = null;
+      _downloadManager = null;
+      _audioDownloadManager = null;
+      nextDownload();
+    } finally {
+      _isCompleting = false;
+    }
   }
 
   void nextDownload() {

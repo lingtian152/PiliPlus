@@ -39,6 +39,7 @@ class WindowController {
   bool _isClosing = false;
 
   void init() {
+    if (_isClosing) return;
     assert(_window == null);
 
     final window = WindowManager.instance.getCurrent();
@@ -49,6 +50,7 @@ class WindowController {
   }
 
   void _windowListener(WindowEvent event) {
+    if (_isClosing) return;
     switch (event) {
       case WindowFocusedEvent():
         // https://github.com/leanflutter/window_manager/issues/571
@@ -147,11 +149,25 @@ class WindowController {
     _isClosing = true;
     dispose();
     shutdownTimerService.dispose();
-    await audioSessionHandler?.dispose();
-    TrayController.instance.dispose();
-    await GStorage.compact();
-    await GStorage.close();
-    DeviceUtils.exitApp();
+    try {
+      await audioSessionHandler?.dispose();
+    } catch (_) {
+      // Continue shutdown even if platform audio cleanup fails.
+    }
+    try {
+      TrayController.instance.dispose();
+    } catch (_) {
+      // Continue shutdown if native tray teardown fails.
+    }
+    try {
+      await GStorage.compact();
+    } finally {
+      try {
+        await GStorage.close();
+      } finally {
+        DeviceUtils.exitApp();
+      }
+    }
   }
 
   void _setOpacityOnWindows(double opacity) {
@@ -169,6 +185,7 @@ class WindowController {
   }
 
   void show() {
+    if (_isClosing) return;
     _window
       ?..focus()
       ..show();
@@ -191,7 +208,11 @@ class WindowController {
     _window = null;
     _windowId = null;
     if (window != null && listenerId != null) {
-      window.removeListener(listenerId);
+      try {
+        window.removeListener(listenerId);
+      } catch (_) {
+        // The native window may already be shutting down.
+      }
     }
   }
 }
