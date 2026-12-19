@@ -89,6 +89,8 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
   final Rx<DataStatus> dataStatus = Rx(.none);
 
+  bool hasCompletedInitialLoad = false;
+
   Duration? seekToPos;
   bool hasToasted = false;
   final RxBool isSeeking = false.obs;
@@ -785,6 +787,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       updateDuration(duration ?? _videoPlayerController!.state.duration);
       position.value = buffered.value = seekTo?.inSeconds ?? 0;
 
+      hasCompletedInitialLoad = true;
       dataStatus.value = .loaded;
 
       if (autoFullScreenFlag && autoEnterFullScreen) {
@@ -794,6 +797,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       await _initializePlayer();
       onInit?.call();
     } catch (err, stackTrace) {
+      hasCompletedInitialLoad = true;
       dataStatus.value = DataStatus.error;
       if (kDebugMode) {
         debugPrint(stackTrace.toString());
