@@ -2,6 +2,7 @@ import 'dart:async' show Timer;
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/desktop/tray_controller.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -34,6 +35,7 @@ class WindowController {
   late bool minimizeOnExit = Pref.minimizeOnExit;
   late bool pauseOnMinimize = Pref.pauseOnMinimize;
   late bool isPlaying = false;
+  bool _isClosing = false;
 
   void init() {
     assert(_window == null);
@@ -140,9 +142,13 @@ class WindowController {
   }
 
   Future<void> onClose() async {
+    if (_isClosing) return;
+    _isClosing = true;
+    dispose();
+    await audioSessionHandler?.dispose();
+    TrayController.instance.dispose();
     await GStorage.compact();
     await GStorage.close();
-    TrayController.instance.dispose();
     DeviceUtils.exitApp();
   }
 
@@ -175,8 +181,15 @@ class WindowController {
 
   void dispose() {
     _moveTimer?.cancel();
+    _moveTimer = null;
     _resizeTimer?.cancel();
-    _window?.removeListener(_windowId!);
+    _resizeTimer = null;
+    final window = _window;
+    final listenerId = _windowId;
     _window = null;
+    _windowId = null;
+    if (window != null && listenerId != null) {
+      window.removeListener(listenerId);
+    }
   }
 }
