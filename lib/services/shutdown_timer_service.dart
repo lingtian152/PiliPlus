@@ -62,6 +62,13 @@ class ShutdownTimerService {
     _durationInMinutes = durationInMinutes;
   }
 
+  void dispose() {
+    reset();
+    _waitUntilCompleted = false;
+    onPause = null;
+    isPlaying = null;
+  }
+
   void _startShutdownTimer(int durationInMinutes) {
     reset(durationInMinutes);
     if (durationInMinutes == 0) {
