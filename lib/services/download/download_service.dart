@@ -421,6 +421,7 @@ class DownloadService extends GetxService {
 
   Future<bool> _downloadCover({
     required BiliDownloadEntryInfo entry,
+    int? generation,
   }) async {
     try {
       final filePath = path.join(entry.entryDirPath, PathUtils.coverName);
@@ -430,6 +431,9 @@ class DownloadService extends GetxService {
       final file = (await CacheManager.manager.getFileFromCache(
         entry.cover,
       ))?.file;
+      if (generation != null && !_isCurrentDownload(entry, generation)) {
+        return false;
+      }
       if (file != null) {
         await file.copy(filePath);
       } else {
@@ -449,11 +453,17 @@ class DownloadService extends GetxService {
     }
   }
 
-  Future<bool> updateUgcSegments(BiliDownloadEntryInfo entry) async {
+  Future<bool> updateUgcSegments(
+    BiliDownloadEntryInfo entry, {
+    int? generation,
+  }) async {
     final res = await SponsorBlock.getSkipSegments(
       bvid: entry.bvid,
       cid: entry.pageData!.cid,
     );
+    if (generation != null && !_isCurrentDownload(entry, generation)) {
+      return false;
+    }
     if (res case Success(:final response)) {
       if (response.isNotEmpty) {
         entry.segments = response;
@@ -504,7 +514,10 @@ class DownloadService extends GetxService {
     return false;
   }
 
-  Future<bool> updatePlayInfo(BiliDownloadEntryInfo entry) async {
+  Future<bool> updatePlayInfo(
+    BiliDownloadEntryInfo entry, {
+    int? generation,
+  }) async {
     try {
       final pageData = entry.pageData;
       if (pageData == null) return true;
@@ -512,6 +525,9 @@ class DownloadService extends GetxService {
         bvid: entry.bvid,
         cid: pageData.cid,
       );
+      if (generation != null && !_isCurrentDownload(entry, generation)) {
+        return false;
+      }
       if (res case Success(:final response)) {
         bool needsUpdate = false;
 
@@ -531,13 +547,20 @@ class DownloadService extends GetxService {
                     )).dataOrNull,
                   )
                 : null);
+        if (generation != null && !_isCurrentDownload(entry, generation)) {
+          return false;
+        }
 
         if (subtitles != null && subtitles.isNotEmpty) {
           entry.subtitles = subtitles
               .map((e) => e.toLocal(entry.entryDirPath))
               .toList();
           needsUpdate = true;
-          Future.wait(subtitles.map((sub) => _downloadSubtitle(entry, sub)));
+          Future.wait(
+            subtitles.map(
+              (sub) => _downloadSubtitle(entry, sub, generation: generation),
+            ),
+          );
         }
 
         if (needsUpdate) {
@@ -555,11 +578,13 @@ class DownloadService extends GetxService {
 
   Future<void> _downloadSubtitle(
     BiliDownloadEntryInfo entry,
-    Subtitle sub,
-  ) async {
+    Subtitle sub, {
+    int? generation,
+  }) async {
     try {
       final bytes = await SubtitleUtils.getSubtitle(sub.subtitleUrl!);
-      if (bytes == null) return;
+      if (bytes == null ||
+          (generation != null && !_isCurrentDownload(entry, generation))) return;
       final file = File(sub.toPath(entry.entryDirPath));
       if (!file.existsSync()) await file.create(recursive: true);
       file.writeAsBytes(bytes);
@@ -651,7 +676,8 @@ class DownloadService extends GetxService {
 
       // ugc segments
       if (entry.pageData != null && Pref.enableSponsorBlock) {
-        updateUgcSegments(entry);
+        await updateUgcSegments(entry, generation: generation);
+        if (!isCurrent()) return;
       }
 
       _updateCurStatus(DownloadStatus.getPlayUrl);
@@ -683,8 +709,8 @@ class DownloadService extends GetxService {
       final mediaJsonFile = File(path.join(videoDir.path, _indexFile));
       await Future.wait([
         mediaJsonFile.writeAsString(jsonEncode(mediaFileInfo.toJson())),
-        _downloadCover(entry: entry),
-        if (cachePlayInfo) updatePlayInfo(entry),
+        _downloadCover(entry: entry, generation: generation),
+        if (cachePlayInfo) updatePlayInfo(entry, generation: generation),
       ]);
 
       if (!isCurrent()) {
