@@ -1858,58 +1858,112 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         ],
 
         Obx(() {
-          if (plPlayerController.dataStatus.loading ||
+          final isLoading = plPlayerController.dataStatus.loading ||
               (plPlayerController.isBuffering.value &&
-                  plPlayerController.playerStatus.isPlaying)) {
-            return Positioned.fill(
-              child: GestureDetector(
-                onTap: plPlayerController.refreshPlayer,
-                child: ColoredBox(
-                  color: Colors.white,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Image.asset(
-                        'assets/images/legacy_player_loading.gif',
-                        width: 226,
-                        fit: BoxFit.contain,
-                        semanticLabel: '哔哩哔哩旧版小电视加载动画',
-                        gaplessPlayback: true,
-                      ),
-                      Positioned(
-                        left: 16,
-                        bottom: 12,
-                        child: DefaultTextStyle(
-                          style: const TextStyle(
-                            color: Color(0xFF212121),
-                            fontSize: 11,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text('哔哩哔哩动画'),
-                              Obx(() {
-                                final buffered =
-                                    plPlayerController.buffered.value;
-                                return Text(
-                                  buffered > 0
-                                      ? '正在缓冲 ${DurationUtils.formatDuration(buffered)}'
-                                      : '正在加载视频...',
-                                );
-                              }),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  plPlayerController.playerStatus.isPlaying);
+          return Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.97, end: 1).animate(animation),
+                  child: child,
                 ),
               ),
-            );
-          } else {
-            return const SizedBox.shrink();
-          }
+              child: isLoading
+                  ? LayoutBuilder(
+                      key: const ValueKey('legacy-player-loading'),
+                      builder: (context, constraints) {
+                        final tvWidth = math.min(
+                          constraints.maxWidth * 0.42,
+                          226.0,
+                        );
+                        return ColoredBox(
+                          color: Colors.white,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Tooltip(
+                                message: '点击重新加载',
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: plPlayerController.refreshPlayer,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(18),
+                                    child: Image.asset(
+                                      'assets/images/legacy_player_loading.gif',
+                                      width: tvWidth,
+                                      fit: BoxFit.contain,
+                                      semanticLabel: '哔哩哔哩旧版小电视加载动画，点击重新加载',
+                                      gaplessPlayback: true,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                left: 14,
+                                bottom: 12,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF5F5F5),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: const Color(0xFFE8E8E8),
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 7,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.circle,
+                                          size: 7,
+                                          color: Color(0xFF00A1D6),
+                                        ),
+                                        const SizedBox(width: 7),
+                                        Obx(() {
+                                          final buffered =
+                                              plPlayerController.buffered.value;
+                                          final status = buffered > 0
+                                              ? '正在缓冲 ${DurationUtils.formatDuration(buffered)}'
+                                              : '正在加载视频...';
+                                          return AnimatedSwitcher(
+                                            duration: const Duration(
+                                              milliseconds: 160,
+                                            ),
+                                            child: Text(
+                                              status,
+                                              key: ValueKey(status),
+                                              style: const TextStyle(
+                                                color: Color(0xFF333333),
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          );
+                                        }),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    )
+                  : const SizedBox.shrink(
+                      key: ValueKey('legacy-player-idle'),
+                    ),
+            ),
+          );
         }),
 
         /// 点击 快进/快退
