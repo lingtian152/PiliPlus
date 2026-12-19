@@ -161,6 +161,8 @@ class WindowController {
     }
     try {
       await GStorage.compact();
+    } catch (_) {
+      // Compaction is best effort; always close the storage handles.
     } finally {
       try {
         await GStorage.close();
