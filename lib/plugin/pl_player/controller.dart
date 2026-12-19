@@ -941,6 +941,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       _startListeners(player);
       return player;
     } catch (_) {
+      _removeListeners();
       _videoController = null;
       await player.dispose();
       rethrow;
