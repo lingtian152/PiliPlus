@@ -19,9 +19,10 @@ class TrayController {
   final List<(MenuItem, int)> _trayMenuItems = <(MenuItem, int)>[];
 
   final bool showTrayIcon = Pref.showTrayIcon;
+  bool _disposed = false;
 
   void init() {
-    if (!showTrayIcon) return;
+    if (!showTrayIcon || _disposed || _trayIcon != null) return;
 
     assert(_trayIcon == null);
 
@@ -75,13 +76,14 @@ class TrayController {
       case TrayIconClickedEvent():
         WindowController.instance.toggleVisibility();
       case TrayIconRightClickedEvent():
-        _trayIcon!.openContextMenu();
+        _trayIcon?.openContextMenu();
       case TrayIconDoubleClickedEvent():
     }
   }
 
   void dispose() {
-    if (!showTrayIcon) return;
+    if (_disposed || !showTrayIcon) return;
+    _disposed = true;
 
     for (final (item, id) in _trayMenuItems) {
       item
@@ -96,9 +98,13 @@ class TrayController {
     _icon?.dispose();
     _icon = null;
 
-    _trayIcon
-      ?..removeListener(_trayListenerId!)
-      ..dispose();
+    final trayIcon = _trayIcon;
+    final listenerId = _trayListenerId;
     _trayIcon = null;
+    _trayListenerId = null;
+    if (trayIcon != null) {
+      if (listenerId != null) trayIcon.removeListener(listenerId);
+      trayIcon.dispose();
+    }
   }
 }
