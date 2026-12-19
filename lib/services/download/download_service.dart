@@ -556,7 +556,7 @@ class DownloadService extends GetxService {
               .map((e) => e.toLocal(entry.entryDirPath))
               .toList();
           needsUpdate = true;
-          Future.wait(
+          await Future.wait(
             subtitles.map(
               (sub) => _downloadSubtitle(entry, sub, generation: generation),
             ),
@@ -587,7 +587,7 @@ class DownloadService extends GetxService {
           (generation != null && !_isCurrentDownload(entry, generation))) return;
       final file = File(sub.toPath(entry.entryDirPath));
       if (!file.existsSync()) await file.create(recursive: true);
-      file.writeAsBytes(bytes);
+      await file.writeAsBytes(bytes);
     } catch (e, s) {
       if (kDebugMode) debugPrint('$e\n\n$s');
     }
