@@ -1465,8 +1465,16 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     _retryTimer = null;
     final subscriptions = _subscriptions;
     _subscriptions = null;
-    if (subscriptions != null && subscriptions.isNotEmpty) {
-      unawaited(Future.wait(subscriptions.map((subscription) => subscription.cancel())));
+    if (subscriptions != null) {
+      for (final subscription in subscriptions) {
+        unawaited(
+          subscription.cancel().catchError((Object error, StackTrace stackTrace) {
+            if (kDebugMode) {
+              debugPrint('player listener cleanup failed: $error');
+            }
+          }),
+        );
+      }
       subscriptions.clear();
     }
     _playbackRequest = null;
