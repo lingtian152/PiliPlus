@@ -706,8 +706,9 @@ class DownloadService extends GetxService {
           _downloadManager = DownloadManager(
             url: mediaFileInfo.video.first.baseUrl,
             path: path.join(videoDir.path, PathUtils.videoNameType2),
-            onReceiveProgress: _onReceive,
-            onDone: _onDone,
+            onReceiveProgress: (progress, total) =>
+                _onReceive(progress, total, generation),
+            onDone: ([error]) => _onDone(error, generation),
           );
           final audio = mediaFileInfo.audio;
           if (audio != null && audio.isNotEmpty) {
@@ -785,7 +786,7 @@ class DownloadService extends GetxService {
     if (_isClosing || generation != _downloadGeneration) return;
     if (_downloadManager?.status == DownloadStatus.completed) {
       if (error == null) {
-        _completeDownload();
+        _completeDownload(generation);
       } else {
         final status = _audioDownloadManager?.status ?? DownloadStatus.pause;
         _updateCurStatus(
