@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/services/service_locator.dart';
+import 'package:PiliPlus/services/shutdown_timer_service.dart';
 import 'package:PiliPlus/utils/desktop/tray_controller.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -145,6 +146,7 @@ class WindowController {
     if (_isClosing) return;
     _isClosing = true;
     dispose();
+    shutdownTimerService.dispose();
     await audioSessionHandler?.dispose();
     TrayController.instance.dispose();
     await GStorage.compact();
