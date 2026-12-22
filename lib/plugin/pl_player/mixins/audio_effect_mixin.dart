@@ -132,8 +132,6 @@ mixin AudioEffectMixin {
     final rustResult = RustHttpEngine.processAudioEffects(
       gains: config.gains,
       volume: _effectVolume,
-      smartEnabled: config.smartEnabled,
-      smartStrength: config.smartStrength,
     );
     final chain = rustResult?['filter'] as String? ?? fallbackChain;
     final playerVolume =
@@ -143,7 +141,6 @@ mixin AudioEffectMixin {
     if (kDebugMode) {
       debugPrint(
         '[AudioEffect] af=$chain volume=${_effectVolume.toStringAsFixed(2)} '
-        'smartEQ=${config.smartEnabled} '
         'normalization=${Pref.audioNormalization}',
       );
     }

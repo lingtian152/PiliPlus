@@ -209,7 +209,7 @@ class VideoCardV extends StatelessWidget {
                     style: TextStyle(
                       height: 1.5,
                       fontSize: theme.textTheme.labelMedium!.fontSize,
-                      color: theme.colorScheme.outline,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -246,7 +246,9 @@ class VideoCardV extends StatelessWidget {
             TextSpan(
               style: TextStyle(
                 fontSize: theme.textTheme.labelSmall!.fontSize,
-                color: theme.colorScheme.outline.withValues(alpha: 0.8),
+                color: theme.colorScheme.onSurfaceVariant.withValues(
+                  alpha: 0.8,
+                ),
               ),
               text: DateFormatUtils.dateFormat(
                 videoItem.pubdate,

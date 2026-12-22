@@ -23,36 +23,36 @@ class HttpError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final child = Column(
       mainAxisSize: .min,
       mainAxisAlignment: .center,
       crossAxisAlignment: .center,
       children: [
-        const SizedBox(height: 40),
-        SvgPicture.asset(Assets.error, height: 200),
-        const SizedBox(height: 30),
+        const SizedBox(height: 32),
+        SvgPicture.asset(Assets.error, height: 140),
+        const SizedBox(height: 24),
         Padding(
-          padding: const .symmetric(horizontal: 16, vertical: 5),
+          padding: const .symmetric(horizontal: 24),
           child: SelectionText(
             errMsg ?? '没有数据',
             textAlign: .center,
-            style: theme.textTheme.titleSmall,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
         if (onReload != null)
-          FilledButton.tonal(
-            onPressed: onReload,
-            style: FilledButton.styleFrom(
-              tapTargetSize: .padded,
-              backgroundColor: theme.colorScheme.primary.withAlpha(20),
-            ),
-            child: Text(
-              btnText ?? '点击重试',
-              style: TextStyle(color: theme.colorScheme.primary),
+          Padding(
+            padding: const .only(top: 16),
+            child: FilledButton.tonalIcon(
+              onPressed: onReload,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(btnText ?? '重新加载'),
             ),
           ),
         if (safeArea)
-          SizedBox(height: 40 + MediaQuery.viewPaddingOf(context).bottom),
+          SizedBox(height: 32 + MediaQuery.viewPaddingOf(context).bottom),
       ],
     );
 

@@ -1225,25 +1225,55 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         event.startsWith('Can not open external file http://127.0.0.1:');
   }
 
+  /// Reopens the current media after a playback error.
+  ///
+  /// The refresh is serialized with source replacement and proxy fallback via
+  /// [_sourceLoadQueue], so an older retry can never overtake a newer source.
   Future<void>? refreshPlayer() {
-    if (_playerCount == 0 || dataSource is FileSource) {
+    if (_refreshInFlight || !_isActive || dataSource is FileSource) {
       return null;
     }
-    if (_videoPlayerController case final ctr? when (ctr.current.isNotEmpty)) {
-      final request = _playbackRequest;
-      if (request != null) {
-        _proxyFallback = false;
-        final start = isLive ? null : ctr.state.position;
-        return ctr.open(
-          _buildMedia(request, useProxy: false, start: start),
-          play: true,
-        );
-      }
-      var media = ctr.current.last;
-      if (!isLive) media = media.copyWith(start: ctr.state.position);
-      return ctr.open(media, play: true);
+    final player = _videoPlayerController;
+    if (player == null || player.current.isEmpty) {
+      return null;
     }
-    return null;
+
+    _refreshInFlight = true;
+    final generation = _sourceGeneration;
+    final previous = _sourceLoadQueue;
+    final completer = Completer<void>();
+    _sourceLoadQueue = completer.future;
+
+    Future<void> run() async {
+      try {
+        await previous;
+        if (!_isActive || generation != _sourceGeneration) return;
+        final currentPlayer = _videoPlayerController;
+        if (currentPlayer == null) return;
+
+        final request = _playbackRequest;
+        if (request != null) {
+          _proxyFallback = false;
+          final start = isLive ? null : currentPlayer.state.position;
+          await currentPlayer.open(
+            _buildMedia(request, useProxy: false, start: start),
+            play: true,
+          );
+          return;
+        }
+        if (currentPlayer.current.isEmpty) return;
+        var media = currentPlayer.current.last;
+        if (!isLive) {
+          media = media.copyWith(start: currentPlayer.state.position);
+        }
+        await currentPlayer.open(media, play: true);
+      } finally {
+        completer.complete();
+        _refreshInFlight = false;
+      }
+    }
+
+    return run();
   }
 
   // 开始播放
@@ -1266,13 +1296,41 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
   List<StreamSubscription>? _subscriptions;
   Timer? _retryTimer;
+  bool _refreshInFlight = false;
+
+  /// Reloads the current media after a fatal playback error.
+  ///
+  /// Only one refresh may run at a time, and failures are reported instead of
+  /// escaping from the stream listener and breaking the player UI.
+  Future<void> _refreshSafely() async {
+    if (_refreshInFlight || !_isActive) return;
+    _refreshInFlight = true;
+    try {
+      final future = refreshPlayer();
+      if (future != null) await future;
+    } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('plPlayer refresh failed: $error\n$stackTrace');
+      } else {
+        Utils.reportError('plPlayer refresh failed: $error\n$stackTrace');
+      }
+    } finally {
+      _refreshInFlight = false;
+    }
+  }
 
   void _scheduleRefresh() {
-    if (_playerCount == 0) return;
+    if (!_isActive) return;
     _retryTimer?.cancel();
     _retryTimer = Timer(const Duration(seconds: 3), () {
       _retryTimer = null;
-      if (_playerCount > 0) refreshPlayer();
+      if (!_isActive) return;
+      // A source open may still be serialized; wait for it instead of racing.
+      if (_processing) {
+        _scheduleRefresh();
+        return;
+      }
+      unawaited(_refreshSafely());
     });
   }
 
@@ -1471,7 +1529,15 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           return;
         }
         if (_shouldTryProxy(event)) {
-          _retryWithProxy(generation: _playbackRequestGeneration);
+          unawaited(
+            _retryWithProxy(
+              generation: _playbackRequestGeneration,
+            ).catchError((Object error) {
+              if (kDebugMode) {
+                debugPrint('plPlayer proxy retry failed: $error');
+              }
+            }),
+          );
           return;
         }
         final policy = _playerErrorPolicy(event);
@@ -1552,9 +1618,15 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   Future<void> setPlaybackSpeed(double speed) async {
     lastPlaybackSpeed = playbackSpeed;
 
-    if (speed == _videoPlayerController?.state.rate) return;
+    final player = _videoPlayerController;
+    if (player == null || speed == player.state.rate) return;
 
-    await _videoPlayerController?.setRate(speed);
+    try {
+      await player.setRate(speed);
+    } catch (error) {
+      if (kDebugMode) debugPrint('setPlaybackSpeed failed: $error');
+      return;
+    }
     if (!isLive) {
       _playbackSpeed.value = speed;
       _applyPlaybackSpeedBuffer(speed);
@@ -1600,7 +1672,12 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       await seekTo(Duration.zero);
     }
 
-    await _videoPlayerController?.play();
+    try {
+      await _videoPlayerController?.play();
+    } catch (error) {
+      if (kDebugMode) debugPrint('play failed: $error');
+      return;
+    }
 
     audioSessionHandler?.setActive(true);
 
@@ -1609,7 +1686,12 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
   /// 暂停播放
   Future<void> pause({bool notify = true, bool isInterrupt = false}) async {
-    await _videoPlayerController?.pause();
+    try {
+      await _videoPlayerController?.pause();
+    } catch (error) {
+      if (kDebugMode) debugPrint('pause failed: $error');
+      return;
+    }
     _transitionPlayerStatus('pause');
 
     // 主动暂停时让出音频焦点
@@ -1746,13 +1828,19 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
   // 双击播放、暂停
   Future<void> onDoubleTapCenter() async {
-    if (!isLive && isCompleted) {
-      await videoPlayerController!.seek(Duration.zero);
-      await videoPlayerController!.play();
-    } else if (videoPlayerController!.state.playing) {
-      await pause();
-    } else {
-      await play(hideControls: false);
+    final player = _videoPlayerController;
+    if (player == null) return;
+    try {
+      if (!isLive && isCompleted) {
+        await player.seek(Duration.zero);
+        await player.play();
+      } else if (player.state.playing) {
+        await pause();
+      } else {
+        await play(hideControls: false);
+      }
+    } catch (error) {
+      if (kDebugMode) debugPrint('toggle playback failed: $error');
     }
   }
 
@@ -1790,8 +1878,10 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   }
 
   void onForwardBackward(Duration duration) {
+    final player = _videoPlayerController;
+    if (player == null) return;
     seekTo(
-      duration.clamp(Duration.zero, videoPlayerController!.state.duration),
+      duration.clamp(Duration.zero, player.state.duration),
     ).whenComplete(play);
   }
 

@@ -143,18 +143,16 @@ class _HomePageState extends CommonPageState<HomePage>
   }
 
   Widget searchBar() {
-    const borderRadius = BorderRadius.all(Radius.circular(25));
+    const shape = StadiumBorder();
     return Expanded(
       child: SizedBox(
         height: 44,
         child: Material(
-          borderRadius: borderRadius,
-          color: _colorScheme.onSecondaryContainer.withValues(alpha: 0.05),
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          color: _colorScheme.surfaceContainerHigh,
           child: InkWell(
-            borderRadius: borderRadius,
-            splashColor: _colorScheme.primaryContainer.withValues(
-              alpha: 0.3,
-            ),
+            customBorder: shape,
             onTap: () => Get.toNamed(
               '/search',
               parameters: _homeController.enableSearchWord
@@ -163,10 +161,10 @@ class _HomePageState extends CommonPageState<HomePage>
             ),
             child: Row(
               children: [
-                const SizedBox(width: 14),
+                const SizedBox(width: 16),
                 Icon(
                   Icons.search_outlined,
-                  color: _colorScheme.onSecondaryContainer,
+                  color: _colorScheme.onSurfaceVariant,
                   semanticLabel: '搜索',
                 ),
                 const SizedBox(width: 10),
@@ -176,11 +174,11 @@ class _HomePageState extends CommonPageState<HomePage>
                       _homeController.defaultSearch.value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: _colorScheme.outline),
+                      style: TextStyle(color: _colorScheme.onSurfaceVariant),
                     ),
                   ),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 16),
               ],
             ),
           ),

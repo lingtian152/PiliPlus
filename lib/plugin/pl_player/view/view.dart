@@ -134,6 +134,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   bool _pauseDueToPauseUponEnteringBackgroundMode = false;
 
   StreamSubscription? _brightnessListener;
+  Timer? _brightnessThrottleTimer;
+  double? _pendingBrightness;
+
   void _onBrightnessChanged(double value) {
     if (mounted && _gestureType != .left) {
       _brightnessValue.value = value;
@@ -141,19 +144,27 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   }
 
   void _getSystemBrightness() {
-    ScreenBrightnessPlatform.instance.system.then((res) {
-      if (mounted) {
-        _brightnessValue.value = res;
-      }
-    });
+    unawaited(
+      ScreenBrightnessPlatform.instance.system
+          .then<void>((res) {
+            if (mounted) {
+              _brightnessValue.value = res;
+            }
+          })
+          .catchError((Object _) {}),
+    );
   }
 
   void _getAppBrightness() {
-    ScreenBrightnessPlatform.instance.application.then((res) {
-      if (mounted) {
-        _brightnessValue.value = res;
-      }
-    });
+    unawaited(
+      ScreenBrightnessPlatform.instance.application
+          .then<void>((res) {
+            if (mounted) {
+              _brightnessValue.value = res;
+            }
+          })
+          .catchError((Object _) {}),
+    );
   }
 
   void _onVolumeChanged(double value) {
@@ -176,11 +187,15 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   }
 
   void _getCurrVolume() {
-    FlutterVolumeController.getVolume().then((res) {
-      if (mounted) {
-        plPlayerController.volume.value = res!;
-      }
-    });
+    unawaited(
+      FlutterVolumeController.getVolume()
+          .then<void>((res) {
+            if (mounted && res != null) {
+              plPlayerController.volume.value = res;
+            }
+          })
+          .catchError((Object _) {}),
+    );
   }
 
   StreamSubscription? _controlsListener;
@@ -276,13 +291,13 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             _brightnessListener = ScreenBrightnessPlatform
                 .instance
                 .onSystemScreenBrightnessChanged
-                .listen(_onBrightnessChanged);
+                .listen(_onBrightnessChanged, onError: (Object _) {});
           } else {
             _getAppBrightness();
             _brightnessListener = ScreenBrightnessPlatform
                 .instance
                 .onApplicationScreenBrightnessChanged
-                .listen(_onBrightnessChanged);
+                .listen(_onBrightnessChanged, onError: (Object _) {});
           }
         } catch (_) {}
       });
@@ -368,6 +383,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   @override
   void dispose() {
     removeObserverMobile(this);
+    _brightnessTimer?.cancel();
+    _brightnessThrottleTimer?.cancel();
+    _pendingBrightness = null;
     _danmakuListener?.cancel();
     _tapGestureRecognizer.dispose();
     _longPressRecognizer?.dispose();
@@ -383,6 +401,23 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       FlutterVolumeController.removeListener();
     }
     super.dispose();
+  }
+
+  /// Coalesces high-frequency brightness gesture updates while keeping the
+  /// final value, so platform channel calls never queue up behind frames.
+  void _applyBrightnessByGesture(double value) {
+    _pendingBrightness = value;
+    if (_brightnessThrottleTimer != null) return;
+    setBrightness(value);
+    _pendingBrightness = null;
+    _brightnessThrottleTimer = Timer(const Duration(milliseconds: 20), () {
+      _brightnessThrottleTimer = null;
+      final pending = _pendingBrightness;
+      _pendingBrightness = null;
+      if (pending != null && mounted) {
+        setBrightness(pending);
+      }
+    });
   }
 
   /// Creates the bottom control bar for the current player state.
@@ -565,7 +600,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       final double level = maxHeight * 3;
       final double brightness = (_brightnessValue.value - delta.dy / level)
           .clamp(0.0, 1.0);
-      setBrightness(brightness);
+      _applyBrightnessByGesture(brightness);
     } else if (_gestureType == .center) {
       // 全屏
       const double threshold = 2.5; // 滑动阈值

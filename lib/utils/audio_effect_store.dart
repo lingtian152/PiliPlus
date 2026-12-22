@@ -42,14 +42,6 @@ class AudioEffectStore extends ChangeNotifier {
     );
   }
 
-  void setSmartEnabled(bool enabled) =>
-      _update(_config.copyWith(smartEnabled: enabled));
-
-  void setSmartStrength(double strength) {
-    if (!strength.isFinite) return;
-    _update(_config.copyWith(smartStrength: strength.clamp(0.1, 1.0)));
-  }
-
   void reset() => _update(const AudioEffectConfig());
 
   /// Relies on [AudioEffectConfig.==] to skip no-op updates.
@@ -87,7 +79,6 @@ abstract final class AudioEffectDebug {
     final config = AudioEffectStore.instance.config;
     return [
       'preset: ${config.preset.name}',
-      'smart EQ: ${config.smartEnabled ? 'on' : 'off'}',
       'af: ${_chain.isEmpty ? '(empty)' : _chain}',
       'volume: ${(_volume * 100).toStringAsFixed(0)}%',
       'normalization: ${_normalization == '0' ? 'off' : _normalization}',

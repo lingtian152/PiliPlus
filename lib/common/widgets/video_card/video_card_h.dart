@@ -190,7 +190,7 @@ class VideoCardH extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               height: 1,
-              color: theme.colorScheme.outline,
+              color: theme.colorScheme.onSurfaceVariant,
               overflow: .ellipsis,
             ),
           ),

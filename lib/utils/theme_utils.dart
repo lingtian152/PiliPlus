@@ -88,29 +88,23 @@ abstract final class ThemeUtils {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
+          borderRadius: BorderRadius.all(Radius.circular(4)),
         ),
-        elevation: 8,
-        actionTextColor: colorScheme.primary,
-        closeIconColor: colorScheme.secondary,
-        backgroundColor: colorScheme.secondaryContainer,
+        elevation: 6,
+        actionTextColor: colorScheme.inversePrimary,
+        closeIconColor: colorScheme.onInverseSurface,
+        backgroundColor: colorScheme.inverseSurface,
         contentTextStyle: TextStyle(
           fontFamily: fontFamily,
           fontWeight: fontWeight,
-          color: colorScheme.onSecondaryContainer,
+          color: colorScheme.onInverseSurface,
         ),
-      ),
-      popupMenuTheme: PopupMenuThemeData(
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
-        ),
-        surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,
       ),
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(14)),
+          borderRadius: BorderRadius.all(Radius.circular(12)),
         ),
         clipBehavior: Clip.antiAlias,
         color: colorScheme.surfaceContainerLow,
@@ -127,7 +121,7 @@ abstract final class ThemeUtils {
           : const ProgressIndicatorThemeData(year2023: false),
       dialogTheme: DialogThemeData(
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(20)),
+          borderRadius: BorderRadius.all(Radius.circular(28)),
         ),
         titleTextStyle: TextStyle(
           fontSize: 18,
@@ -135,12 +129,13 @@ abstract final class ThemeUtils {
           fontFamily: fontFamily,
           color: colorScheme.onSurface,
         ),
-        backgroundColor: colorScheme.surface,
-        constraints: const BoxConstraints(minWidth: 280, maxWidth: 420),
+        backgroundColor: colorScheme.surfaceContainerHigh,
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         elevation: 0,
-        backgroundColor: colorScheme.surface,
+        backgroundColor: colorScheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
           borderRadius: Style.bottomSheetRadius,
         ),
@@ -187,38 +182,22 @@ abstract final class ThemeUtils {
       filledButtonTheme: const FilledButtonThemeData(
         style: ButtonStyle(
           animationDuration: AppMotion.fast,
-          minimumSize: WidgetStatePropertyAll(Size(0, 42)),
-          padding: WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          ),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(12)),
-            ),
-          ),
-          shadowColor: WidgetStatePropertyAll(Colors.transparent),
+          minimumSize: WidgetStatePropertyAll(Size(0, 40)),
+          shape: WidgetStatePropertyAll(StadiumBorder()),
         ),
       ),
       outlinedButtonTheme: const OutlinedButtonThemeData(
         style: ButtonStyle(
           animationDuration: AppMotion.fast,
-          minimumSize: WidgetStatePropertyAll(Size(0, 42)),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(12)),
-            ),
-          ),
+          minimumSize: WidgetStatePropertyAll(Size(0, 40)),
+          shape: WidgetStatePropertyAll(StadiumBorder()),
         ),
       ),
       textButtonTheme: const TextButtonThemeData(
         style: ButtonStyle(
           animationDuration: AppMotion.fast,
           minimumSize: WidgetStatePropertyAll(Size(0, 40)),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(10)),
-            ),
-          ),
+          shape: WidgetStatePropertyAll(StadiumBorder()),
         ),
       ),
       iconButtonTheme: const IconButtonThemeData(

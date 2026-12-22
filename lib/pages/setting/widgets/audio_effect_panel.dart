@@ -62,7 +62,7 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
           ],
         ),
         Text(
-          '均衡器通过 mpv 音频滤镜生效；智能 EQ 使用兼容性更高的自动音色曲线，可与手动预设叠加。',
+          '均衡器通过 mpv 音频滤镜生效，可与预设叠加使用。',
           style: TextStyle(color: theme.colorScheme.outline),
         ),
         const SizedBox(height: 16),
@@ -89,46 +89,6 @@ class _AudioEffectPanelState extends State<AudioEffectPanel> {
           _presetDescription(_config.preset),
           style: TextStyle(color: theme.colorScheme.outline),
         ),
-        const SizedBox(height: 18),
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('智能 EQ'),
-          subtitle: const Text(
-            '根据强度自动调整低频、中频和高频曲线；不会识别歌曲类型或改变音轨。',
-          ),
-          value: _config.smartEnabled,
-          onChanged: (value) {
-            _store.setSmartEnabled(value);
-            _apply(_store.config);
-          },
-        ),
-        if (_config.smartEnabled) ...[
-          Row(
-            children: [
-              Text('智能强度', style: theme.textTheme.titleSmall),
-              const Spacer(),
-              Text(
-                '${(_config.smartStrength * 100).round()}%',
-                style: TextStyle(color: theme.colorScheme.outline),
-              ),
-            ],
-          ),
-          Slider(
-            value: _config.smartStrength,
-            min: 0.1,
-            max: 1.0,
-            divisions: 18,
-            label: '${(_config.smartStrength * 100).round()}%',
-            onChanged: (value) {
-              _store.setSmartStrength(value);
-              _apply(_store.config);
-            },
-          ),
-          Text(
-            '强度越高，自动音色修正幅度越大；建议从 55% 开始。',
-            style: TextStyle(color: theme.colorScheme.outline),
-          ),
-        ],
         const SizedBox(height: 22),
         Row(
           children: [

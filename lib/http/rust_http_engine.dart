@@ -294,7 +294,8 @@ abstract final class RustHttpEngine {
         calloc.free(input);
       }
     } on Object {
-      return null;    }
+      return null;
+    }
   }
 
   /// Sends a JSON-compatible request on a worker isolate so the synchronous
@@ -334,22 +335,31 @@ abstract final class RustHttpEngine {
             throw StateError('Rust HTTP engine returned a null response');
           }
           try {
-            if (length < 4) throw const FormatException('Invalid binary HTTP response');
+            if (length < 4)
+              throw const FormatException('Invalid binary HTTP response');
             final bytes = output.asTypedList(length);
-            final metadataLength = ByteData.sublistView(bytes, 0, 4)
-                .getUint32(0, Endian.little);
+            final metadataLength = ByteData.sublistView(
+              bytes,
+              0,
+              4,
+            ).getUint32(0, Endian.little);
             if (metadataLength > length - 4) {
-              throw const FormatException('Invalid HTTP response metadata length');
+              throw const FormatException(
+                'Invalid HTTP response metadata length',
+              );
             }
             final metadata = jsonDecode(
               utf8.decode(bytes.sublist(4, 4 + metadataLength)),
             );
             if (metadata is! Map<String, dynamic>) {
-              throw const FormatException('Invalid Rust HTTP response metadata');
+              throw const FormatException(
+                'Invalid Rust HTTP response metadata',
+              );
             }
             final error = metadata['error'];
             if (error != null) throw StateError(error.toString());
-            final headers = (metadata['headers'] as Map?)?.map(
+            final headers =
+                (metadata['headers'] as Map?)?.map(
                   (key, value) => MapEntry(key.toString(), value.toString()),
                 ) ??
                 const <String, String>{};
@@ -913,8 +923,6 @@ abstract final class RustHttpEngine {
   static Map<String, Object?>? processAudioEffects({
     required List<double> gains,
     required double volume,
-    bool smartEnabled = false,
-    double smartStrength = 0.55,
   }) {
     try {
       final library = _library ??= _openLibrary();
@@ -928,8 +936,6 @@ abstract final class RustHttpEngine {
       final input = jsonEncode({
         'gains': gains,
         'volume': volume,
-        'smart_enabled': smartEnabled,
-        'smart_strength': smartStrength,
       }).toNativeUtf8(allocator: calloc);
       try {
         final output = process(input);
@@ -967,10 +973,10 @@ abstract final class RustHttpEngine {
     if (!_binaryLookupAttempted) {
       _binaryLookupAttempted = true;
       try {
-        _requestBinary = library.lookupFunction<
-          _RequestBinaryNative,
-          _RequestBinaryDart
-        >('pili_http_request_binary');
+        _requestBinary = library
+            .lookupFunction<_RequestBinaryNative, _RequestBinaryDart>(
+              'pili_http_request_binary',
+            );
         _bytesFree = library.lookupFunction<_BytesFreeNative, _BytesFreeDart>(
           'pili_http_bytes_free',
         );
@@ -998,7 +1004,8 @@ abstract final class RustHttpEngine {
     if (Platform.isIOS || Platform.isMacOS) {
       // Apple targets can statically link the Rust library into the app binary.
       return DynamicLibrary.process();
-    }    if (Platform.isAndroid) {
+    }
+    if (Platform.isAndroid) {
       return DynamicLibrary.open('libpiliplus_http_engine.so');
     }
     if (Platform.isLinux) {

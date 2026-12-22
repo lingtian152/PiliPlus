@@ -7,20 +7,12 @@ const MAX_VOLUME: f64 = 10.0;
 pub struct AudioEffectSpec {
     gains: Vec<f64>,
     volume: f64,
-    #[serde(default)]
-    smart_enabled: bool,
-    #[serde(default = "default_smart_strength")]
-    smart_strength: f64,
 }
 
 #[derive(Debug, Deserialize)]
 struct AudioEffectRequest {
     #[serde(flatten)]
     effect: AudioEffectSpec,
-}
-
-fn default_smart_strength() -> f64 {
-    0.55
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -38,13 +30,6 @@ pub fn process_json(input: &str) -> Result<serde_json::Value, String> {
         .map_err(|error| format!("audio effect serialization failed: {error}"))
 }
 
-/// A gentle ten-band clarity curve. It is blended with the user's EQ before
-/// filter generation so each frequency gets one predictable filter stage.
-fn smart_eq_gains(strength: f64) -> [f64; 10] {
-    let strength = strength.clamp(0.1, 1.0);
-    [0.0, 0.0, 1.2, 0.7, 0.2, -0.3, -0.6, -0.2, 1.0, 0.5].map(|gain| gain * strength)
-}
-
 fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
     if spec.gains.len() != FREQUENCIES.len() {
         return Err(format!("expected 10 EQ gains, got {}", spec.gains.len()));
@@ -52,25 +37,14 @@ fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
     if !spec.volume.is_finite() || !(0.0..=MAX_VOLUME).contains(&spec.volume) {
         return Err(format!("volume must be between 0 and {MAX_VOLUME}"));
     }
-    if !spec.smart_strength.is_finite() || !(0.1..=1.0).contains(&spec.smart_strength) {
-        return Err("smart EQ strength must be between 0.1 and 1.0".to_owned());
-    }
 
-    let smart_gains = if spec.smart_enabled {
-        smart_eq_gains(spec.smart_strength)
-    } else {
-        [0.0; 10]
-    };
     let mut filters = Vec::with_capacity(12);
-    for ((frequency, raw_gain), smart_gain) in
-        FREQUENCIES.iter().zip(spec.gains.iter()).zip(smart_gains)
-    {
+    for (frequency, raw_gain) in FREQUENCIES.iter().zip(spec.gains.iter()) {
         if !raw_gain.is_finite() {
             return Err("EQ gains must be finite numbers".to_owned());
         }
-        let gain = (raw_gain + smart_gain).clamp(-12.0, 12.0);
-        let threshold = if spec.smart_enabled { 0.05 } else { 0.5 };
-        if gain.abs() < threshold {
+        let gain = raw_gain.clamp(-12.0, 12.0);
+        if gain.abs() < 0.5 {
             continue;
         }
         filters.push(format!("equalizer=f={frequency}:t=q:w=1:g={gain:.1}"));
@@ -108,8 +82,6 @@ mod tests {
         AudioEffectSpec {
             gains: vec![0.0; 10],
             volume,
-            smart_enabled: false,
-            smart_strength: 0.55,
         }
     }
 
@@ -118,8 +90,6 @@ mod tests {
         let result = process(AudioEffectSpec {
             gains: vec![6.0, 0.0, -3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
             volume: 1.0,
-            smart_enabled: false,
-            smart_strength: 0.55,
         })
         .unwrap();
         assert_eq!(
@@ -130,34 +100,10 @@ mod tests {
     }
 
     #[test]
-    fn smart_eq_uses_compatible_equalizer_filters() {
-        let mut spec = flat_spec(1.0);
-        spec.smart_enabled = true;
-        let result = process(spec).unwrap();
-        assert!(result.filter.starts_with("equalizer=f=125:t=q:w=1:g="));
-        assert!(result.filter.contains("equalizer=f=8000:t=q:w=1:g="));
-        assert!(!result.filter.contains("adynamicequalizer"));
-        assert!(result
-            .filter
-            .ends_with("alimiter=level_in=1.000:limit=1:level=0"));
-    }
-
-    #[test]
-    fn smart_strength_changes_profile_gain() {
-        let low = smart_eq_gains(0.1);
-        let high = smart_eq_gains(1.0);
-        assert_ne!(low, high);
-        assert_eq!(high[2], 1.2);
-        assert!((low[2] - 0.12).abs() < f64::EPSILON);
-    }
-
-    #[test]
     fn boosted_volume_uses_limiter_and_caps_player_volume() {
         let result = process(AudioEffectSpec {
             gains: vec![0.0; 10],
             volume: 2.0,
-            smart_enabled: false,
-            smart_strength: 0.55,
         })
         .unwrap();
         assert_eq!(result.player_volume, 100.0);
@@ -178,8 +124,6 @@ mod tests {
         let result = process(AudioEffectSpec {
             gains: vec![4.0, 3.0, 2.0, 0.0, -1.0, -1.0, 0.0, 2.0, 3.0, 4.0],
             volume: 1.2,
-            smart_enabled: true,
-            smart_strength: 0.55,
         })
         .unwrap();
         assert!(!result.filter.contains("extrastereo"));
@@ -195,29 +139,21 @@ mod tests {
         assert!(process(AudioEffectSpec {
             gains: vec![0.0; 9],
             volume: 1.0,
-            smart_enabled: false,
-            smart_strength: 0.55,
         })
         .is_err());
         assert!(process(AudioEffectSpec {
             gains: vec![f64::NAN; 10],
             volume: 1.0,
-            smart_enabled: false,
-            smart_strength: 0.55,
         })
         .is_err());
         assert!(process(AudioEffectSpec {
             gains: vec![0.0; 10],
             volume: f64::MAX,
-            smart_enabled: false,
-            smart_strength: 0.55,
         })
         .is_err());
         assert!(process(AudioEffectSpec {
             gains: vec![0.0; 10],
             volume: -0.1,
-            smart_enabled: false,
-            smart_strength: 0.55,
         })
         .is_err());
     }
