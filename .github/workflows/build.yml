@@ -15,6 +15,12 @@ on:
                 default: false
                 type: boolean
 
+            build_android_debug:
+                description: "Build Android debug APK (can run alone by clearing Build Android)"
+                required: false
+                default: false
+                type: boolean
+
             build_ios:
                 description: "Build iOS"
                 required: false
@@ -80,7 +86,7 @@ on:
 
 jobs:
     android:
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_android }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_android || inputs.build_android_debug }}
         name: Android
         runs-on: ubuntu-latest
         permissions: write-all
@@ -167,7 +173,7 @@ jobs:
               run: lib/scripts/build.ps1 android
 
             - name: Configure Android signing key
-              if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_android && inputs.signed_release }}
               env:
                   ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
                   ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -216,11 +222,11 @@ jobs:
                   PY
 
             - name: Flutter Build Debug Apk
-              if: ${{ github.event_name != 'workflow_dispatch' }}
+              if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_android_debug }}
               run: flutter build apk --debug --target-platform android-arm,android-arm64,android-x64 --no-pub
 
             - name: Verify Rust libraries are packaged
-              if: ${{ github.event_name != 'workflow_dispatch' }}
+              if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_android_debug }}
               shell: bash
               run: |
                   set -euo pipefail
@@ -235,7 +241,7 @@ jobs:
                   done
 
             - name: Upload debug APK
-              if: ${{ github.event_name != 'workflow_dispatch' }}
+              if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_android_debug }}
               uses: actions/upload-artifact@v7
               with:
                   # Keep archive mode enabled so the artifact keeps this name;
@@ -246,12 +252,12 @@ jobs:
                   retention-days: 14
 
             - name: Flutter Build Release Apk
-              if: ${{ github.event_name == 'workflow_dispatch' }}
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_android }}
               run: |
                   flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json ${{ inputs.signed_release && '-PrequireReleaseSigning=true' || '' }} --no-pub
 
             - name: Verify signatures and Rust libraries
-              if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_android && inputs.signed_release }}
               shell: bash
               run: |
                   set -euo pipefail
@@ -279,7 +285,7 @@ jobs:
                   done
 
             - name: Rename
-              if: ${{ github.event_name == 'workflow_dispatch' }}
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_android }}
               run: |
                   for file in build/app/outputs/flutter-apk/app-*-release.apk; do
                     abi=$(echo "$file" | sed -E 's|.*app-(.*)-release\.apk|\1|')
@@ -288,7 +294,7 @@ jobs:
               shell: bash
 
             - name: Release
-              if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag != '' }}
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_android && github.event.inputs.tag != '' }}
               uses: softprops/action-gh-release@v3
               with:
                   tag_name: ${{ github.event.inputs.tag }}
@@ -296,7 +302,7 @@ jobs:
                   files: PiliPlus_android_*.apk
 
             - name: 上传
-              if: ${{ github.event_name == 'workflow_dispatch' }}
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_android }}
               uses: actions/upload-artifact@v7
               with:
                   archive: false
@@ -304,7 +310,7 @@ jobs:
                   path: PiliPlus_android_*_arm64-v8a.apk
 
             - name: 上传
-              if: ${{ github.event_name == 'workflow_dispatch' }}
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_android }}
               uses: actions/upload-artifact@v7
               with:
                   archive: false
@@ -312,7 +318,7 @@ jobs:
                   path: PiliPlus_android_*_armeabi-v7a.apk
 
             - name: 上传
-              if: ${{ github.event_name == 'workflow_dispatch' }}
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_android }}
               uses: actions/upload-artifact@v7
               with:
                   archive: false
