@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,8 +56,16 @@ class HttpError extends StatelessWidget {
       ],
     );
 
+    final animated = TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: AppMotion.standard,
+      curve: AppMotion.enter,
+      builder: (context, value, child) => Opacity(opacity: value, child: child),
+      child: child,
+    );
+
     return isSliver
-        ? SliverToBoxAdapter(child: child)
-        : SizedBox(width: double.infinity, child: child);
+        ? SliverToBoxAdapter(child: animated)
+        : SizedBox(width: double.infinity, child: animated);
   }
 }

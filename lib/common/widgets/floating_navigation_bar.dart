@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,7 +23,7 @@ class FloatingNavigationBar extends StatelessWidget {
   // ignore: prefer_const_constructors_in_immutables
   FloatingNavigationBar({
     super.key,
-    this.animationDuration = const Duration(milliseconds: 500),
+    this.animationDuration = AppMotion.emphasized,
     this.selectedIndex = 0,
     required this.destinations,
     this.onDestinationSelected,
@@ -402,7 +403,7 @@ class NavigationIndicator extends StatelessWidget {
         builder: (context, child) {
           return _SelectableAnimatedBuilder(
             isSelected: animation.isForwardOrCompleted,
-            duration: const Duration(milliseconds: 100),
+            duration: AppMotion.fast,
             alwaysDoFullAnimation: true,
             builder: (context, fadeAnimation) {
               return FadeTransition(

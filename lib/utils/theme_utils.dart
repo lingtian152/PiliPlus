@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
@@ -63,6 +64,11 @@ abstract final class ThemeUtils {
       colorScheme: colorScheme,
       fontFamily: fontFamily,
       textTheme: textTheme,
+      splashFactory: InkRipple.splashFactory,
+      splashColor: colorScheme.primary.withValues(alpha: 0.12),
+      highlightColor: colorScheme.primary.withValues(alpha: 0.08),
+      hoverColor: colorScheme.primary.withValues(alpha: 0.05),
+      focusColor: colorScheme.primary.withValues(alpha: 0.10),
       appBarTheme: AppBarTheme(
         elevation: 0,
         titleSpacing: 0,
@@ -180,6 +186,7 @@ abstract final class ThemeUtils {
       ),
       filledButtonTheme: const FilledButtonThemeData(
         style: ButtonStyle(
+          animationDuration: AppMotion.fast,
           minimumSize: WidgetStatePropertyAll(Size(0, 42)),
           padding: WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 18, vertical: 10),
@@ -194,6 +201,7 @@ abstract final class ThemeUtils {
       ),
       outlinedButtonTheme: const OutlinedButtonThemeData(
         style: ButtonStyle(
+          animationDuration: AppMotion.fast,
           minimumSize: WidgetStatePropertyAll(Size(0, 42)),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
@@ -204,6 +212,7 @@ abstract final class ThemeUtils {
       ),
       textButtonTheme: const TextButtonThemeData(
         style: ButtonStyle(
+          animationDuration: AppMotion.fast,
           minimumSize: WidgetStatePropertyAll(Size(0, 40)),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
@@ -211,6 +220,9 @@ abstract final class ThemeUtils {
             ),
           ),
         ),
+      ),
+      iconButtonTheme: const IconButtonThemeData(
+        style: ButtonStyle(animationDuration: AppMotion.fast),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {

@@ -77,13 +77,18 @@ typedef PlayOwner = ({String tag, Type? type});
 
 enum _PlayerControllerLifecycle { active, disposing, disposed }
 
+/// Owns a single media_kit player and the playback state shared by the player
+/// view, video detail page and desktop/picture-in-picture entry points.
+///
+/// The controller is a singleton that keeps reactive UI state ([dataStatus],
+/// [isBuffering], [showControls], ...), serializes source changes and exposes
+/// small command methods so widgets never touch the media_kit player directly.
 class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   Player? _videoPlayerController;
   VideoController? _videoController;
 
   _PlaybackRequest? _playbackRequest;
-  _PlayerControllerLifecycle _lifecycle =
-      _PlayerControllerLifecycle.active;
+  _PlayerControllerLifecycle _lifecycle = _PlayerControllerLifecycle.active;
   int _lifecycleGeneration = 0;
   int _sourceGeneration = 0;
   Future<void> _sourceLoadQueue = Future<void>.value();
@@ -627,6 +632,8 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
   DeviceOrientation? _orientation;
   late final checkIsAutoRotate = Platform.isAndroid && mode != .gravity;
+  // Canceled by [_stopOrientationListener] during dispose.
+  // ignore: cancel_subscriptions
   StreamSubscription<OrientationParams>? _orientationListener;
 
   void _stopOrientationListener() {
@@ -937,7 +944,10 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         // Avoid sizing the surface using mpv's idle window between media loads.
         player.setProperty('force-window', 'no');
       }
-      player.setMediaHeader(userAgent: BrowserUa.pc, referer: HttpString.baseUrl);
+      player.setMediaHeader(
+        userAgent: BrowserUa.pc,
+        referer: HttpString.baseUrl,
+      );
       _startListeners(player);
       return player;
     } catch (_) {
@@ -1175,7 +1185,9 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       return;
     }
     if (!_isCurrentSource(generation) ||
-        generation != _playbackRequestGeneration) return;
+        generation != _playbackRequestGeneration) {
+      return;
+    }
     final request = _playbackRequest;
     final player = _videoPlayerController;
     if (request == null || player == null) return;
@@ -1186,7 +1198,9 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       final position = player.state.position;
       if (!_isCurrentSource(generation) ||
           !identical(player, _videoPlayerController) ||
-          !identical(request, _playbackRequest)) return;
+          !identical(request, _playbackRequest)) {
+        return;
+      }
       final start = position > Duration.zero ? position : request.seekTo;
       await player.open(
         _buildMedia(request, useProxy: true, start: start),
@@ -1447,7 +1461,8 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         }
         if (isLive) {
           final policy = _playerErrorPolicy(event);
-          final shouldRefresh = policy?['refresh_live'] == true ||
+          final shouldRefresh =
+              policy?['refresh_live'] == true ||
               (policy == null &&
                   (event.startsWith('tcp: ffurl_read returned ') ||
                       event.startsWith("Failed to open https://") ||
@@ -1460,7 +1475,8 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           return;
         }
         final policy = _playerErrorPolicy(event);
-        final shouldRefresh = policy?['refresh'] == true ||
+        final shouldRefresh =
+            policy?['refresh'] == true ||
             (policy == null &&
                 (event.startsWith("Failed to open https://") ||
                     event.startsWith("Can not open external file https://") ||
@@ -1499,7 +1515,10 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     if (subscriptions != null) {
       for (final subscription in subscriptions) {
         unawaited(
-          subscription.cancel().catchError((Object error, StackTrace stackTrace) {
+          subscription.cancel().catchError((
+            Object error,
+            StackTrace stackTrace,
+          ) {
             if (kDebugMode) {
               debugPrint('player listener cleanup failed: $error');
             }
@@ -1926,8 +1945,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       .status => 'status',
       .completed => 'completed',
     };
-    final nearEnd =
-        (durationInMilliseconds - positionInMilliseconds) <= 1000;
+    final nearEnd = (durationInMilliseconds - positionInMilliseconds) <= 1000;
     final policy = RustHttpEngine.processPlayerHeartbeat(
       progress: progress,
       event: event,

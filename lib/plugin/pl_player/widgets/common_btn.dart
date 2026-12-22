@@ -1,3 +1,4 @@
+import 'package:PiliPlus/plugin/pl_player/widgets/player_pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ComBtn extends StatelessWidget {
@@ -25,11 +26,10 @@ class ComBtn extends StatelessWidget {
     final child = SizedBox(
       width: width,
       height: height,
-      child: GestureDetector(
+      child: PlayerPressable(
         onTap: onTap,
         onLongPress: onLongPress,
         onSecondaryTap: onSecondaryTap,
-        behavior: HitTestBehavior.opaque,
         child: icon,
       ),
     );

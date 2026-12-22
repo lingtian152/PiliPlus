@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/player_motion.dart';
 import 'package:material_ui/material_ui.dart';
 
 class AppBarAni extends StatelessWidget {
@@ -20,7 +21,7 @@ class AppBarAni extends StatelessWidget {
   static final _topPos = Tween<Offset>(
     begin: const Offset(0.0, -1.0),
     end: Offset.zero,
-  );
+  ).chain(CurveTween(curve: PlayerMotion.enter));
 
   static const _topDecoration = LinearGradient(
     begin: Alignment.bottomCenter,
@@ -35,7 +36,9 @@ class AppBarAni extends StatelessWidget {
   static final _bottomPos = Tween<Offset>(
     begin: const Offset(0, 1.2),
     end: Offset.zero,
-  );
+  ).chain(CurveTween(curve: PlayerMotion.enter));
+
+  static final _opacity = CurveTween(curve: PlayerMotion.enter);
 
   static const _bottomDecoration = LinearGradient(
     begin: Alignment.topCenter,
@@ -49,19 +52,22 @@ class AppBarAni extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SlideTransition(
-      position: controller.drive(isTop ? _topPos : _bottomPos),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: isTop ? _topDecoration : _bottomDecoration,
+    return FadeTransition(
+      opacity: controller.drive(_opacity),
+      child: SlideTransition(
+        position: controller.drive(isTop ? _topPos : _bottomPos),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: isTop ? _topDecoration : _bottomDecoration,
+          ),
+          child: removeSafeArea
+              ? child
+              : ViewSafeArea(
+                  left: isFullScreen,
+                  right: isFullScreen,
+                  child: child,
+                ),
         ),
-        child: removeSafeArea
-            ? child
-            : ViewSafeArea(
-                left: isFullScreen,
-                right: isFullScreen,
-                child: child,
-              ),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:async' show StreamSubscription;
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:get/get_rx/src/rx_types/rx_types.dart' show RxBool;
 import 'package:material_ui/material_ui.dart';
@@ -22,11 +23,12 @@ class _RefreshIndicatorState extends State<RefreshIndicator_>
   late Color _color;
   late final StreamSubscription _listener;
   late final AnimationController _scaleController;
+  late final CurvedAnimation _scaleAnimation;
 
   void _onRefreshChanged(bool isRefreshing) {
     if (!mounted) return;
     if (isRefreshing) {
-      _scaleController.value = 1;
+      _scaleController.forward(from: 0);
       setState(() {});
     } else {
       _scaleController.reverse().whenComplete(_stopProgress);
@@ -43,7 +45,13 @@ class _RefreshIndicatorState extends State<RefreshIndicator_>
     super.initState();
     _scaleController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 200),
+      duration: AppMotion.standard,
+      reverseDuration: AppMotion.fast,
+    );
+    _scaleAnimation = CurvedAnimation(
+      parent: _scaleController,
+      curve: AppMotion.enter,
+      reverseCurve: AppMotion.exit,
     );
     _listener = widget.isRefreshing.listen(_onRefreshChanged);
   }
@@ -51,6 +59,7 @@ class _RefreshIndicatorState extends State<RefreshIndicator_>
   @override
   void dispose() {
     _listener.cancel();
+    _scaleAnimation.dispose();
     _scaleController.dispose();
     super.dispose();
   }
@@ -66,11 +75,11 @@ class _RefreshIndicatorState extends State<RefreshIndicator_>
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.isRefreshing.value) {
+    if (!widget.isRefreshing.value && _scaleController.isDismissed) {
       return const SizedBox.shrink();
     }
     return ScaleTransition(
-      scale: _scaleController,
+      scale: _scaleAnimation,
       child: Center(
         child: SizedBox.square(
           dimension: 40,

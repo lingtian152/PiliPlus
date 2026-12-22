@@ -6,6 +6,7 @@
 
 import 'dart:async' show Completer;
 
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/widgets/refresh_layout.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
@@ -55,11 +56,11 @@ const double _kDragSizeFactorLimit = 1.5;
 
 // When the scroll ends, the duration of the refresh indicator's animation
 // to the RefreshIndicator's displacement.
-const Duration _kIndicatorSnapDuration = Duration(milliseconds: 150);
+const Duration _kIndicatorSnapDuration = AppMotion.fast;
 
 // The duration of the ScaleTransition that starts when the refresh action
 // has completed.
-const Duration _kIndicatorScaleDuration = Duration(milliseconds: 200);
+const Duration _kIndicatorScaleDuration = AppMotion.standard;
 
 /// Indicates current status of Material `RefreshIndicator`.
 enum RefreshIndicatorStatus {

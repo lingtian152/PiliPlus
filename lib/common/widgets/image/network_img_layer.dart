@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -15,7 +16,7 @@ class NetworkImgLayer extends StatelessWidget {
     required this.height,
     this.type = .def,
     this.fadeOutDuration = Duration.zero,
-    this.fadeInDuration = Duration.zero,
+    this.fadeInDuration = AppMotion.imageFade,
     this.quality = 1,
     this.borderRadius = Style.mdRadius,
     this.getPlaceHolder,
