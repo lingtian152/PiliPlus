@@ -142,7 +142,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                                 height: 38,
                                 child: Icon(
                                   e.icon,
-                                  color: theme.colorScheme.onSecondaryContainer,
+                                  color: primary,
                                   size: 20,
                                 ),
                               ),
