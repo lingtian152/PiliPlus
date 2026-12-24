@@ -36,6 +36,18 @@ abstract final class ThemeUtils {
   }) {
     final fontWeight = Pref.appFontWeight;
     final fontFamily = FontUtils.fontFamily;
+    final stateOverlay = WidgetStateProperty.resolveWith<Color?>((states) {
+      if (states.contains(WidgetState.pressed)) {
+        return colorScheme.primary.withValues(alpha: 0.12);
+      }
+      if (states.contains(WidgetState.focused)) {
+        return colorScheme.primary.withValues(alpha: 0.10);
+      }
+      if (states.contains(WidgetState.hovered)) {
+        return colorScheme.primary.withValues(alpha: 0.06);
+      }
+      return null;
+    });
 
     TextTheme? textTheme;
     if (fontWeight != .normal) {
@@ -176,8 +188,9 @@ abstract final class ThemeUtils {
       cupertinoOverrideTheme: CupertinoThemeData(
         selectionHandleColor: colorScheme.primary,
       ),
-      switchTheme: const SwitchThemeData(
+      switchTheme: SwitchThemeData(
         padding: .zero,
+        overlayColor: stateOverlay,
         materialTapTargetSize: .shrinkWrap,
         thumbIcon: WidgetStateProperty<Icon?>.fromMap(
           <WidgetStatesConstraint, Icon?>{
@@ -205,6 +218,7 @@ abstract final class ThemeUtils {
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(borderRadius: Style.controlBorderRadius),
           ),
+          overlayColor: stateOverlay,
         ),
       ),
       outlinedButtonTheme: const OutlinedButtonThemeData(
@@ -214,6 +228,7 @@ abstract final class ThemeUtils {
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(borderRadius: Style.controlBorderRadius),
           ),
+          overlayColor: stateOverlay,
         ),
       ),
       textButtonTheme: const TextButtonThemeData(
@@ -223,10 +238,14 @@ abstract final class ThemeUtils {
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(borderRadius: Style.controlBorderRadius),
           ),
+          overlayColor: stateOverlay,
         ),
       ),
-      iconButtonTheme: const IconButtonThemeData(
-        style: ButtonStyle(animationDuration: AppMotion.fast),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          animationDuration: AppMotion.fast,
+          overlayColor: stateOverlay,
+        ),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
