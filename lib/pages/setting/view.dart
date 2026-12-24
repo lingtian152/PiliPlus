@@ -170,12 +170,10 @@ class _SettingPageState extends State<SettingPage> {
     }
   }
 
+  bool _isSelected(SettingType type) => !_isCompact && type == _type;
+
   Color? _getTileColor(ThemeData theme, SettingType type) {
-    if (_isCompact) {
-      return null;
-    } else {
-      return type == _type ? theme.colorScheme.onInverseSurface : null;
-    }
+    return _isSelected(type) ? theme.colorScheme.secondaryContainer : null;
   }
 
   Widget _buildList(ThemeData theme) {
@@ -191,15 +189,36 @@ class _SettingPageState extends State<SettingPage> {
         ..._items
             .take(_items.length - 1)
             .map(
-              (item) => ListTile(
-                tileColor: _getTileColor(theme, item.type),
-                onTap: () => _toPage(item.type),
-                leading: item.icon,
-                title: Text(item.type.title, style: titleStyle),
-                subtitle: item.subtitle == null
-                    ? null
-                    : Text(item.subtitle!, style: subTitleStyle),
-              ),
+              (item) {
+                final selected = _isSelected(item.type);
+                final selectedColor = theme.colorScheme.onSecondaryContainer;
+                return ListTile(
+                  tileColor: _getTileColor(theme, item.type),
+                  onTap: () => _toPage(item.type),
+                  leading: IconTheme(
+                    data: IconThemeData(
+                      color: selected ? selectedColor : null,
+                    ),
+                    child: item.icon,
+                  ),
+                  title: Text(
+                    item.type.title,
+                    style: titleStyle.copyWith(
+                      color: selected ? selectedColor : null,
+                    ),
+                  ),
+                  subtitle: item.subtitle == null
+                      ? null
+                      : Text(
+                          item.subtitle!,
+                          style: subTitleStyle.copyWith(
+                            color: selected
+                                ? selectedColor.withValues(alpha: 0.78)
+                                : null,
+                          ),
+                        ),
+                );
+              },
             ),
         ListTile(
           onTap: () => LoginPageController.switchAccountDialog(context),
@@ -218,8 +237,22 @@ class _SettingPageState extends State<SettingPage> {
         ListTile(
           tileColor: _getTileColor(theme, _items.last.type),
           onTap: () => _toPage(_items.last.type),
-          leading: _items.last.icon,
-          title: Text(_items.last.type.title, style: titleStyle),
+          leading: IconTheme(
+            data: IconThemeData(
+              color: _isSelected(_items.last.type)
+                  ? theme.colorScheme.onSecondaryContainer
+                  : null,
+            ),
+            child: _items.last.icon,
+          ),
+          title: Text(
+            _items.last.type.title,
+            style: titleStyle.copyWith(
+              color: _isSelected(_items.last.type)
+                  ? theme.colorScheme.onSecondaryContainer
+                  : null,
+            ),
+          ),
         ),
       ],
     );
