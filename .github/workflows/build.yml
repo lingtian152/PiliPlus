@@ -10,7 +10,7 @@ on:
                 type: boolean
 
             signed_release:
-                description: "Build signed Android release APKs"
+                description: "Build and sign Android release APKs (also enables Build Android)"
                 required: false
                 default: false
                 type: boolean
@@ -86,7 +86,7 @@ on:
 
 jobs:
     android:
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_android || inputs.build_android_debug }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_android || inputs.build_android_debug || inputs.signed_release }}
         name: Android
         runs-on: ubuntu-latest
         permissions: write-all
