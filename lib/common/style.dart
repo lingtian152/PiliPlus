@@ -14,7 +14,7 @@ abstract final class Style {
   static const sectionInset = 12.0;
   static const listItemVertical = 10.0;
 
-  // Material 3 uses softer, more generous corner geometry.
+  // Compact geometry keeps surfaces calm and avoids oversized pill shapes.
   static const smallRadius = 8.0;
   static const controlRadius = 10.0;
   static const cardRadius = 14.0;
@@ -25,7 +25,7 @@ abstract final class Style {
   static const appBarHeight = 56.0;
   static const compactAppBarHeight = 56.0;
   static const navigationBarHeight = 68.0;
-  static const controlHeight = 42.0;
+  static const controlHeight = 44.0;
   static const appBarTitleFontSize = 18.0;
   static const dialogTitleFontSize = 20.0;
   static const tabHorizontalPadding = 12.0;
