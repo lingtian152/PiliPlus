@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/disabled_icon.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -193,12 +194,12 @@ class _SearchPageState extends State<SearchPage> {
     );
     return SliverPadding(
       padding: .fromLTRB(
-        10,
+        Style.pageHorizontal,
         !isTrending && (isPortrait || _searchController.enableTrending)
             ? 4
             : 25,
-        4,
-        25,
+        Style.pageHorizontal,
+        Style.sectionGap,
       ),
       sliver: SliverMainAxisGroup(
         slivers: [
