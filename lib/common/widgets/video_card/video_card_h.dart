@@ -163,6 +163,7 @@ class VideoCardH extends StatelessWidget {
                             fontSize: theme.textTheme.bodyMedium!.fontSize,
                             height: 1.38,
                             letterSpacing: 0,
+                            fontWeight: FontWeight.w500,
                             color: e.isEm
                                 ? theme.colorScheme.primary
                                 : theme.colorScheme.onSurface,
