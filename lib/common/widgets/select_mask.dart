@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,7 +9,8 @@ Widget selectMask(
 }) {
   return AnimatedOpacity(
     opacity: checked ? 1 : 0,
-    duration: const Duration(milliseconds: 200),
+    duration: AppMotion.standard,
+    curve: AppMotion.enter,
     child: Container(
       alignment: Alignment.center,
       decoration: BoxDecoration(
@@ -17,8 +19,8 @@ Widget selectMask(
       ),
       child: AnimatedScale(
         scale: checked ? 1 : 0,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOut,
+        duration: AppMotion.standard,
+        curve: AppMotion.enter,
         child: Container(
           width: 34,
           height: 34,

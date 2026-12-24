@@ -82,10 +82,10 @@ class PBadge extends StatelessWidget {
         color = colorScheme.onSurfaceVariant;
     }
 
-    const defPaddingStyle = EdgeInsets.symmetric(vertical: 2, horizontal: 3);
+    const defPaddingStyle = EdgeInsets.symmetric(vertical: 3, horizontal: 5);
     final BorderRadius br = size == .small
-        ? const .all(.circular(3))
-        : const .all(.circular(4));
+        ? const .all(.circular(4))
+        : const .all(.circular(6));
 
     Widget content = Container(
       padding: padding ?? defPaddingStyle,
