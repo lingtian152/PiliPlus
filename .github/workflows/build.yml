@@ -10,7 +10,7 @@ on:
                 type: boolean
 
             build_android_debug:
-                description: "Build Android debug APK (can run alone by clearing Build Android)"
+                description: "Build Android debug APK"
                 required: false
                 default: false
                 type: boolean
@@ -246,7 +246,7 @@ jobs:
                   retention-days: 14
 
             - name: Flutter Build Release Apk
-              if: ${{ github.event_name == 'workflow_dispatch' && (inputs.signed_release) }}
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
               run: |
                   flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json ${{ inputs.signed_release && '-PrequireReleaseSigning=true' || '' }} --no-pub
 
@@ -279,7 +279,7 @@ jobs:
                   done
 
             - name: Rename
-              if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_android || inputs.signed_release) }}
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
               run: |
                   for file in build/app/outputs/flutter-apk/app-*-release.apk; do
                     abi=$(echo "$file" | sed -E 's|.*app-(.*)-release\.apk|\1|')
@@ -296,7 +296,7 @@ jobs:
                   files: PiliPlus_android_*.apk
 
             - name: 上传
-              if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_android || inputs.signed_release) }}
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
               uses: actions/upload-artifact@v7
               with:
                   archive: false
@@ -304,7 +304,7 @@ jobs:
                   path: PiliPlus_android_*_arm64-v8a.apk
 
             - name: 上传
-              if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_android || inputs.signed_release) }}
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
               uses: actions/upload-artifact@v7
               with:
                   archive: false
@@ -312,7 +312,7 @@ jobs:
                   path: PiliPlus_android_*_armeabi-v7a.apk
 
             - name: 上传
-              if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_android || inputs.signed_release) }}
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
               uses: actions/upload-artifact@v7
               with:
                   archive: false
