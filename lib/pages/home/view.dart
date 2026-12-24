@@ -55,11 +55,14 @@ class _HomePageState extends CommonPageState<HomePage>
             dividerHeight: 0,
             splashBorderRadius: Style.controlBorderRadius,
             indicatorSize: TabBarIndicatorSize.tab,
-            indicator: BoxDecoration(
-              color: _colorScheme.secondaryContainer,
-              borderRadius: Style.controlBorderRadius,
+            indicator: UnderlineTabIndicator(
+              borderSide: BorderSide(
+                color: _colorScheme.primary,
+                width: 2.5,
+              ),
+              insets: const EdgeInsets.symmetric(horizontal: 12),
             ),
-            labelColor: _colorScheme.onSecondaryContainer,
+            labelColor: _colorScheme.onSurface,
             unselectedLabelColor: _colorScheme.onSurfaceVariant,
             labelStyle: Theme.of(context).textTheme.labelLarge,
             unselectedLabelStyle: Theme.of(context).textTheme.labelLarge,
