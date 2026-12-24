@@ -181,9 +181,9 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
         children: [
           Builder(
             builder: (context) {
-              final isCurr = currentColor > colorThemeTypes.length;
+              final isCurr = currentColor < 0 || currentColor >= colorThemeTypes.length;
               final color = isCurr
-                  ? Color(currentColor)
+                  ? Color(currentColor & 0xFFFFFFFF)
                   : colorThemeTypes[currentColor].color;
               return GestureDetector(
                 behavior: .opaque,
