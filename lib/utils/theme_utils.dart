@@ -296,6 +296,17 @@ abstract final class ThemeUtils {
           borderRadius: BorderRadius.all(Radius.circular(Style.controlRadius)),
         ),
       ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        elevation: 0,
+        focusElevation: 0,
+        hoverElevation: 0,
+        highlightElevation: 0,
+        backgroundColor: colorScheme.secondaryContainer,
+        foregroundColor: colorScheme.onSecondaryContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: Style.controlBorderRadius,
+        ),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: ButtonStyle(
           animationDuration: AppMotion.fast,
