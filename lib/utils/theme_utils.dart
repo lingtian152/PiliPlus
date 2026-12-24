@@ -137,9 +137,47 @@ abstract final class ThemeUtils {
         ),
       ),
       dividerTheme: DividerThemeData(
-        color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+        color: colorScheme.outlineVariant.withValues(alpha: 0.32),
         thickness: 1,
         space: 1,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: colorScheme.surfaceContainerLow,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: Style.controlBorderRadius,
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: Style.controlBorderRadius,
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: Style.controlBorderRadius,
+          borderSide: BorderSide(color: colorScheme.primary, width: 1.2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: Style.controlBorderRadius,
+          borderSide: BorderSide(color: colorScheme.error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: Style.controlBorderRadius,
+          borderSide: BorderSide(color: colorScheme.error, width: 1.2),
+        ),
+      ),
+      tabBarTheme: TabBarThemeData(
+        dividerColor: Colors.transparent,
+        indicatorSize: TabBarIndicatorSize.label,
+        labelColor: colorScheme.onSurface,
+        unselectedLabelColor: colorScheme.onSurfaceVariant,
+        labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+        unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
+        overlayColor: stateOverlay,
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: colorScheme.surfaceContainerHigh,
