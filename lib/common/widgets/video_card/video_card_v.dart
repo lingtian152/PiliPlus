@@ -111,7 +111,9 @@ class VideoCardV extends StatelessWidget {
                             src: videoItem.cover,
                             width: maxWidth,
                             height: maxHeight,
-                            borderRadius: const .vertical(top: .circular(14)),
+                            borderRadius: const .vertical(
+                              top: .circular(Style.cardRadius),
+                            ),
                           ),
                           if (videoItem.duration > 0)
                             PBadge(
@@ -153,7 +155,7 @@ class VideoCardV extends StatelessWidget {
     final theme = Theme.of(context);
     return Expanded(
       child: Padding(
-        padding: const .fromLTRB(6, 5, 6, 5),
+        padding: const .fromLTRB(10, 8, 10, 8),
         child: Column(
           crossAxisAlignment: .start,
           children: [
@@ -162,7 +164,10 @@ class VideoCardV extends StatelessWidget {
                 videoItem.title,
                 maxLines: 2,
                 overflow: .ellipsis,
-                style: const TextStyle(height: 1.38),
+                style: const TextStyle(
+                  height: 1.38,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
             videoStat(theme),

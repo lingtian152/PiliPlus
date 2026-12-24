@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -85,7 +87,7 @@ abstract final class ThemeUtils {
         toolbarHeight: Style.appBarHeight,
         elevation: 0,
         titleSpacing: 0,
-        centerTitle: false,
+        centerTitle: Platform.isIOS,
         scrolledUnderElevation: 0,
         backgroundColor: colorScheme.surface,
         titleTextStyle: TextStyle(
@@ -98,10 +100,41 @@ abstract final class ThemeUtils {
       navigationBarTheme: NavigationBarThemeData(
         height: Style.navigationBarHeight,
         elevation: 0,
+        backgroundColor: colorScheme.surface,
+        indicatorColor: colorScheme.secondaryContainer,
         indicatorShape: RoundedRectangleBorder(
           borderRadius: Style.controlBorderRadius,
         ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontSize: 12,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w600
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? colorScheme.onSurface
+                : colorScheme.onSurfaceVariant,
+          ),
+        ),
         surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,
+      ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: colorScheme.surface,
+        indicatorColor: colorScheme.secondaryContainer,
+        selectedIconTheme: IconThemeData(
+          color: colorScheme.onSecondaryContainer,
+        ),
+        unselectedIconTheme: IconThemeData(
+          color: colorScheme.onSurfaceVariant,
+        ),
+        selectedLabelTextStyle: TextStyle(
+          color: colorScheme.onSurface,
+          fontWeight: FontWeight.w600,
+        ),
+        unselectedLabelTextStyle: TextStyle(
+          color: colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w500,
+        ),
       ),
       dividerTheme: DividerThemeData(
         color: colorScheme.outlineVariant.withValues(alpha: 0.45),

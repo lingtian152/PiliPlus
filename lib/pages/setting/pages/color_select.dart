@@ -153,7 +153,12 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
             ),
           Padding(
             padding: padding + const .all(12),
-            child: Obx(_buildColorPanel),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Obx(_buildColorPanel),
+              ),
+            ),
           ),
           Padding(
             padding: padding,
@@ -176,9 +181,9 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
         children: [
           Builder(
             builder: (context) {
-              final isCurr = currentColor > colorThemeTypes.length;
+              final isCurr = currentColor < 0 || currentColor >= colorThemeTypes.length;
               final color = isCurr
-                  ? Color(currentColor)
+                  ? Color(currentColor & 0xFFFFFFFF)
                   : colorThemeTypes[currentColor].color;
               return GestureDetector(
                 behavior: .opaque,

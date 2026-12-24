@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_h.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -30,7 +31,12 @@ class _RelatedVideoPanelState extends State<RelatedVideoPanel> with GridMixin {
   @override
   Widget build(BuildContext context) {
     return SliverPadding(
-      padding: const EdgeInsets.only(top: 7, bottom: 100),
+      padding: const EdgeInsets.fromLTRB(
+        Style.pageHorizontal,
+        Style.cardSpace,
+        Style.pageHorizontal,
+        100,
+      ),
       sliver: Obx(() => _buildBody(_relatedController.loadingState.value)),
     );
   }

@@ -79,9 +79,15 @@ class _MediaPageState extends CommonPageState<MinePage>
     final secondary = theme.colorScheme.secondary;
     return Column(
       children: [
-        Padding(
-          padding: const .symmetric(vertical: 10),
-          child: _buildHeaderActions,
+        Align(
+          alignment: Alignment.center,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1120),
+            child: Padding(
+              padding: const .symmetric(vertical: 10),
+              child: _buildHeaderActions,
+            ),
+          ),
         ),
         Expanded(
           child: Material(
@@ -89,20 +95,26 @@ class _MediaPageState extends CommonPageState<MinePage>
             child: refreshIndicator(
               onRefresh: controller.onRefresh,
               child: onBuild(
-                ListView(
-                  padding: const .only(bottom: 150),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: [
-                    _buildUserInfo(theme, secondary),
-                    _buildActions(secondary),
-                    for (final tab in controller.mineTabs)
-                      switch (tab) {
-                        .favorite => Obx(_buildFav),
-                        .history => Obx(_buildHistory),
-                        .later => Obx(_buildLater),
-                        .sub => Obx(_buildSub),
-                      },
-                  ],
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1120),
+                    child: ListView(
+                      padding: const .only(bottom: 150),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        _buildUserInfo(theme, secondary),
+                        _buildActions(secondary),
+                        for (final tab in controller.mineTabs)
+                          switch (tab) {
+                            .favorite => Obx(_buildFav),
+                            .history => Obx(_buildHistory),
+                            .later => Obx(_buildLater),
+                            .sub => Obx(_buildSub),
+                          },
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -128,7 +140,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                       onTap: e.onTap,
                       borderRadius: Style.controlBorderRadius,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Column(
                           mainAxisSize: .min,
                           children: [
@@ -138,8 +150,8 @@ class _MediaPageState extends CommonPageState<MinePage>
                                 borderRadius: Style.controlBorderRadius,
                               ),
                               child: SizedBox(
-                                width: 38,
-                                height: 38,
+                                width: 42,
+                                height: 42,
                                 child: Icon(
                                   e.icon,
                                   color: primary,
@@ -147,7 +159,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 7),
+                            const SizedBox(height: 9),
                             Text(
                               e.title,
                               maxLines: 1,

@@ -48,8 +48,8 @@ class VideoCardH extends StatelessWidget {
             onTap: onTap ?? () => pushVideoH(videoItem),
             child: Padding(
               padding: const .symmetric(
-                horizontal: Style.safeSpace,
-                vertical: 5,
+                horizontal: Style.pageHorizontal,
+                vertical: Style.cardSpace / 2,
               ),
               child: Row(
                 crossAxisAlignment: .start,
@@ -70,6 +70,9 @@ class VideoCardH extends StatelessWidget {
                               src: videoItem.cover,
                               width: maxWidth,
                               height: maxHeight,
+                              borderRadius: const .all(
+                                .circular(Style.mediaRadius),
+                              ),
                             ),
                             if (videoItem.badge case final badge?)
                               PBadge(

@@ -40,7 +40,7 @@ class SettingPage extends StatefulWidget {
 class _SettingPageState extends State<SettingPage> {
   late SettingType _type = .privacySetting;
   final RxBool _noAccount = Accounts.account.isEmpty.obs;
-  late bool _isPortrait;
+  late bool _isCompact;
   late ThemeData theme;
 
   static const List<_SettingsModel> _items = [
@@ -103,40 +103,47 @@ class _SettingPageState extends State<SettingPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     theme = Theme.of(context);
-    _isPortrait = MediaQuery.isPortraitOf(context);
+    _isCompact = MediaQuery.sizeOf(context).width < 840;
   }
 
   @override
   Widget build(BuildContext context) {
     return SimpleScaffold(
       appBar: AppBar(
-        title: _isPortrait ? const Text('设置') : Text(_type.title),
+        title: _isCompact ? const Text('设置') : Text(_type.title),
       ),
       body: ViewSafeArea(
-        child: _isPortrait
+        child: _isCompact
             ? _buildList(theme)
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 4,
-                    child: _buildList(theme),
-                  ),
-                  VerticalDivider(
-                    width: 1,
-                    color: theme.colorScheme.outline.withValues(alpha: 0.1),
-                  ),
-                  Expanded(
-                    flex: 6,
-                    child: switch (_type) {
-                      .webdavSetting => const WebDavSettingPage(
-                        showAppBar: false,
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1280),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 360,
+                        child: _buildList(theme),
                       ),
-                      .about => const AboutPage(showAppBar: false),
-                      _ => CommonSetting(settingType: _type, showAppBar: false),
-                    },
+                      VerticalDivider(
+                        width: 1,
+                        color: theme.colorScheme.outline.withValues(alpha: 0.1),
+                      ),
+                      Expanded(
+                        child: switch (_type) {
+                          .webdavSetting => const WebDavSettingPage(
+                            showAppBar: false,
+                          ),
+                          .about => const AboutPage(showAppBar: false),
+                          _ => CommonSetting(
+                            settingType: _type,
+                            showAppBar: false,
+                          ),
+                        },
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
       ),
     );
@@ -149,7 +156,7 @@ class _SettingPageState extends State<SettingPage> {
   }
 
   void _toPage(SettingType type) {
-    if (_isPortrait) {
+    if (_isCompact) {
       Get.to(
         () => switch (type) {
           .webdavSetting => const WebDavSettingPage(),
@@ -163,12 +170,10 @@ class _SettingPageState extends State<SettingPage> {
     }
   }
 
+  bool _isSelected(SettingType type) => !_isCompact && type == _type;
+
   Color? _getTileColor(ThemeData theme, SettingType type) {
-    if (_isPortrait) {
-      return null;
-    } else {
-      return type == _type ? theme.colorScheme.onInverseSurface : null;
-    }
+    return _isSelected(type) ? theme.colorScheme.secondaryContainer : null;
   }
 
   Widget _buildList(ThemeData theme) {
@@ -184,15 +189,36 @@ class _SettingPageState extends State<SettingPage> {
         ..._items
             .take(_items.length - 1)
             .map(
-              (item) => ListTile(
-                tileColor: _getTileColor(theme, item.type),
-                onTap: () => _toPage(item.type),
-                leading: item.icon,
-                title: Text(item.type.title, style: titleStyle),
-                subtitle: item.subtitle == null
-                    ? null
-                    : Text(item.subtitle!, style: subTitleStyle),
-              ),
+              (item) {
+                final selected = _isSelected(item.type);
+                final selectedColor = theme.colorScheme.onSecondaryContainer;
+                return ListTile(
+                  tileColor: _getTileColor(theme, item.type),
+                  onTap: () => _toPage(item.type),
+                  leading: IconTheme(
+                    data: IconThemeData(
+                      color: selected ? selectedColor : null,
+                    ),
+                    child: item.icon,
+                  ),
+                  title: Text(
+                    item.type.title,
+                    style: titleStyle.copyWith(
+                      color: selected ? selectedColor : null,
+                    ),
+                  ),
+                  subtitle: item.subtitle == null
+                      ? null
+                      : Text(
+                          item.subtitle!,
+                          style: subTitleStyle.copyWith(
+                            color: selected
+                                ? selectedColor.withValues(alpha: 0.78)
+                                : null,
+                          ),
+                        ),
+                );
+              },
             ),
         ListTile(
           onTap: () => LoginPageController.switchAccountDialog(context),
@@ -211,8 +237,22 @@ class _SettingPageState extends State<SettingPage> {
         ListTile(
           tileColor: _getTileColor(theme, _items.last.type),
           onTap: () => _toPage(_items.last.type),
-          leading: _items.last.icon,
-          title: Text(_items.last.type.title, style: titleStyle),
+          leading: IconTheme(
+            data: IconThemeData(
+              color: _isSelected(_items.last.type)
+                  ? theme.colorScheme.onSecondaryContainer
+                  : null,
+            ),
+            child: _items.last.icon,
+          ),
+          title: Text(
+            _items.last.type.title,
+            style: titleStyle.copyWith(
+              color: _isSelected(_items.last.type)
+                  ? theme.colorScheme.onSecondaryContainer
+                  : null,
+            ),
+          ),
         ),
       ],
     );

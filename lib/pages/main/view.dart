@@ -72,9 +72,14 @@ class _MainAppState extends PopScopeState<MainApp>
         );
       }
     }
-    if (!_mainController.useSideBar) {
-      _mainController.useBottomNav = MediaQuery.isPortraitOf(context);
-    }
+
+    // The explicit side-bar preference always wins. Otherwise adapt to the
+    // available width on every dependency/metrics update (including resize).
+    final width = MediaQuery.sizeOf(context).width;
+    _mainController.useBottomNav =
+        !_mainController.useSideBar &&
+        !PlatformUtils.isDesktop &&
+        width < 840;
   }
 
   @override

@@ -45,7 +45,7 @@ class _HomePageState extends CommonPageState<HomePage>
       tabBar = Padding(
         padding: const EdgeInsets.only(top: 4),
         child: SizedBox(
-          height: 42,
+          height: 46,
           width: double.infinity,
           child: TabBar(
             controller: _homeController.tabController,
@@ -63,7 +63,7 @@ class _HomePageState extends CommonPageState<HomePage>
             unselectedLabelColor: _colorScheme.onSurfaceVariant,
             labelStyle: Theme.of(context).textTheme.labelLarge,
             unselectedLabelStyle: Theme.of(context).textTheme.labelLarge,
-            labelPadding: const EdgeInsets.symmetric(horizontal: 10),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 12),
             tabAlignment: TabAlignment.center,
             onTap: (_) {
               feedBack();
@@ -156,11 +156,11 @@ class _HomePageState extends CommonPageState<HomePage>
     const shape = StadiumBorder();
     return Expanded(
       child: SizedBox(
-        height: 44,
+        height: 48,
         child: Material(
           shape: shape,
           clipBehavior: Clip.antiAlias,
-          color: _colorScheme.surfaceContainerHigh,
+          color: _colorScheme.surfaceContainerLow,
           child: InkWell(
             customBorder: shape,
             onTap: () => Get.toNamed(
