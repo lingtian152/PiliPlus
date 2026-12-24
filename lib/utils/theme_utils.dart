@@ -89,14 +89,14 @@ abstract final class ThemeUtils {
         scrolledUnderElevation: 0,
         backgroundColor: colorScheme.surface,
         titleTextStyle: TextStyle(
-          fontSize: 17,
+          fontSize: Style.appBarTitleFontSize,
           fontWeight: fontWeight,
           fontFamily: fontFamily,
           color: colorScheme.onSurface,
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 68,
+        height: Style.navigationBarHeight,
         elevation: 0,
         indicatorShape: RoundedRectangleBorder(
           borderRadius: Style.controlBorderRadius,
@@ -118,9 +118,9 @@ abstract final class ThemeUtils {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
+          borderRadius: Style.controlBorderRadius,
         ),
-        margin: const EdgeInsets.all(12),
+        margin: const EdgeInsets.all(Style.safeSpace),
         elevation: 0,
         actionTextColor: colorScheme.inversePrimary,
         closeIconColor: colorScheme.onInverseSurface,
@@ -155,7 +155,7 @@ abstract final class ThemeUtils {
           borderRadius: BorderRadius.all(Radius.circular(Style.dialogRadius)),
         ),
         titleTextStyle: TextStyle(
-          fontSize: 18,
+          fontSize: Style.dialogTitleFontSize,
           fontWeight: fontWeight,
           fontFamily: fontFamily,
           color: colorScheme.onSurface,
@@ -214,7 +214,7 @@ abstract final class ThemeUtils {
       filledButtonTheme: const FilledButtonThemeData(
         style: ButtonStyle(
           animationDuration: AppMotion.fast,
-          minimumSize: WidgetStatePropertyAll(Size(0, 40)),
+          minimumSize: WidgetStatePropertyAll(Size(0, Style.controlHeight)),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(borderRadius: Style.controlBorderRadius),
           ),
@@ -224,7 +224,7 @@ abstract final class ThemeUtils {
       outlinedButtonTheme: const OutlinedButtonThemeData(
         style: ButtonStyle(
           animationDuration: AppMotion.fast,
-          minimumSize: WidgetStatePropertyAll(Size(0, 40)),
+          minimumSize: WidgetStatePropertyAll(Size(0, Style.controlHeight)),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(borderRadius: Style.controlBorderRadius),
           ),
@@ -234,7 +234,7 @@ abstract final class ThemeUtils {
       textButtonTheme: const TextButtonThemeData(
         style: ButtonStyle(
           animationDuration: AppMotion.fast,
-          minimumSize: WidgetStatePropertyAll(Size(0, 40)),
+          minimumSize: WidgetStatePropertyAll(Size(0, Style.controlHeight)),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(borderRadius: Style.controlBorderRadius),
           ),
