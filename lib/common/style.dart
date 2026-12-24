@@ -37,7 +37,7 @@ abstract final class Style {
     Radius.circular(cardRadius),
   );
   static const mdRadius = BorderRadius.all(imgRadius);
-  static const imgRadius = Radius.circular(14);
+  static const imgRadius = Radius.circular(12);
   static const borderRadius6 = BorderRadius.all(.circular(8));
   static const aspectRatio = 16 / 10;
   static const aspectRatio16x9 = 16 / 9;
