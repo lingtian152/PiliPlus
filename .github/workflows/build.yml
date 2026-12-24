@@ -3,14 +3,8 @@ name: Build
 on:
     workflow_dispatch:
         inputs:
-            build_android:
-                description: "Build Android"
-                required: false
-                default: true
-                type: boolean
-
             signed_release:
-                description: "Build and sign Android release APKs (also enables Build Android)"
+                description: "Build and sign Android release APKs"
                 required: false
                 default: false
                 type: boolean
@@ -86,7 +80,7 @@ on:
 
 jobs:
     android:
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_android || inputs.build_android_debug || inputs.signed_release }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_android_debug || inputs.signed_release }}
         name: Android
         runs-on: ubuntu-latest
         permissions: write-all
@@ -252,7 +246,7 @@ jobs:
                   retention-days: 14
 
             - name: Flutter Build Release Apk
-              if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_android || inputs.signed_release) }}
+              if: ${{ github.event_name == 'workflow_dispatch' && (inputs.signed_release) }}
               run: |
                   flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json ${{ inputs.signed_release && '-PrequireReleaseSigning=true' || '' }} --no-pub
 
@@ -294,7 +288,7 @@ jobs:
               shell: bash
 
             - name: Release
-              if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_android && github.event.inputs.tag != '' }}
+              if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release && github.event.inputs.tag != '' }}
               uses: softprops/action-gh-release@v3
               with:
                   tag_name: ${{ github.event.inputs.tag }}
