@@ -76,9 +76,12 @@ class _MainAppState extends PopScopeState<MainApp>
     // The explicit side-bar preference always wins. Otherwise adapt to the
     // available width on every dependency/metrics update (including resize).
     final width = MediaQuery.sizeOf(context).width;
+    final useTabletNavigation =
+        MediaQuery.isTabletOf(context) && _mainController.optTabletNav;
     _mainController.useBottomNav =
         !_mainController.useSideBar &&
         !PlatformUtils.isDesktop &&
+        !useTabletNavigation &&
         width < 840;
   }
 
