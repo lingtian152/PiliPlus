@@ -139,19 +139,21 @@ class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
           child: Row(
             spacing: 10,
             children: [
-              Stack(
-                clipBehavior: .none,
-                children: [
-                  AspectRatio(
-                    aspectRatio: Style.aspectRatio,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => NetworkImgLayer(
-                        src: pageInfo.cover,
-                        width: constraints.maxWidth,
-                        height: constraints.maxHeight,
+              ClipRRect(
+                borderRadius: Style.cardBorderRadius,
+                child: Stack(
+                  clipBehavior: .none,
+                  children: [
+                    AspectRatio(
+                      aspectRatio: Style.aspectRatio,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => NetworkImgLayer(
+                          src: pageInfo.cover,
+                          width: constraints.maxWidth,
+                          height: constraints.maxHeight,
+                        ),
                       ),
                     ),
-                  ),
                   PBadge(
                     text: '${pageInfo.entries.length}个视频',
                     right: 6.0,
@@ -165,10 +167,11 @@ class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
                       right: 6.0,
                       top: 6.0,
                     ),
-                  Positioned.fill(
-                    child: selectMask(colorScheme, seasonInfo.checked),
-                  ),
-                ],
+                    Positioned.fill(
+                      child: selectMask(colorScheme, seasonInfo.checked),
+                    ),
+                  ],
+                ),
               ),
               Expanded(
                 child: Column(
