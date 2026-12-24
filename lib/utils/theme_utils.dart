@@ -275,12 +275,25 @@ abstract final class ThemeUtils {
         shape: Border(),
         collapsedShape: Border(),
       ),
+      chipTheme: ChipThemeData(
+        backgroundColor: colorScheme.surfaceContainerLow,
+        selectedColor: colorScheme.secondaryContainer,
+        secondarySelectedColor: colorScheme.secondaryContainer,
+        side: BorderSide.none,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Style.smallRadius),
+        ),
+        labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+        secondaryLabelStyle: TextStyle(
+          color: colorScheme.onSecondaryContainer,
+        ),
+      ),
       listTileTheme: const ListTileThemeData(
         controlAffinity: .leading,
         contentPadding: EdgeInsets.symmetric(horizontal: 16),
         minVerticalPadding: 10,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
+          borderRadius: BorderRadius.all(Radius.circular(Style.controlRadius)),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
