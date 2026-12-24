@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+/// Curated seed colors for the Material 3 dynamic color system.
+/// Keep preset indexes stable: they are persisted in local settings.
 const List<({Color color, String label})> colorThemeTypes = [
   (color: Color(0xFF5CB67B), label: '默认绿'),
   (color: Color(0xFFFF7299), label: '粉红色'),
@@ -20,4 +22,25 @@ const List<({Color color, String label})> colorThemeTypes = [
   (color: Colors.blueGrey, label: '蓝灰色'),
   (color: Colors.brown, label: '棕色'),
   (color: Colors.grey, label: '灰色'),
+
+  // Soft, expressive accents.
+  (color: Color(0xFFFF8FAB), label: '樱花粉'),
+  (color: Color(0xFFE85D75), label: '玫瑰红'),
+  (color: Color(0xFFFF6F61), label: '珊瑚橙'),
+  (color: Color(0xFFFFB38A), label: '蜜桃橙'),
+  (color: Color(0xFFE6A23C), label: '日落金'),
+  (color: Color(0xFFD4B04C), label: '香槟金'),
+  (color: Color(0xFFB5C96E), label: '青柠绿'),
+  (color: Color(0xFF72BFA3), label: '薄荷绿'),
+  (color: Color(0xFF3FAE9B), label: '海盐绿'),
+  (color: Color(0xFF4DB6C6), label: '泻湖青'),
+  (color: Color(0xFF66A9D9), label: '晴空蓝'),
+  (color: Color(0xFF5277C3), label: '钴蓝色'),
+  (color: Color(0xFF7986CB), label: '鸢尾蓝'),
+  (color: Color(0xFF9B8AD6), label: '薰衣草紫'),
+  (color: Color(0xFFB388C7), label: '丁香紫'),
+  (color: Color(0xFF9C6B9E), label: '梅子紫'),
+  (color: Color(0xFFB06A82), label: '莓果色'),
+  (color: Color(0xFFB58B78), label: '奶咖棕'),
+  (color: Color(0xFF7C8798), label: '雾霾灰蓝'),
 ];
