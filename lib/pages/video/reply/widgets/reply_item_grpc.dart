@@ -101,7 +101,12 @@ Widget _replyItemLayout({
 }) {
   final colorScheme = ColorScheme.of(context);
   Widget child = Padding(
-    padding: const EdgeInsets.fromLTRB(12, 14, 8, 5),
+    padding: const EdgeInsets.fromLTRB(
+      Style.pageHorizontal,
+      Style.listItemVertical,
+      Style.pageHorizontal / 2,
+      Style.cardSpace / 2,
+    ),
     child: content,
   );
 
@@ -125,7 +130,7 @@ Widget _replyItemLayout({
         Divider(
           indent: 55,
           endIndent: 15,
-          height: 0.3,
+          height: 1,
           color: colorScheme.outline.withValues(alpha: 0.08),
         ),
       ],
@@ -173,7 +178,7 @@ Widget _replyContentLayout({
         actions,
       ],
       if (subReplies != null)
-        Padding(padding: const .only(top: 5, bottom: 12), child: subReplies),
+        Padding(padding: const .only(top: Style.cardSpace / 2, bottom: Style.listItemVertical), child: subReplies),
     ],
   );
 }
