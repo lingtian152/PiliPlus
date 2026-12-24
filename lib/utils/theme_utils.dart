@@ -166,18 +166,15 @@ abstract final class ThemeUtils {
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.all(
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(
             Radius.circular(Style.cardRadius),
-          ),
-          side: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.38),
           ),
         ),
         clipBehavior: Clip.antiAlias,
-        color: colorScheme.surface,
+        color: colorScheme.surfaceContainerLow,
         shadowColor: Colors.transparent,
-        surfaceTintColor: isDark ? colorScheme.onSurfaceVariant : null,
+        surfaceTintColor: Colors.transparent,
       ),
       progressIndicatorTheme: isDark
           ? ProgressIndicatorThemeData(
