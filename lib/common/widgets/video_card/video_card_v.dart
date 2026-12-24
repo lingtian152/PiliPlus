@@ -155,7 +155,7 @@ class VideoCardV extends StatelessWidget {
     final theme = Theme.of(context);
     return Expanded(
       child: Padding(
-        padding: const .fromLTRB(10, 8, 10, 8),
+        padding: const .fromLTRB(12, 10, 12, 10),
         child: Column(
           crossAxisAlignment: .start,
           children: [
@@ -166,7 +166,7 @@ class VideoCardV extends StatelessWidget {
                 overflow: .ellipsis,
                 style: const TextStyle(
                   height: 1.38,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),

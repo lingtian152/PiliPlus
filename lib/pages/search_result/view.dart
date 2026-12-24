@@ -120,17 +120,16 @@ class _SearchResultPageState extends State<SearchResultPage>
                   )
                   .toList(),
               isScrollable: true,
-              indicatorWeight: 0,
-              indicatorPadding: const EdgeInsets.symmetric(
-                horizontal: 3,
-                vertical: 8,
+              indicatorWeight: 2.5,
+              indicatorPadding: const EdgeInsets.symmetric(horizontal: 12),
+              indicator: UnderlineTabIndicator(
+                borderSide: BorderSide(
+                  color: theme.colorScheme.primary,
+                  width: 2.5,
+                ),
               ),
-              indicator: BoxDecoration(
-                color: theme.colorScheme.secondaryContainer,
-                borderRadius: const BorderRadius.all(Radius.circular(20)),
-              ),
-              indicatorSize: TabBarIndicatorSize.tab,
-              labelColor: theme.colorScheme.onSecondaryContainer,
+              indicatorSize: TabBarIndicatorSize.label,
+              labelColor: theme.colorScheme.onSurface,
               labelStyle:
                   TabBarTheme.of(
                     context,
@@ -138,7 +137,7 @@ class _SearchResultPageState extends State<SearchResultPage>
                   const TextStyle(fontSize: 13),
               dividerColor: Colors.transparent,
               dividerHeight: 0,
-              unselectedLabelColor: theme.colorScheme.outline,
+              unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
               tabAlignment: TabAlignment.start,
               onTap: (index) {
                 if (!_tabController.indexIsChanging) {

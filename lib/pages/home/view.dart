@@ -55,11 +55,14 @@ class _HomePageState extends CommonPageState<HomePage>
             dividerHeight: 0,
             splashBorderRadius: Style.controlBorderRadius,
             indicatorSize: TabBarIndicatorSize.tab,
-            indicator: BoxDecoration(
-              color: _colorScheme.secondaryContainer,
-              borderRadius: Style.controlBorderRadius,
+            indicator: UnderlineTabIndicator(
+              borderSide: BorderSide(
+                color: _colorScheme.primary,
+                width: 2.5,
+              ),
+              insets: const EdgeInsets.symmetric(horizontal: 12),
             ),
-            labelColor: _colorScheme.onSecondaryContainer,
+            labelColor: _colorScheme.onSurface,
             unselectedLabelColor: _colorScheme.onSurfaceVariant,
             labelStyle: Theme.of(context).textTheme.labelLarge,
             unselectedLabelStyle: Theme.of(context).textTheme.labelLarge,
@@ -86,7 +89,7 @@ class _HomePageState extends CommonPageState<HomePage>
     }
     return Column(
       children: [
-        if (!_mainController.useSideBar && MediaQuery.isPortraitOf(context))
+        if (_mainController.useBottomNav && MediaQuery.isPortraitOf(context))
           customAppBar(),
         tabBar,
         Expanded(
@@ -153,14 +156,16 @@ class _HomePageState extends CommonPageState<HomePage>
   }
 
   Widget searchBar() {
-    const shape = StadiumBorder();
+    const shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(12)),
+    );
     return Expanded(
       child: SizedBox(
         height: 48,
         child: Material(
           shape: shape,
           clipBehavior: Clip.antiAlias,
-          color: _colorScheme.surfaceContainerLow,
+          color: _colorScheme.surfaceContainer,
           child: InkWell(
             customBorder: shape,
             onTap: () => Get.toNamed(

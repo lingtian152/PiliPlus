@@ -137,9 +137,47 @@ abstract final class ThemeUtils {
         ),
       ),
       dividerTheme: DividerThemeData(
-        color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+        color: colorScheme.outlineVariant.withValues(alpha: 0.32),
         thickness: 1,
         space: 1,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: colorScheme.surfaceContainerLow,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: Style.controlBorderRadius,
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: Style.controlBorderRadius,
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: Style.controlBorderRadius,
+          borderSide: BorderSide(color: colorScheme.primary, width: 1.2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: Style.controlBorderRadius,
+          borderSide: BorderSide(color: colorScheme.error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: Style.controlBorderRadius,
+          borderSide: BorderSide(color: colorScheme.error, width: 1.2),
+        ),
+      ),
+      tabBarTheme: TabBarThemeData(
+        dividerColor: Colors.transparent,
+        indicatorSize: TabBarIndicatorSize.label,
+        labelColor: colorScheme.onSurface,
+        unselectedLabelColor: colorScheme.onSurfaceVariant,
+        labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+        unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
+        overlayColor: stateOverlay,
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: colorScheme.surfaceContainerHigh,
@@ -167,12 +205,14 @@ abstract final class ThemeUtils {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(Style.cardRadius)),
+          borderRadius: BorderRadius.all(
+            Radius.circular(Style.cardRadius),
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         color: colorScheme.surfaceContainerLow,
         shadowColor: Colors.transparent,
-        surfaceTintColor: isDark ? colorScheme.onSurfaceVariant : null,
+        surfaceTintColor: Colors.transparent,
       ),
       progressIndicatorTheme: isDark
           ? ProgressIndicatorThemeData(
@@ -235,12 +275,36 @@ abstract final class ThemeUtils {
         shape: Border(),
         collapsedShape: Border(),
       ),
+      chipTheme: ChipThemeData(
+        backgroundColor: colorScheme.surfaceContainerLow,
+        selectedColor: colorScheme.secondaryContainer,
+        secondarySelectedColor: colorScheme.secondaryContainer,
+        side: BorderSide.none,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Style.smallRadius),
+        ),
+        labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+        secondaryLabelStyle: TextStyle(
+          color: colorScheme.onSecondaryContainer,
+        ),
+      ),
       listTileTheme: const ListTileThemeData(
         controlAffinity: .leading,
         contentPadding: EdgeInsets.symmetric(horizontal: 16),
         minVerticalPadding: 10,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
+          borderRadius: BorderRadius.all(Radius.circular(Style.controlRadius)),
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        elevation: 0,
+        focusElevation: 0,
+        hoverElevation: 0,
+        highlightElevation: 0,
+        backgroundColor: colorScheme.secondaryContainer,
+        foregroundColor: colorScheme.onSecondaryContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: Style.controlBorderRadius,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(

@@ -120,7 +120,7 @@ class VideoCardH extends StatelessWidget {
                       },
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   content(theme),
                 ],
               ),
@@ -161,8 +161,9 @@ class VideoCardH extends StatelessWidget {
                           text: e.text,
                           style: TextStyle(
                             fontSize: theme.textTheme.bodyMedium!.fontSize,
-                            height: 1.42,
-                            letterSpacing: 0.3,
+                            height: 1.38,
+                            letterSpacing: 0,
+                            fontWeight: FontWeight.w500,
                             color: e.isEm
                                 ? theme.colorScheme.primary
                                 : theme.colorScheme.onSurface,

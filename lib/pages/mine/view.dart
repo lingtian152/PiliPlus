@@ -134,37 +134,28 @@ class _MediaPageState extends CommonPageState<MinePage>
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Material(
-                    color: theme.colorScheme.surfaceContainerLow,
-                    borderRadius: Style.controlBorderRadius,
+                    type: MaterialType.transparency,
                     child: InkWell(
                       onTap: e.onTap,
                       borderRadius: Style.controlBorderRadius,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
                         child: Column(
-                          mainAxisSize: .min,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.secondaryContainer,
-                                borderRadius: Style.controlBorderRadius,
-                              ),
-                              child: SizedBox(
-                                width: 42,
-                                height: 42,
-                                child: Icon(
-                                  e.icon,
-                                  color: primary,
-                                  size: 20,
-                                ),
-                              ),
+                            Icon(
+                              e.icon,
+                              color: primary,
+                              size: 23,
                             ),
-                            const SizedBox(height: 9),
+                            const SizedBox(height: 8),
                             Text(
                               e.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelMedium,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ],
                         ),

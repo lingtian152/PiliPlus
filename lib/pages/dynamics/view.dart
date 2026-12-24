@@ -38,9 +38,8 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
           tooltip: '发布动态',
           style: ButtonStyle(
             padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-            backgroundColor: WidgetStatePropertyAll(
-              colorScheme.secondaryContainer,
-            ),
+            backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+            foregroundColor: WidgetStatePropertyAll(colorScheme.primary),
           ),
           onPressed: () => CreateDynPanel.onCreateDyn(context),
           icon: Icon(
