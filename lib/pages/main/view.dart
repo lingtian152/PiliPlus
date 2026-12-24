@@ -73,7 +73,11 @@ class _MainAppState extends PopScopeState<MainApp>
       }
     }
     if (!_mainController.useSideBar) {
-      _mainController.useBottomNav = MediaQuery.isPortraitOf(context);
+      // Use a compact bottom bar on phones and a persistent rail on wide
+      // windows/tablets. This also handles split-screen and window resizing.
+      final width = MediaQuery.sizeOf(context).width;
+      _mainController.useBottomNav =
+          !PlatformUtils.isDesktop && width < 840;
     }
   }
 
