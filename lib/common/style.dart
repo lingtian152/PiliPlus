@@ -12,6 +12,11 @@ abstract final class Style {
   static const dialogRadius = 22.0;
   static const sheetRadius = 24.0;
   static const appBarHeight = 56.0;
+  static const navigationBarHeight = 68.0;
+  static const controlHeight = 40.0;
+  static const appBarTitleFontSize = 17.0;
+  static const dialogTitleFontSize = 18.0;
+  static const tabHorizontalPadding = 10.0;
   static const controlBorderRadius = BorderRadius.all(
     Radius.circular(controlRadius),
   );

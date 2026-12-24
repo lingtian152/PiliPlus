@@ -1,11 +1,12 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _dialogAnimationStyle = AnimationStyle(
-  duration: Duration(milliseconds: 240),
-  reverseDuration: Duration(milliseconds: 180),
-  curve: Curves.easeOutCubic,
-  reverseCurve: Curves.easeInCubic,
+  duration: AppMotion.standard,
+  reverseDuration: AppMotion.fast,
+  curve: AppMotion.enter,
+  reverseCurve: AppMotion.exit,
 );
 
 Future<bool> showConfirmDialog({
