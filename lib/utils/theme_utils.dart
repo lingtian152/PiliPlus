@@ -120,7 +120,6 @@ abstract final class ThemeUtils {
         shape: const RoundedRectangleBorder(
           borderRadius: Style.controlBorderRadius,
         ),
-        margin: const EdgeInsets.all(Style.safeSpace),
         elevation: 0,
         actionTextColor: colorScheme.inversePrimary,
         closeIconColor: colorScheme.onInverseSurface,
@@ -211,7 +210,7 @@ abstract final class ThemeUtils {
           borderRadius: BorderRadius.all(Radius.circular(12)),
         ),
       ),
-      filledButtonTheme: const FilledButtonThemeData(
+      filledButtonTheme: FilledButtonThemeData(
         style: ButtonStyle(
           animationDuration: AppMotion.fast,
           minimumSize: WidgetStatePropertyAll(Size(0, Style.controlHeight)),
@@ -221,7 +220,7 @@ abstract final class ThemeUtils {
           overlayColor: stateOverlay,
         ),
       ),
-      outlinedButtonTheme: const OutlinedButtonThemeData(
+      outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
           animationDuration: AppMotion.fast,
           minimumSize: WidgetStatePropertyAll(Size(0, Style.controlHeight)),
@@ -231,7 +230,7 @@ abstract final class ThemeUtils {
           overlayColor: stateOverlay,
         ),
       ),
-      textButtonTheme: const TextButtonThemeData(
+      textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
           animationDuration: AppMotion.fast,
           minimumSize: WidgetStatePropertyAll(Size(0, Style.controlHeight)),
