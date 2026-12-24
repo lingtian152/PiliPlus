@@ -153,7 +153,12 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
             ),
           Padding(
             padding: padding + const .all(12),
-            child: Obx(_buildColorPanel),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Obx(_buildColorPanel),
+              ),
+            ),
           ),
           Padding(
             padding: padding,
