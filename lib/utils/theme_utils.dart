@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -85,7 +87,7 @@ abstract final class ThemeUtils {
         toolbarHeight: Style.appBarHeight,
         elevation: 0,
         titleSpacing: 0,
-        centerTitle: false,
+        centerTitle: Platform.isIOS,
         scrolledUnderElevation: 0,
         backgroundColor: colorScheme.surface,
         titleTextStyle: TextStyle(
