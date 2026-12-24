@@ -42,12 +42,15 @@ class FavVideoItem extends StatelessWidget {
                 aspectRatio: Style.aspectRatio,
                 child: LayoutBuilder(
                   builder: (context, boxConstraints) {
-                    return Hero(
-                      tag: heroTag,
-                      child: NetworkImgLayer(
-                        src: item.cover,
-                        width: boxConstraints.maxWidth,
-                        height: boxConstraints.maxHeight,
+                    return ClipRRect(
+                      borderRadius: Style.cardBorderRadius,
+                      child: Hero(
+                        tag: heroTag,
+                        child: NetworkImgLayer(
+                          src: item.cover,
+                          width: boxConstraints.maxWidth,
+                          height: boxConstraints.maxHeight,
+                        ),
                       ),
                     );
                   },
