@@ -166,11 +166,16 @@ abstract final class ThemeUtils {
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(Style.cardRadius)),
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(
+            Radius.circular(Style.cardRadius),
+          ),
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.38),
+          ),
         ),
         clipBehavior: Clip.antiAlias,
-        color: colorScheme.surfaceContainerLow,
+        color: colorScheme.surface,
         shadowColor: Colors.transparent,
         surfaceTintColor: isDark ? colorScheme.onSurfaceVariant : null,
       ),
