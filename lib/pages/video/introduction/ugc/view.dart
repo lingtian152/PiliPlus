@@ -97,9 +97,10 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
     final isHorizontal = !isPortrait && widget.isHorizontal;
     return SliverPadding(
       padding: const .only(
-        left: Style.safeSpace,
-        right: Style.safeSpace,
-        top: 10,
+        left: Style.pageHorizontal,
+        right: Style.pageHorizontal,
+        top: Style.cardSpace,
+        bottom: Style.cardSpace,
       ),
       sliver: Obx(
         () {
