@@ -92,7 +92,7 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
     );
 
     final switchBtn = Transform.scale(
-      scale: 0.8,
+      scale: 0.9,
       alignment: .centerRight,
       child: Switch(
         value: val,
