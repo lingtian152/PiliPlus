@@ -211,14 +211,18 @@ abstract final class ThemeUtils {
         style: ButtonStyle(
           animationDuration: AppMotion.fast,
           minimumSize: WidgetStatePropertyAll(Size(0, 40)),
-          shape: WidgetStatePropertyAll(StadiumBorder()),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: Style.controlBorderRadius),
+          ),
         ),
       ),
       textButtonTheme: const TextButtonThemeData(
         style: ButtonStyle(
           animationDuration: AppMotion.fast,
           minimumSize: WidgetStatePropertyAll(Size(0, 40)),
-          shape: WidgetStatePropertyAll(StadiumBorder()),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: Style.controlBorderRadius),
+          ),
         ),
       ),
       iconButtonTheme: const IconButtonThemeData(
