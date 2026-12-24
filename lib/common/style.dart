@@ -4,6 +4,16 @@ import 'package:material_ui/material_ui.dart'
 abstract final class Style {
   static const cardSpace = 8.0;
   static const safeSpace = 12.0;
+  static const pageHorizontal = 16.0;
+  static const sectionGap = 20.0;
+  static const smallRadius = 8.0;
+  static const controlRadius = 12.0;
+  static const cardRadius = 14.0;
+  static const dialogRadius = 22.0;
+  static const sheetRadius = 24.0;
+  static const appBarHeight = 56.0;
+  static const controlBorderRadius = BorderRadius.all(Radius.circular(controlRadius));
+  static const cardBorderRadius = BorderRadius.all(Radius.circular(cardRadius));
   static const mdRadius = BorderRadius.all(imgRadius);
   static const imgRadius = Radius.circular(12);
   static const borderRadius6 = BorderRadius.all(.circular(6));
@@ -11,7 +21,7 @@ abstract final class Style {
   static const aspectRatio16x9 = 16 / 9;
   static const aspectRatio3x4 = 3 / 4;
   static const imgMaxRatio = 2.6;
-  static const bottomSheetRadius = BorderRadius.vertical(top: .circular(28));
+  static const bottomSheetRadius = BorderRadius.vertical(top: .circular(sheetRadius));
   static const dialogFixedConstraints = BoxConstraints.tightFor(width: 420);
   static const topBarHeight = 52.0;
   static const buttonStyle = ButtonStyle(

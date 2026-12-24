@@ -70,27 +70,46 @@ abstract final class ThemeUtils {
       hoverColor: colorScheme.primary.withValues(alpha: 0.05),
       focusColor: colorScheme.primary.withValues(alpha: 0.10),
       appBarTheme: AppBarTheme(
+        toolbarHeight: Style.appBarHeight,
         elevation: 0,
         titleSpacing: 0,
         centerTitle: false,
         scrolledUnderElevation: 0,
         backgroundColor: colorScheme.surface,
         titleTextStyle: TextStyle(
-          fontSize: 16,
+          fontSize: 17,
           fontWeight: fontWeight,
           fontFamily: fontFamily,
           color: colorScheme.onSurface,
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
+        height: 68,
+        elevation: 0,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: Style.controlBorderRadius,
+        ),
         surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,
+      ),
+      dividerTheme: DividerThemeData(
+        color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+        thickness: 1,
+        space: 1,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: colorScheme.surfaceContainerHigh,
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: Style.controlBorderRadius,
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(4)),
+          borderRadius: BorderRadius.all(Radius.circular(12)),
         ),
-        elevation: 6,
+        margin: const EdgeInsets.all(12),
+        elevation: 0,
         actionTextColor: colorScheme.inversePrimary,
         closeIconColor: colorScheme.onInverseSurface,
         backgroundColor: colorScheme.inverseSurface,
@@ -104,7 +123,7 @@ abstract final class ThemeUtils {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
+          borderRadius: BorderRadius.all(Radius.circular(Style.cardRadius)),
         ),
         clipBehavior: Clip.antiAlias,
         color: colorScheme.surfaceContainerLow,
@@ -121,7 +140,7 @@ abstract final class ThemeUtils {
           : const ProgressIndicatorThemeData(year2023: false),
       dialogTheme: DialogThemeData(
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(28)),
+          borderRadius: BorderRadius.all(Radius.circular(Style.dialogRadius)),
         ),
         titleTextStyle: TextStyle(
           fontSize: 18,
@@ -151,7 +170,7 @@ abstract final class ThemeUtils {
         ),
         decoration: const BoxDecoration(
           color: Color(0xE6616161), // Colors.grey[700]!.withValues(alpha: 0.9)
-          borderRadius: BorderRadius.all(Radius.circular(4)),
+          borderRadius: BorderRadius.all(Radius.circular(Style.smallRadius)),
         ),
       ),
       cupertinoOverrideTheme: CupertinoThemeData(
@@ -174,7 +193,7 @@ abstract final class ThemeUtils {
       listTileTheme: const ListTileThemeData(
         controlAffinity: .leading,
         contentPadding: EdgeInsets.symmetric(horizontal: 16),
-        minVerticalPadding: 8,
+        minVerticalPadding: 10,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(12)),
         ),
@@ -183,7 +202,9 @@ abstract final class ThemeUtils {
         style: ButtonStyle(
           animationDuration: AppMotion.fast,
           minimumSize: WidgetStatePropertyAll(Size(0, 40)),
-          shape: WidgetStatePropertyAll(StadiumBorder()),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: Style.controlBorderRadius),
+          ),
         ),
       ),
       outlinedButtonTheme: const OutlinedButtonThemeData(
