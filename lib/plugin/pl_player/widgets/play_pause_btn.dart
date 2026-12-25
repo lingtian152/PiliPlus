@@ -51,8 +51,8 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 42,
-      height: 34,
+      width: 44,
+      height: 38,
       child: PlayerPressable(
         onTap: widget.plPlayerController.onDoubleTapCenter,
         child: Center(
@@ -61,7 +61,7 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
             progress: controller,
             icon: AnimatedIcons.play_pause,
             color: Colors.white,
-            size: 20,
+            size: 22,
           ),
         ),
       ),
