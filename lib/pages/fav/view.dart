@@ -137,14 +137,14 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
               dividerHeight: 0,
               indicatorSize: TabBarIndicatorSize.tab,
               indicatorPadding: const EdgeInsets.symmetric(
-                horizontal: 3,
-                vertical: 5,
+                horizontal: 4,
+                vertical: 7,
               ),
               indicator: BoxDecoration(
-                color: Theme.of(context).colorScheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(12),
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(9),
               ),
-              labelColor: Theme.of(context).colorScheme.onSecondaryContainer,
+              labelColor: Theme.of(context).colorScheme.onSurface,
               unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
               labelStyle: const TextStyle(
                 fontSize: 13,
