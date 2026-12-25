@@ -309,8 +309,8 @@ abstract final class ThemeUtils {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: colorScheme.surfaceContainerLow,
-        selectedColor: colorScheme.secondaryContainer,
-        secondarySelectedColor: colorScheme.secondaryContainer,
+        selectedColor: colorScheme.primaryContainer,
+        secondarySelectedColor: colorScheme.primaryContainer,
         side: BorderSide.none,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         shape: RoundedRectangleBorder(
@@ -321,7 +321,7 @@ abstract final class ThemeUtils {
           fontWeight: FontWeight.w500,
         ),
         secondaryLabelStyle: TextStyle(
-          color: colorScheme.onSecondaryContainer,
+          color: colorScheme.onPrimaryContainer,
           fontWeight: FontWeight.w600,
         ),
       ),
