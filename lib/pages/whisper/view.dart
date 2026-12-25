@@ -183,7 +183,7 @@ class _WhisperPageState extends State<WhisperPage> {
                             width: 48,
                             height: 48,
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(12),
                               color: theme.colorScheme.secondaryContainer,
                             ),
                             child: Icon(
