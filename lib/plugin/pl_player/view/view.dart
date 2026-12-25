@@ -1140,9 +1140,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                       alpha: 0.8,
                     ),
                     visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.all(15),
+                    padding: const EdgeInsets.all(13),
                     shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(6)),
+                      borderRadius: BorderRadius.all(Radius.circular(10)),
                     ),
                   ),
                   onPressed: () async {
@@ -1188,8 +1188,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               offstage: !plPlayerController.showControls.value,
               child: DecoratedBox(
                 decoration: const BoxDecoration(
-                  color: Color(0x45000000),
-                  borderRadius: BorderRadius.all(Radius.circular(8)),
+                  color: Color(0x520F1318),
+                  borderRadius: BorderRadius.all(Radius.circular(11)),
+                  border: Border.all(color: Color(0x24FFFFFF)),
                 ),
                 child: Obx(() {
                   final controlsLock = plPlayerController.controlsLock.value;

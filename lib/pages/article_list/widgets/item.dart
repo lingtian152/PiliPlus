@@ -30,7 +30,7 @@ class ArticleListItem extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: Style.safeSpace,
-            vertical: 5,
+            vertical: 8,
           ),
           child: Row(
             spacing: 10,
@@ -58,8 +58,9 @@ class ArticleListItem extends StatelessWidget {
                       item.title!,
                       style: const TextStyle(
                         fontSize: 14,
-                        height: 1.42,
-                        letterSpacing: 0.3,
+                        height: 1.45,
+                        letterSpacing: 0.1,
+                        fontWeight: FontWeight.w600,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -70,7 +71,8 @@ class ArticleListItem extends StatelessWidget {
                         item.summary!,
                         style: TextStyle(
                           fontSize: 12,
-                          color: theme.colorScheme.outline,
+                          height: 1.4,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

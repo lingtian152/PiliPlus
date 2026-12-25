@@ -134,7 +134,7 @@ class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: Style.safeSpace,
-            vertical: 5,
+            vertical: 7,
           ),
           child: Row(
             spacing: 10,
@@ -183,8 +183,9 @@ class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
                         pageInfo.title,
                         textAlign: TextAlign.start,
                         style: const TextStyle(
-                          height: 1.42,
-                          letterSpacing: 0.3,
+                          height: 1.45,
+                          letterSpacing: 0.1,
+                          fontWeight: FontWeight.w500,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -198,8 +199,8 @@ class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
                           '${pageInfo.entries.fold(0, (p, n) => p + n.totalBytes).formatSize}  ${pageInfo.entries.first.ownerName ?? ""}',
                           style: TextStyle(
                             fontSize: 12,
-                            height: 1.6,
-                            color: colorScheme.outline,
+                            height: 1.45,
+                            color: colorScheme.onSurfaceVariant,
                           ),
                         ),
                         pageInfo.entries.first.moreBtn(colorScheme),

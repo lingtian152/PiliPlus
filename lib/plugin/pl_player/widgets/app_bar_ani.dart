@@ -28,7 +28,7 @@ class AppBarAni extends StatelessWidget {
     end: Alignment.topCenter,
     colors: <Color>[
       Colors.transparent,
-      Color(0xBF000000),
+      Color(0xA6000000),
     ],
     tileMode: TileMode.mirror,
   );

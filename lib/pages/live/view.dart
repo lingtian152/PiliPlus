@@ -124,10 +124,10 @@ class _LivePageState extends State<LivePage>
                       padding: const .symmetric(horizontal: 8, vertical: 5),
                       text: isFirst ? '推荐' : item.title!,
                       bgColor: isCurr
-                          ? colorScheme.secondaryContainer
+                          ? colorScheme.surfaceContainerHigh
                           : Colors.transparent,
                       textColor: isCurr
-                          ? colorScheme.onSecondaryContainer
+                          ? colorScheme.primary
                           : null,
                       onTap: (_) => controller.onSelectArea(
                         index,
@@ -298,7 +298,7 @@ class _LivePageState extends State<LivePage>
                   text: '人正在直播',
                   style: TextStyle(
                     fontSize: 13,
-                    color: colorScheme.outline,
+                    color: colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],

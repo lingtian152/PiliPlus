@@ -182,7 +182,9 @@ class _SettingPageState extends State<SettingPage> {
   bool _isSelected(SettingType type) => !_isCompact && type == _type;
 
   Color? _getTileColor(ThemeData theme, SettingType type) {
-    return _isSelected(type) ? theme.colorScheme.secondaryContainer : null;
+    return _isSelected(type)
+        ? theme.colorScheme.primary.withValues(alpha: 0.08)
+        : null;
   }
 
   Widget _buildList(ThemeData theme) {
@@ -196,7 +198,7 @@ class _SettingPageState extends State<SettingPage> {
     );
     Widget buildItem(_SettingsModel item) {
       final selected = _isSelected(item.type);
-      final selectedColor = colorScheme.onSecondaryContainer;
+      final selectedColor = colorScheme.primary;
       return Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: Style.pageHorizontal,

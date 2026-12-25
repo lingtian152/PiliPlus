@@ -56,13 +56,16 @@ class _HomePageState extends CommonPageState<HomePage>
             dividerColor: Colors.transparent,
             dividerHeight: 0,
             splashBorderRadius: Style.controlBorderRadius,
-            indicatorSize: TabBarIndicatorSize.label,
-            indicator: UnderlineTabIndicator(
-              borderRadius: Style.pillBorderRadius,
-              borderSide: BorderSide(color: _colorScheme.primary, width: 3),
-              insets: const EdgeInsets.only(bottom: 6),
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicatorPadding: const EdgeInsets.symmetric(
+              horizontal: 4,
+              vertical: 6,
             ),
-            labelColor: _colorScheme.onSurface,
+            indicator: BoxDecoration(
+              color: _colorScheme.surfaceContainerHigh,
+              borderRadius: Style.controlBorderRadius,
+            ),
+            labelColor: _colorScheme.primary,
             unselectedLabelColor: _colorScheme.onSurfaceVariant,
             labelStyle: Theme.of(context).textTheme.labelLarge
                 ?.copyWith(fontWeight: FontWeight.w600),

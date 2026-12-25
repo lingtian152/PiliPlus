@@ -23,7 +23,11 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _menuTextStyle = TextStyle(color: Colors.white, fontSize: 13);
+const _menuTextStyle = TextStyle(
+  color: Colors.white,
+  fontSize: 13,
+  fontWeight: FontWeight.w500,
+);
 const _menuDisabledTextStyle = TextStyle(
   color: Color(0x62FFFFFF),
   fontSize: 13,
@@ -127,7 +131,7 @@ class PlayerBottomBar extends StatelessWidget {
     VoidCallback? onSecondaryTap,
   }) => ComBtn(
     width: _buttonWidth,
-    height: 30,
+    height: 34,
     tooltip: tooltip,
     icon: icon,
     onTap: onTap,
@@ -150,7 +154,13 @@ class PlayerBottomBar extends StatelessWidget {
     tooltip: tooltip,
     requestFocus: false,
     initialValue: initialValue,
-    color: Colors.black.withValues(alpha: 0.8),
+    color: const Color(0xF014171C),
+    elevation: 10,
+    surfaceTintColor: Colors.transparent,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: const BorderSide(color: Color(0x24FFFFFF)),
+    ),
     itemBuilder: itemBuilder,
     onSelected: onSelected,
     child: child,
@@ -158,7 +168,7 @@ class PlayerBottomBar extends StatelessWidget {
 
   Widget _buildPrevious() => _iconButton(
     tooltip: '上一集',
-    icon: const Icon(Icons.skip_previous, size: 22, color: Colors.white),
+    icon: const Icon(Icons.skip_previous, size: 20, color: Colors.white),
     onTap: () {
       if (!introController.prevPlay()) {
         SmartDialog.showToast('已经是第一集了');

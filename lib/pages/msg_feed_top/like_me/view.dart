@@ -86,8 +86,8 @@ class _LikeMePageState extends State<LikeMePage> {
         final divider = Divider(
           indent: 72,
           endIndent: 20,
-          height: 6,
-          color: Colors.grey.withValues(alpha: 0.1),
+          height: 1,
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
         );
         return Builder(
           builder: (context) {

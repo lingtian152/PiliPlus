@@ -55,7 +55,7 @@ class HistoryItem extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: Style.safeSpace,
-                vertical: 5,
+                vertical: 7,
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,7 +108,7 @@ class HistoryItem extends StatelessWidget {
                 tooltip: '功能菜单',
                 icon: Icon(
                   Icons.more_vert_outlined,
-                  color: theme.colorScheme.outline,
+                  color: theme.colorScheme.onSurfaceVariant,
                   size: 18,
                 ),
                 position: PopupMenuPosition.under,
@@ -179,8 +179,9 @@ class HistoryItem extends StatelessWidget {
             item.title!,
             style: TextStyle(
               fontSize: theme.textTheme.bodyMedium!.fontSize,
-              height: 1.42,
-              letterSpacing: 0.3,
+              height: 1.45,
+              letterSpacing: 0.1,
+              fontWeight: FontWeight.w500,
             ),
             maxLines: item.videos! > 1 ? 1 : 2,
             overflow: TextOverflow.ellipsis,
