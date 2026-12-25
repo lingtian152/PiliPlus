@@ -31,22 +31,20 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
 
   Widget _createDynamicBtn(ColorScheme colorScheme, {bool isRight = true}) =>
       Container(
-        width: 34,
-        height: 34,
-        margin: isRight ? const .only(right: 16) : const .only(left: 16),
+        width: 36,
+        height: 36,
+        margin: isRight ? const .only(right: 14) : const .only(left: 14),
         child: IconButton(
           tooltip: '发布动态',
           style: ButtonStyle(
             padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-            backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
-            foregroundColor: WidgetStatePropertyAll(colorScheme.primary),
+            backgroundColor: WidgetStatePropertyAll(
+              colorScheme.surfaceContainerHigh,
+            ),
+            foregroundColor: WidgetStatePropertyAll(colorScheme.onSurface),
           ),
           onPressed: () => CreateDynPanel.onCreateDyn(context),
-          icon: Icon(
-            Icons.add,
-            size: 18,
-            color: colorScheme.onSecondaryContainer,
-          ),
+          icon: Icon(Icons.add_rounded, size: 20, color: colorScheme.onSurface),
         ),
       );
 
@@ -179,14 +177,24 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                 isScrollable: true,
                 tabAlignment: .start,
                 dividerColor: Colors.transparent,
-                labelColor: colorScheme.primary,
-                indicatorColor: colorScheme.primary,
+                splashBorderRadius: const BorderRadius.all(Radius.circular(10)),
+                indicatorSize: TabBarIndicatorSize.label,
+                indicator: UnderlineTabIndicator(
+                  borderRadius: const BorderRadius.all(Radius.circular(999)),
+                  borderSide: BorderSide(color: colorScheme.primary, width: 3),
+                  insets: const EdgeInsets.only(bottom: 6),
+                ),
+                labelColor: colorScheme.onSurface,
                 controller: _dynamicsController.tabController,
-                unselectedLabelColor: colorScheme.onSurface,
+                unselectedLabelColor: colorScheme.onSurfaceVariant,
                 labelStyle:
                     TabBarTheme.of(context).labelStyle
-                        ?.copyWith(fontSize: 13) ??
-                    const TextStyle(fontSize: 13),
+                        ?.copyWith(fontSize: 14, fontWeight: FontWeight.w600) ??
+                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                unselectedLabelStyle:
+                    TabBarTheme.of(context).unselectedLabelStyle
+                        ?.copyWith(fontSize: 14, fontWeight: FontWeight.w500) ??
+                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                 tabs: DynamicsTabType.values
                     .map((e) => Tab(text: e.label))
                     .toList(),

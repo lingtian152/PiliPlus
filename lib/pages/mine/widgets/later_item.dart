@@ -5,41 +5,41 @@ import 'package:PiliPlus/pages/later/widgets/video_card_h_later.dart'
 import 'package:material_ui/material_ui.dart';
 
 class MineLaterItem extends StatelessWidget {
-  const MineLaterItem({
-    super.key,
-    required this.item,
-    required this.onPop,
-  });
+  const MineLaterItem({super.key, required this.item, required this.onPop});
 
   final LaterItemModel item;
   final VoidCallback onPop;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    final colorScheme = ColorScheme.of(context);
+    return InkWell(
       onTap: () => onPushLater(item).whenComplete(onPop),
-      behavior: .opaque,
+      borderRadius: const BorderRadius.all(Radius.circular(12)),
       child: Column(
         crossAxisAlignment: .start,
         children: [
           Stack(
             clipBehavior: .none,
             children: [
-              NetworkImgLayer(
-                src: item.pic,
-                width: 180,
-                height: 110,
-              ),
+              NetworkImgLayer(src: item.pic, width: 180, height: 110),
               ?item.label,
-              ...item.progressIndicator(ColorScheme.of(context)),
+              ...item.progressIndicator(colorScheme),
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            ' ${item.title}',
-            maxLines: 2,
-            overflow: .ellipsis,
-            style: const TextStyle(height: 1.42, letterSpacing: 0.3),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Text(
+              item.title,
+              maxLines: 2,
+              overflow: .ellipsis,
+              style: TextStyle(
+                height: 1.35,
+                fontWeight: FontWeight.w500,
+                color: colorScheme.onSurface,
+              ),
+            ),
           ),
         ],
       ),

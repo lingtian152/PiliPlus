@@ -24,11 +24,7 @@ class VideoCardV extends StatelessWidget {
   final BaseRcmdVideoItemModel videoItem;
   final VoidCallback? onRemove;
 
-  const VideoCardV({
-    super.key,
-    required this.videoItem,
-    this.onRemove,
-  });
+  const VideoCardV({super.key, required this.videoItem, this.onRemove});
 
   Future<void> onPushDetail() async {
     switch (videoItem.goto) {
@@ -115,7 +111,27 @@ class VideoCardV extends StatelessWidget {
                               top: .circular(Style.cardRadius),
                             ),
                           ),
-                          if (videoItem.duration > 0)
+                          if (videoItem.duration > 0) ...[
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              height: 36,
+                              child: IgnorePointer(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.transparent,
+                                        Colors.black.withValues(alpha: 0.35),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                             PBadge(
                               bottom: 6,
                               right: 7,
@@ -125,6 +141,7 @@ class VideoCardV extends StatelessWidget {
                                 videoItem.duration,
                               ),
                             ),
+                          ],
                         ],
                       );
                     },
@@ -137,12 +154,12 @@ class VideoCardV extends StatelessWidget {
         ),
         if (videoItem.goto == 'av')
           Positioned(
-            right: -5,
-            bottom: -2,
-            width: 29,
-            height: 29,
+            right: 2,
+            bottom: 2,
+            width: 28,
+            height: 28,
             child: VideoPopupMenu(
-              iconSize: 17,
+              iconSize: 16,
               videoItem: videoItem,
               onRemove: onRemove,
             ),
@@ -164,15 +181,17 @@ class VideoCardV extends StatelessWidget {
                 videoItem.title,
                 maxLines: 2,
                 overflow: .ellipsis,
-                style: const TextStyle(
-                  height: 1.38,
+                style: TextStyle(
+                  height: 1.35,
                   fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurface,
                 ),
               ),
             ),
             videoStat(theme),
+            const SizedBox(height: 2),
             Row(
-              spacing: 2,
+              spacing: 4,
               children: [
                 if (videoItem.goto == 'bangumi')
                   PBadge(
@@ -233,16 +252,10 @@ class VideoCardV extends StatelessWidget {
   Widget videoStat(ThemeData theme) {
     return Row(
       children: [
-        StatWidget(
-          type: .play,
-          value: videoItem.stat.view,
-        ),
+        StatWidget(type: .play, value: videoItem.stat.view),
         if (videoItem.goto != 'picture') ...[
           const SizedBox(width: 4),
-          StatWidget(
-            type: .danmaku,
-            value: videoItem.stat.danmu,
-          ),
+          StatWidget(type: .danmaku, value: videoItem.stat.danmu),
         ],
         if (videoItem is RcmdVideoItemModel) ...[
           const Spacer(),

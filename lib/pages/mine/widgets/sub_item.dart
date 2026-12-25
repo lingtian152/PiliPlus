@@ -6,11 +6,7 @@ import 'package:PiliPlus/utils/utils.dart';
 import 'package:material_ui/material_ui.dart';
 
 class MineSubItem extends StatelessWidget {
-  const MineSubItem({
-    super.key,
-    required this.item,
-    required this.onPop,
-  });
+  const MineSubItem({super.key, required this.item, required this.onPop});
 
   final SubItemModel item;
   final VoidCallback onPop;
@@ -19,9 +15,10 @@ class MineSubItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final heroTag = Utils.makeHeroTag(item.id);
     final label = item.type2Label;
-    return GestureDetector(
+    final colorScheme = ColorScheme.of(context);
+    return InkWell(
       onTap: () => onPushSub(label, heroTag, item)?.whenComplete(onPop),
-      behavior: .opaque,
+      borderRadius: const BorderRadius.all(Radius.circular(12)),
       child: Column(
         crossAxisAlignment: .start,
         children: [
@@ -40,11 +37,18 @@ class MineSubItem extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            ' ${item.title}',
-            maxLines: 2,
-            overflow: .ellipsis,
-            style: const TextStyle(height: 1.42, letterSpacing: 0.3),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Text(
+              item.title,
+              maxLines: 2,
+              overflow: .ellipsis,
+              style: TextStyle(
+                height: 1.35,
+                fontWeight: FontWeight.w500,
+                color: colorScheme.onSurface,
+              ),
+            ),
           ),
         ],
       ),

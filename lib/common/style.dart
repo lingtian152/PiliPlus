@@ -21,6 +21,10 @@ abstract final class Style {
   static const mediaRadius = 12.0;
   static const dialogRadius = 20.0;
   static const sheetRadius = 22.0;
+  static const pillRadius = 999.0;
+
+  static const hairlineAlpha = 0.24;
+  static const cardBorderAlpha = 0.18;
 
   static const appBarHeight = 56.0;
   static const compactAppBarHeight = 56.0;
@@ -33,9 +37,8 @@ abstract final class Style {
   static const controlBorderRadius = BorderRadius.all(
     Radius.circular(controlRadius),
   );
-  static const cardBorderRadius = BorderRadius.all(
-    Radius.circular(cardRadius),
-  );
+  static const cardBorderRadius = BorderRadius.all(Radius.circular(cardRadius));
+  static const pillBorderRadius = BorderRadius.all(Radius.circular(pillRadius));
   static const mdRadius = BorderRadius.all(imgRadius);
   static const imgRadius = Radius.circular(12);
   static const borderRadius6 = BorderRadius.all(.circular(8));

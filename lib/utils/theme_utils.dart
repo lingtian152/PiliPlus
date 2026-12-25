@@ -92,7 +92,7 @@ abstract final class ThemeUtils {
         backgroundColor: colorScheme.surface,
         titleTextStyle: TextStyle(
           fontSize: Style.appBarTitleFontSize,
-          fontWeight: fontWeight,
+          fontWeight: fontWeight == .normal ? FontWeight.w600 : fontWeight,
           fontFamily: fontFamily,
           color: colorScheme.onSurface,
         ),
@@ -100,10 +100,17 @@ abstract final class ThemeUtils {
       navigationBarTheme: NavigationBarThemeData(
         height: Style.navigationBarHeight,
         elevation: 0,
-        backgroundColor: colorScheme.surface,
+        backgroundColor: colorScheme.surfaceContainerLow,
         indicatorColor: colorScheme.secondaryContainer,
-        indicatorShape: RoundedRectangleBorder(
-          borderRadius: Style.controlBorderRadius,
+        indicatorShape: const RoundedRectangleBorder(
+          borderRadius: Style.pillBorderRadius,
+        ),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? colorScheme.onSecondaryContainer
+                : colorScheme.onSurfaceVariant,
+          ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
@@ -116,17 +123,18 @@ abstract final class ThemeUtils {
                 : colorScheme.onSurfaceVariant,
           ),
         ),
-        surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,
+        surfaceTintColor: Colors.transparent,
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: colorScheme.surface,
         indicatorColor: colorScheme.secondaryContainer,
+        indicatorShape: const RoundedRectangleBorder(
+          borderRadius: Style.controlBorderRadius,
+        ),
         selectedIconTheme: IconThemeData(
           color: colorScheme.onSecondaryContainer,
         ),
-        unselectedIconTheme: IconThemeData(
-          color: colorScheme.onSurfaceVariant,
-        ),
+        unselectedIconTheme: IconThemeData(color: colorScheme.onSurfaceVariant),
         selectedLabelTextStyle: TextStyle(
           color: colorScheme.onSurface,
           fontWeight: FontWeight.w600,
@@ -137,7 +145,9 @@ abstract final class ThemeUtils {
         ),
       ),
       dividerTheme: DividerThemeData(
-        color: colorScheme.outlineVariant.withValues(alpha: 0.32),
+        color: colorScheme.outlineVariant.withValues(
+          alpha: Style.hairlineAlpha,
+        ),
         thickness: 1,
         space: 1,
       ),
@@ -181,9 +191,15 @@ abstract final class ThemeUtils {
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: colorScheme.surfaceContainerHigh,
-        elevation: 2,
+        elevation: 3,
+        shadowColor: Colors.black.withValues(alpha: isDark ? 0.45 : 0.12),
         shape: RoundedRectangleBorder(
           borderRadius: Style.controlBorderRadius,
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(
+              alpha: Style.cardBorderAlpha,
+            ),
+          ),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -204,9 +220,14 @@ abstract final class ThemeUtils {
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(
             Radius.circular(Style.cardRadius),
+          ),
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(
+              alpha: isDark ? 0.16 : Style.cardBorderAlpha,
+            ),
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -223,12 +244,20 @@ abstract final class ThemeUtils {
           // ignore: deprecated_member_use
           : const ProgressIndicatorThemeData(year2023: false),
       dialogTheme: DialogThemeData(
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(Style.dialogRadius)),
+        elevation: 3,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(
+            Radius.circular(Style.dialogRadius),
+          ),
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(
+              alpha: Style.cardBorderAlpha,
+            ),
+          ),
         ),
         titleTextStyle: TextStyle(
           fontSize: Style.dialogTitleFontSize,
-          fontWeight: fontWeight,
+          fontWeight: fontWeight == .normal ? FontWeight.w600 : fontWeight,
           fontFamily: fontFamily,
           color: colorScheme.onSurface,
         ),
@@ -239,6 +268,7 @@ abstract final class ThemeUtils {
         elevation: 0,
         backgroundColor: colorScheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
+        dragHandleColor: colorScheme.outlineVariant,
         shape: const RoundedRectangleBorder(
           borderRadius: Style.bottomSheetRadius,
         ),
@@ -247,13 +277,13 @@ abstract final class ThemeUtils {
       sliderTheme: const SliderThemeData(year2023: false),
       tooltipTheme: TooltipThemeData(
         textStyle: TextStyle(
-          fontSize: 14,
+          fontSize: 13,
           color: Colors.white,
           fontFamily: fontFamily,
           fontWeight: fontWeight,
         ),
         decoration: const BoxDecoration(
-          color: Color(0xE6616161), // Colors.grey[700]!.withValues(alpha: 0.9)
+          color: Color(0xE6333333),
           borderRadius: BorderRadius.all(Radius.circular(Style.smallRadius)),
         ),
       ),
@@ -280,12 +310,17 @@ abstract final class ThemeUtils {
         selectedColor: colorScheme.secondaryContainer,
         secondarySelectedColor: colorScheme.secondaryContainer,
         side: BorderSide.none,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Style.smallRadius),
         ),
-        labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+        labelStyle: TextStyle(
+          color: colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w500,
+        ),
         secondaryLabelStyle: TextStyle(
           color: colorScheme.onSecondaryContainer,
+          fontWeight: FontWeight.w600,
         ),
       ),
       listTileTheme: const ListTileThemeData(
@@ -303,9 +338,7 @@ abstract final class ThemeUtils {
         highlightElevation: 0,
         backgroundColor: colorScheme.secondaryContainer,
         foregroundColor: colorScheme.onSecondaryContainer,
-        shape: RoundedRectangleBorder(
-          borderRadius: Style.controlBorderRadius,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: Style.controlBorderRadius),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: ButtonStyle(
@@ -365,16 +398,12 @@ abstract final class ThemeUtils {
     return theme.copyWith(
       canvasColor: Colors.black,
       scaffoldBackgroundColor: Colors.black,
-      appBarTheme: theme.appBarTheme.copyWith(
-        backgroundColor: Colors.black,
-      ),
+      appBarTheme: theme.appBarTheme.copyWith(backgroundColor: Colors.black),
       cardTheme: theme.cardTheme.copyWith(
         color: colorScheme.surfaceContainer.darken(0.75),
       ),
       dialogTheme: theme.dialogTheme.copyWith(backgroundColor: color),
-      bottomSheetTheme: theme.bottomSheetTheme.copyWith(
-        backgroundColor: color,
-      ),
+      bottomSheetTheme: theme.bottomSheetTheme.copyWith(backgroundColor: color),
       bottomNavigationBarTheme: theme.bottomNavigationBarTheme.copyWith(
         backgroundColor: color,
       ),
