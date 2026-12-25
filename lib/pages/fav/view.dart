@@ -131,7 +131,7 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
       body: PremiumShadcnScope(
         child: ViewSafeArea(
           child: Column(
-          children: [
+            children: [
             TabBar(
               controller: _tabController,
               isScrollable: true,
@@ -183,7 +183,6 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
                 children: FavTabType.values.map((item) => item.page).toList(),
               ),
             ),
-            ],
           ),
         ),
       ),
