@@ -128,13 +128,13 @@ class DynamicPanel extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            width: 8,
-            color: theme.dividerColor.withValues(alpha: 0.05),
+            width: 1,
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
           ),
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.only(bottom: 4),
         child: child,
       ),
     );
