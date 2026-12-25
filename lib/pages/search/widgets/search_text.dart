@@ -1,4 +1,3 @@
-import 'package:PiliPlus/common/widgets/premium_shadcn_scope.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
@@ -38,13 +37,17 @@ class SearchText extends StatelessWidget {
     final colorScheme = ColorScheme.of(context);
     final hasLongPress = onLongPress != null;
 
-    return PremiumShadcnScope(
-      child: GestureDetector(
-        onLongPress: hasLongPress ? () => onLongPress!(text) : null,
-        onSecondaryTap: hasLongPress && !PlatformUtils.isMobile
-            ? () => onLongPress!(text)
-            : null,
-        child: shad.Button.ghost(
+    return GestureDetector(
+      onSecondaryTap: hasLongPress && !PlatformUtils.isMobile
+          ? () => onLongPress!(text)
+          : null,
+      child: shad.Button.ghost(
+          onLongPressStart: hasLongPress
+              ? (_) => onLongPress!(text)
+              : null,
+          onSecondaryLongPress: hasLongPress && !PlatformUtils.isMobile
+              ? () => onLongPress!(text)
+              : null,
           onPressed: onTap == null ? null : () => onTap!(text),
           disableTransition: true,
           style: shad.ButtonStyle.ghost(
@@ -71,7 +74,6 @@ class SearchText extends StatelessWidget {
               ),
             ),
           ),
-        ),
       ),
     );
   }
