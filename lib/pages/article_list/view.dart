@@ -125,7 +125,7 @@ class _ArticleListPageState extends State<ArticleListPage> with GridMixin {
                   height: 120,
                   src: item.imageUrl,
                   borderRadius: const BorderRadius.all(
-                    Radius.circular(6),
+                    Radius.circular(10),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -139,7 +139,7 @@ class _ArticleListPageState extends State<ArticleListPage> with GridMixin {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   if (_controller.author != null) ...[
