@@ -100,15 +100,15 @@ abstract final class ThemeUtils {
       navigationBarTheme: NavigationBarThemeData(
         height: Style.navigationBarHeight,
         elevation: 0,
-        backgroundColor: colorScheme.surfaceContainerLow,
-        indicatorColor: colorScheme.secondaryContainer,
+        backgroundColor: colorScheme.surface,
+        indicatorColor: colorScheme.primary.withValues(alpha: 0.10),
         indicatorShape: const RoundedRectangleBorder(
           borderRadius: Style.pillBorderRadius,
         ),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             color: states.contains(WidgetState.selected)
-                ? colorScheme.onSecondaryContainer
+                ? colorScheme.primary
                 : colorScheme.onSurfaceVariant,
           ),
         ),
@@ -119,7 +119,7 @@ abstract final class ThemeUtils {
                 ? FontWeight.w600
                 : FontWeight.w500,
             color: states.contains(WidgetState.selected)
-                ? colorScheme.onSurface
+                ? colorScheme.primary
                 : colorScheme.onSurfaceVariant,
           ),
         ),
@@ -127,16 +127,16 @@ abstract final class ThemeUtils {
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: colorScheme.surface,
-        indicatorColor: colorScheme.secondaryContainer,
+        indicatorColor: colorScheme.primary.withValues(alpha: 0.10),
         indicatorShape: const RoundedRectangleBorder(
           borderRadius: Style.controlBorderRadius,
         ),
         selectedIconTheme: IconThemeData(
-          color: colorScheme.onSecondaryContainer,
+          color: colorScheme.primary,
         ),
         unselectedIconTheme: IconThemeData(color: colorScheme.onSurfaceVariant),
         selectedLabelTextStyle: TextStyle(
-          color: colorScheme.onSurface,
+          color: colorScheme.primary,
           fontWeight: FontWeight.w600,
         ),
         unselectedLabelTextStyle: TextStyle(
@@ -165,7 +165,9 @@ abstract final class ThemeUtils {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: Style.controlBorderRadius,
-          borderSide: BorderSide.none,
+          borderSide: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.28),
+          ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: Style.controlBorderRadius,
