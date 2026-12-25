@@ -157,9 +157,6 @@ class _HomePageState extends CommonPageState<HomePage>
   }
 
   Widget searchBar() {
-    const shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(12)),
-    );
     return Expanded(
       child: SizedBox(
         height: 48,
