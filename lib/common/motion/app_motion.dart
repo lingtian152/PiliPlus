@@ -1,25 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Shared motion tokens for interactions across the whole app.
-///
-/// The values are intentionally short and use gentle ease-out curves so
-/// feedback feels responsive without drawing attention to the animation.
+/// Short, unobtrusive motion shared by ordinary app pages.
 abstract final class AppMotion {
-  /// Small press feedback, such as button scaling.
-  static const Duration press = Duration(milliseconds: 120);
-
-  /// Short state changes and fades.
-  static const Duration fast = Duration(milliseconds: 160);
-
-  /// Standard in-page transitions.
-  static const Duration standard = Duration(milliseconds: 240);
-
-  /// Emphasized movements, such as navigation and bottom bars.
-  static const Duration emphasized = Duration(milliseconds: 360);
-
-  /// Image fade-in when a network image finishes loading.
+  static const Duration press = Duration(milliseconds: 100);
+  static const Duration fast = Duration(milliseconds: 140);
+  static const Duration standard = Duration(milliseconds: 220);
+  static const Duration emphasized = Duration(milliseconds: 300);
   static const Duration imageFade = Duration(milliseconds: 140);
 
-  static const Curve enter = Curves.easeOutQuart;
-  static const Curve exit = Curves.easeInQuart;
+  static const Curve enter = Curves.easeOutCubic;
+  static const Curve exit = Curves.easeInCubic;
 }
