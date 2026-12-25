@@ -46,7 +46,7 @@ class SearchText extends StatelessWidget {
               ? (_) => onLongPress!(text)
               : null,
           onPressed: onTap == null ? null : () => onTap!(text),
-          disableTransition: true,
+          disableTransition: false,
           style: shad.ButtonStyle.ghost(
             size: shad.ButtonSize.small,
             density: shad.ButtonDensity.compact,
