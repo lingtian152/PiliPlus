@@ -1,5 +1,7 @@
+import 'package:PiliPlus/common/widgets/premium_shadcn_scope.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
 class SearchText extends StatelessWidget {
   final String text;
@@ -33,29 +35,40 @@ class SearchText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    late final colorScheme = ColorScheme.of(context);
+    final colorScheme = ColorScheme.of(context);
     final hasLongPress = onLongPress != null;
-    return Material(
-      color: bgColor ?? colorScheme.onInverseSurface,
-      borderRadius: borderRadius,
-      child: InkWell(
-        onTap: () => onTap?.call(text),
+
+    return PremiumShadcnScope(
+      child: GestureDetector(
         onLongPress: hasLongPress ? () => onLongPress!(text) : null,
         onSecondaryTap: hasLongPress && !PlatformUtils.isMobile
             ? () => onLongPress!(text)
             : null,
-        borderRadius: borderRadius,
-        child: Padding(
-          padding: padding,
-          child: Text(
-            text,
-            maxLines: maxLines,
-            overflow: overflow,
-            textAlign: textAlign,
-            style: TextStyle(
-              fontSize: fontSize,
-              height: height,
-              color: textColor ?? colorScheme.onSurfaceVariant,
+        child: shad.Button.ghost(
+          onPressed: onTap == null ? null : () => onTap!(text),
+          disableTransition: true,
+          style: shad.ButtonStyle.ghost(
+            size: shad.ButtonSize.small,
+            density: shad.ButtonDensity.compact,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: bgColor ?? colorScheme.onInverseSurface,
+              borderRadius: borderRadius,
+            ),
+            child: Padding(
+              padding: padding,
+              child: Text(
+                text,
+                maxLines: maxLines,
+                overflow: overflow,
+                textAlign: textAlign,
+                style: TextStyle(
+                  fontSize: fontSize,
+                  height: height,
+                  color: textColor ?? colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
           ),
         ),
