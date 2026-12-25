@@ -1,5 +1,4 @@
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
-import 'package:PiliPlus/common/widgets/premium_shadcn_scope.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
 import 'package:PiliPlus/models/common/dynamic/up_panel_position.dart';
@@ -180,16 +179,8 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                 isScrollable: true,
                 tabAlignment: .start,
                 dividerColor: Colors.transparent,
-                indicatorSize: TabBarIndicatorSize.tab,
-                indicatorPadding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 7,
-                ),
-                indicator: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                labelColor: colorScheme.onSurface,
+                labelColor: colorScheme.primary,
+                indicatorColor: colorScheme.primary,
                 controller: _dynamicsController.tabController,
                 unselectedLabelColor: colorScheme.onSurface,
                 labelStyle:
@@ -212,7 +203,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       ),
       drawer: drawer,
       endDrawer: endDrawer,
-      body: onBuild(PremiumShadcnScope(child: child)),
+      body: onBuild(child),
     );
   }
 }
