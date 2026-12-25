@@ -347,28 +347,26 @@ class _SettingPageState extends State<SettingPage> {
       borderRadius: Style.controlRadius,
       onTap: () => Get.toNamed('/settingsSearch'),
       child: Row(
-            children: [
-              Icon(
-                Icons.search,
-                size: 19,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 10),
-              Text(
-                '搜索设置',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const Spacer(),
-              Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 14,
-                color: theme.colorScheme.outline,
-              ),
-            ],
+        children: [
+          Icon(
+            Icons.search,
+            size: 19,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
-        ),
+          const SizedBox(width: 10),
+          Text(
+            '搜索设置',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const Spacer(),
+          Icon(
+            Icons.arrow_forward_ios_rounded,
+            size: 14,
+            color: theme.colorScheme.outline,
+          ),
+        ],
       ),
     ),
   );
