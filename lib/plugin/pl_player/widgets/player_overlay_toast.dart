@@ -12,9 +12,9 @@ class PlayerToast extends StatelessWidget {
     required this.child,
     this.alignment = Alignment.center,
     this.translation,
-    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    this.backgroundColor = const Color(0x88000000),
-    this.borderRadius = const BorderRadius.all(Radius.circular(64)),
+    this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    this.backgroundColor = const Color(0xB512151A),
+    this.borderRadius = const BorderRadius.all(Radius.circular(14)),
   });
 
   final bool visible;
