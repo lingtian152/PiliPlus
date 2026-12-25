@@ -1,15 +1,13 @@
 import 'package:PiliPlus/common/style.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A restrained elevated-feeling surface shared by premium page sections.
-///
-/// Uses Material primitives so ink, focus, hover and accessibility semantics
-/// remain consistent across Flutter's supported platforms.
+/// A quiet, lightly rounded surface for controls that need visual grouping.
+/// Avoids shadows and decorative borders to keep scrolling inexpensive.
 class PremiumSurface extends StatelessWidget {
   const PremiumSurface({
     required this.child,
     super.key,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(12),
     this.onTap,
     this.borderRadius = Style.cardRadius,
     this.color,
@@ -27,13 +25,8 @@ class PremiumSurface extends StatelessWidget {
     final radius = BorderRadius.circular(borderRadius);
 
     return Material(
-      color: color ?? scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.28),
-        ),
-      ),
+      color: color ?? scheme.surfaceContainer,
+      borderRadius: radius,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
