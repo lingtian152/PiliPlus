@@ -1190,7 +1190,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 decoration: const BoxDecoration(
                   color: Color(0x520F1318),
                   borderRadius: BorderRadius.all(Radius.circular(11)),
-                  border: Border.all(color: Color(0x24FFFFFF)),
+                  border: const Border.fromBorderSide(
+                  BorderSide(color: Color(0x24FFFFFF)),
+                ),
                 ),
                 child: Obx(() {
                   final controlsLock = plPlayerController.controlsLock.value;
