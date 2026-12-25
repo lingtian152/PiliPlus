@@ -53,10 +53,10 @@ class PBadge extends StatelessWidget {
         bgColor = colorScheme.primary;
         color = colorScheme.onPrimary;
       case PBadgeType.secondary:
-        bgColor = colorScheme.secondaryContainer.withValues(alpha: 0.5);
+        bgColor = colorScheme.secondaryContainer.withValues(alpha: 0.72);
         color = colorScheme.onSecondaryContainer;
       case PBadgeType.gray:
-        bgColor = Colors.black45;
+        bgColor = Colors.black.withValues(alpha: 0.62);
         color = Colors.white;
       case PBadgeType.error:
         if (colorScheme.isDark) {
@@ -78,13 +78,13 @@ class PBadge extends StatelessWidget {
         bgColor = colorScheme.freeColor;
         color = Colors.white;
       case PBadgeType.shop:
-        bgColor = colorScheme.secondaryContainer.withValues(alpha: 0.5);
+        bgColor = colorScheme.secondaryContainer.withValues(alpha: 0.72);
         color = colorScheme.onSurfaceVariant;
     }
 
-    const defPaddingStyle = EdgeInsets.symmetric(vertical: 3, horizontal: 5);
+    const defPaddingStyle = EdgeInsets.symmetric(vertical: 3, horizontal: 6);
     final BorderRadius br = size == .small
-        ? const .all(.circular(4))
+        ? const .all(.circular(5))
         : const .all(.circular(6));
 
     Widget content = Container(
@@ -92,7 +92,9 @@ class PBadge extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: br,
         color: bgColor,
-        border: .all(color: borderColor),
+        border: borderColor == Colors.transparent
+            ? null
+            : .all(color: borderColor),
       ),
       child: Text(
         text!,

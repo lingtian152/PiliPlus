@@ -1,6 +1,8 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/press_scale.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/login.dart';
@@ -23,11 +25,7 @@ class _SettingsModel {
   final String? subtitle;
   final Icon icon;
 
-  const _SettingsModel({
-    required this.type,
-    this.subtitle,
-    required this.icon,
-  });
+  const _SettingsModel({required this.type, this.subtitle, required this.icon});
 }
 
 class SettingPage extends StatefulWidget {
@@ -93,10 +91,7 @@ class _SettingPageState extends State<SettingPage> {
       type: .webdavSetting,
       icon: Icon(MdiIcons.databaseCogOutline),
     ),
-    _SettingsModel(
-      type: .about,
-      icon: Icon(Icons.info_outline),
-    ),
+    _SettingsModel(type: .about, icon: Icon(Icons.info_outline)),
   ];
 
   @override
@@ -109,9 +104,7 @@ class _SettingPageState extends State<SettingPage> {
   @override
   Widget build(BuildContext context) {
     return SimpleScaffold(
-      appBar: AppBar(
-        title: _isCompact ? const Text('设置') : Text(_type.title),
-      ),
+      appBar: AppBar(title: _isCompact ? const Text('设置') : Text(_type.title)),
       body: ViewSafeArea(
         child: _isCompact
             ? _buildList(theme)
@@ -121,25 +114,41 @@ class _SettingPageState extends State<SettingPage> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        width: 360,
-                        child: _buildList(theme),
-                      ),
+                      SizedBox(width: 360, child: _buildList(theme)),
                       VerticalDivider(
                         width: 1,
                         color: theme.colorScheme.outline.withValues(alpha: 0.1),
                       ),
                       Expanded(
-                        child: switch (_type) {
-                          .webdavSetting => const WebDavSettingPage(
-                            showAppBar: false,
+                        child: AnimatedSwitcher(
+                          duration: AppMotion.standard,
+                          switchInCurve: AppMotion.enter,
+                          switchOutCurve: AppMotion.exit,
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                                opacity: animation,
+                                child: SlideTransition(
+                                  position: Tween<Offset>(
+                                    begin: const Offset(0.02, 0),
+                                    end: Offset.zero,
+                                  ).animate(animation),
+                                  child: child,
+                                ),
+                              ),
+                          child: KeyedSubtree(
+                            key: ValueKey(_type),
+                            child: switch (_type) {
+                              .webdavSetting => const WebDavSettingPage(
+                                showAppBar: false,
+                              ),
+                              .about => const AboutPage(showAppBar: false),
+                              _ => CommonSetting(
+                                settingType: _type,
+                                showAppBar: false,
+                              ),
+                            },
                           ),
-                          .about => const AboutPage(showAppBar: false),
-                          _ => CommonSetting(
-                            settingType: _type,
-                            showAppBar: false,
-                          ),
-                        },
+                        ),
                       ),
                     ],
                   ),
@@ -178,82 +187,155 @@ class _SettingPageState extends State<SettingPage> {
 
   Widget _buildList(ThemeData theme) {
     final padding = MediaQuery.viewPaddingOf(context);
-    TextStyle titleStyle = theme.textTheme.titleMedium!;
-    TextStyle subTitleStyle = theme.textTheme.labelMedium!.copyWith(
-      color: theme.colorScheme.outline,
+    final colorScheme = theme.colorScheme;
+    final TextStyle titleStyle = theme.textTheme.titleMedium!.copyWith(
+      fontWeight: FontWeight.w500,
     );
+    final TextStyle subTitleStyle = theme.textTheme.labelMedium!.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
+    Widget buildItem(_SettingsModel item) {
+      final selected = _isSelected(item.type);
+      final selectedColor = colorScheme.onSecondaryContainer;
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Style.pageHorizontal,
+          vertical: 2,
+        ),
+        child: ListTile(
+          tileColor: _getTileColor(theme, item.type),
+          onTap: () => _toPage(item.type),
+          shape: const RoundedRectangleBorder(
+            borderRadius: Style.controlBorderRadius,
+          ),
+          leading: AnimatedContainer(
+            duration: AppMotion.fast,
+            curve: AppMotion.enter,
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: selected
+                  ? colorScheme.primary.withValues(alpha: 0.14)
+                  : colorScheme.surfaceContainerHigh,
+              borderRadius: Style.controlBorderRadius,
+            ),
+            alignment: Alignment.center,
+            child: IconTheme(
+              data: IconThemeData(
+                size: 20,
+                color: selected ? selectedColor : colorScheme.onSurfaceVariant,
+              ),
+              child: item.icon,
+            ),
+          ),
+          title: Text(
+            item.type.title,
+            style: titleStyle.copyWith(
+              color: selected ? selectedColor : null,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            ),
+          ),
+          subtitle: item.subtitle == null
+              ? null
+              : Text(
+                  item.subtitle!,
+                  style: subTitleStyle.copyWith(
+                    color: selected
+                        ? selectedColor.withValues(alpha: 0.78)
+                        : null,
+                  ),
+                ),
+          trailing: _isCompact
+              ? Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                )
+              : null,
+        ),
+      );
+    }
+
     return ListView(
       padding: EdgeInsets.only(bottom: padding.bottom + 100),
       children: [
         _buildSearchItem(theme),
-        ..._items
-            .take(_items.length - 1)
-            .map(
-              (item) {
-                final selected = _isSelected(item.type);
-                final selectedColor = theme.colorScheme.onSecondaryContainer;
-                return ListTile(
-                  tileColor: _getTileColor(theme, item.type),
-                  onTap: () => _toPage(item.type),
-                  leading: IconTheme(
-                    data: IconThemeData(
-                      color: selected ? selectedColor : null,
-                    ),
-                    child: item.icon,
-                  ),
-                  title: Text(
-                    item.type.title,
-                    style: titleStyle.copyWith(
-                      color: selected ? selectedColor : null,
-                    ),
-                  ),
-                  subtitle: item.subtitle == null
-                      ? null
-                      : Text(
-                          item.subtitle!,
-                          style: subTitleStyle.copyWith(
-                            color: selected
-                                ? selectedColor.withValues(alpha: 0.78)
-                                : null,
-                          ),
-                        ),
-                );
-              },
+        ..._items.take(_items.length - 1).map(buildItem),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Style.pageHorizontal),
+          child: Divider(
+            height: 1,
+            color: colorScheme.outlineVariant.withValues(
+              alpha: Style.cardBorderAlpha,
             ),
-        ListTile(
-          onTap: () => LoginPageController.switchAccountDialog(context),
-          leading: const Icon(Icons.switch_account_outlined),
-          title: Text('切换账号', style: titleStyle),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Style.pageHorizontal,
+            vertical: 2,
+          ),
+          child: ListTile(
+            onTap: () => LoginPageController.switchAccountDialog(context),
+            shape: const RoundedRectangleBorder(
+              borderRadius: Style.controlBorderRadius,
+            ),
+            leading: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHigh,
+                borderRadius: Style.controlBorderRadius,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.switch_account_outlined,
+                size: 20,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            title: Text('切换账号', style: titleStyle),
+          ),
         ),
         Obx(
           () => _noAccount.value
               ? const SizedBox.shrink()
-              : ListTile(
-                  leading: const Icon(Icons.logout_outlined),
-                  onTap: () => _logoutDialog(context),
-                  title: Text('退出登录', style: titleStyle),
+              : Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Style.pageHorizontal,
+                    vertical: 2,
+                  ),
+                  child: ListTile(
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: Style.controlBorderRadius,
+                    ),
+                    leading: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: colorScheme.errorContainer.withValues(
+                          alpha: 0.5,
+                        ),
+                        borderRadius: Style.controlBorderRadius,
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.logout_outlined,
+                        size: 20,
+                        color: colorScheme.error,
+                      ),
+                    ),
+                    onTap: () => _logoutDialog(context),
+                    title: Text(
+                      '退出登录',
+                      style: titleStyle.copyWith(color: colorScheme.error),
+                    ),
+                  ),
                 ),
         ),
-        ListTile(
-          tileColor: _getTileColor(theme, _items.last.type),
-          onTap: () => _toPage(_items.last.type),
-          leading: IconTheme(
-            data: IconThemeData(
-              color: _isSelected(_items.last.type)
-                  ? theme.colorScheme.onSecondaryContainer
-                  : null,
-            ),
-            child: _items.last.icon,
-          ),
-          title: Text(
-            _items.last.type.title,
-            style: titleStyle.copyWith(
-              color: _isSelected(_items.last.type)
-                  ? theme.colorScheme.onSecondaryContainer
-                  : null,
-            ),
-          ),
-        ),
+        buildItem(_items.last),
       ],
     );
   }
@@ -279,9 +361,7 @@ class _SettingPageState extends State<SettingPage> {
       builder: (context) => MultiSelectDialog<LoginAccount>(
         title: '选择要登出的账号uid',
         initValues: const Iterable.empty(),
-        values: {
-          for (final i in Accounts.account.values) i: i.mid.toString(),
-        },
+        values: {for (final i in Accounts.account.values) i: i.mid.toString()},
       ),
     );
     if (!context.mounted || result == null || result.isEmpty) return;
@@ -339,40 +419,65 @@ class _SettingPageState extends State<SettingPage> {
     );
   }
 
-  Widget _buildSearchItem(ThemeData theme) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-    child: Material(
-      color: theme.colorScheme.surfaceContainerHigh,
-      borderRadius: Style.controlBorderRadius,
-      child: InkWell(
-        onTap: () => Get.toNamed('/settingsSearch'),
-        borderRadius: Style.controlBorderRadius,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Icon(
-                Icons.search,
-                size: 19,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 10),
-              Text(
-                '搜索设置',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+  Widget _buildSearchItem(ThemeData theme) {
+    final colorScheme = theme.colorScheme;
+    final shape = RoundedRectangleBorder(
+      borderRadius: Style.pillBorderRadius,
+      side: BorderSide(
+        color: colorScheme.outlineVariant.withValues(
+          alpha: Style.hairlineAlpha,
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Style.pageHorizontal,
+        8,
+        Style.pageHorizontal,
+        14,
+      ),
+      child: PressScale(
+        scale: 0.985,
+        child: Material(
+          color: colorScheme.surfaceContainer,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => Get.toNamed('/settingsSearch'),
+            customBorder: shape,
+            child: SizedBox(
+              height: Style.controlHeight,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.search_rounded,
+                      size: 20,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      '搜索设置',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const Spacer(),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.7,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const Spacer(),
-              Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 14,
-                color: theme.colorScheme.outline,
-              ),
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

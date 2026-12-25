@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/common/widgets/press_scale.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/video_progress_indicator.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
 import 'package:PiliPlus/common/widgets/video_popup_menu.dart';
@@ -42,10 +43,13 @@ class VideoCardH extends StatelessWidget {
       child: Stack(
         clipBehavior: .none,
         children: [
-          InkWell(
-            onLongPress: onLongPress,
-            onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
-            onTap: onTap ?? () => pushVideoH(videoItem),
+          PressScale(
+            scale: 0.985,
+            child: InkWell(
+              onLongPress: onLongPress,
+              onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
+              onTap: onTap ?? () => pushVideoH(videoItem),
+              borderRadius: Style.controlBorderRadius,
             child: Padding(
               padding: const .symmetric(
                 horizontal: Style.pageHorizontal,
@@ -62,6 +66,9 @@ class VideoCardH extends StatelessWidget {
                         final double maxHeight = boxConstraints.maxHeight;
 
                         final progress = videoItem.progress;
+                        final hasBottomBadge =
+                            (progress != null && progress != 0) ||
+                            videoItem.duration > 0;
 
                         return Stack(
                           clipBehavior: .none,
@@ -74,6 +81,32 @@ class VideoCardH extends StatelessWidget {
                                 .circular(Style.mediaRadius),
                               ),
                             ),
+                            if (hasBottomBadge)
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                height: 32,
+                                child: IgnorePointer(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      borderRadius: const BorderRadius.vertical(
+                                        bottom: Radius.circular(
+                                          Style.mediaRadius,
+                                        ),
+                                      ),
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Colors.transparent,
+                                          Colors.black.withValues(alpha: 0.35),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             if (videoItem.badge case final badge?)
                               PBadge(
                                 text: badge,
@@ -126,13 +159,14 @@ class VideoCardH extends StatelessWidget {
               ),
             ),
           ),
+          ),
           Positioned(
-            bottom: 0,
-            right: 12,
-            width: 29,
-            height: 29,
+            bottom: 4,
+            right: 8,
+            width: 28,
+            height: 28,
             child: VideoPopupMenu(
-              iconSize: 17,
+              iconSize: 16,
               videoItem: videoItem,
               onRemove: onRemove,
             ),
@@ -144,7 +178,7 @@ class VideoCardH extends StatelessWidget {
 
   Widget content(ThemeData theme) {
     String pubdate = DateFormatUtils.dateFormat(videoItem.pubdate!);
-    if (pubdate != '') pubdate += '  ';
+    if (pubdate != '') pubdate += ' · ';
     return Expanded(
       child: Column(
         crossAxisAlignment: .start,
@@ -181,8 +215,9 @@ class VideoCardH extends StatelessWidget {
                 textAlign: .start,
                 style: TextStyle(
                   fontSize: theme.textTheme.bodyMedium!.fontSize,
-                  height: 1.42,
-                  letterSpacing: 0.3,
+                  height: 1.38,
+                  fontWeight: FontWeight.w500,
+                  color: theme.colorScheme.onSurface,
                 ),
                 maxLines: 2,
                 overflow: .ellipsis,
@@ -193,24 +228,18 @@ class VideoCardH extends StatelessWidget {
             maxLines: 1,
             style: TextStyle(
               fontSize: 12,
-              height: 1,
+              height: 1.2,
               color: theme.colorScheme.onSurfaceVariant,
               overflow: .ellipsis,
             ),
           ),
           if (videoItem.isLive != true) ...[
-            const SizedBox(height: 3),
+            const SizedBox(height: 4),
             Row(
-              spacing: 8,
+              spacing: 10,
               children: [
-                StatWidget(
-                  type: .play,
-                  value: videoItem.stat.view,
-                ),
-                StatWidget(
-                  type: .danmaku,
-                  value: videoItem.stat.danmu,
-                ),
+                StatWidget(type: .play, value: videoItem.stat.view),
+                StatWidget(type: .danmaku, value: videoItem.stat.danmu),
               ],
             ),
           ],

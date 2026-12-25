@@ -18,22 +18,26 @@ class StatWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color color =
-        this.color ??
-        Theme.of(context).colorScheme.outline.withValues(alpha: 0.8);
+    final Color effectiveColor =
+        color ??
+        Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.85);
     return Row(
-      spacing: 2,
+      spacing: 3,
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(
           type.iconData,
           semanticLabel: type.label,
           size: iconSize,
-          color: color,
+          color: effectiveColor,
         ),
         Text(
           NumUtils.numFormat(value),
-          style: TextStyle(fontSize: 12, color: color),
+          style: TextStyle(
+            fontSize: 12,
+            color: effectiveColor,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
       ],
     );
