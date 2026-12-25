@@ -2,25 +2,22 @@ import 'package:material_ui/material_ui.dart'
     show BorderRadius, Radius, BoxConstraints, ButtonStyle, VisualDensity;
 
 /// Shared geometry tokens for the Material 3 visual language.
-///
-/// Keep these values centralized so cards, dialogs, sheets and controls can
-/// evolve together without changing page behaviour or business logic.
 abstract final class Style {
-  static const cardSpace = 16.0;
-  static const safeSpace = 18.0;
-  static const pageHorizontal = 18.0;
+  static const cardSpace = 14.0;
+  static const safeSpace = 16.0;
+  static const pageHorizontal = 16.0;
   static const pageHorizontalWide = 28.0;
-  static const sectionGap = 32.0;
+  static const sectionGap = 28.0;
   static const sectionInset = 12.0;
   static const listItemVertical = 10.0;
 
-  // Compact geometry keeps surfaces calm and avoids oversized pill shapes.
-  static const smallRadius = 10.0;
-  static const controlRadius = 12.0;
-  static const cardRadius = 18.0;
-  static const mediaRadius = 14.0;
-  static const dialogRadius = 24.0;
-  static const sheetRadius = 26.0;
+  // Subtle rounding: visible, but never pill-shaped or oversized.
+  static const smallRadius = 8.0;
+  static const controlRadius = 10.0;
+  static const cardRadius = 12.0;
+  static const mediaRadius = 12.0;
+  static const dialogRadius = 20.0;
+  static const sheetRadius = 22.0;
 
   static const appBarHeight = 56.0;
   static const compactAppBarHeight = 56.0;
