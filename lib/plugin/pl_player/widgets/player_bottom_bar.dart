@@ -131,7 +131,7 @@ class PlayerBottomBar extends StatelessWidget {
     VoidCallback? onSecondaryTap,
   }) => ComBtn(
     width: _buttonWidth,
-    height: 30,
+    height: 34,
     tooltip: tooltip,
     icon: icon,
     onTap: onTap,
