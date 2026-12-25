@@ -211,12 +211,12 @@ class UserInfoCard extends StatelessWidget {
                 height: 1,
                 leading: 0,
                 fontSize: 17,
-                fontWeight: .bold,
+                fontWeight: .w600,
               ),
               style: TextStyle(
                 height: 1,
                 fontSize: 17,
-                fontWeight: .bold,
+                fontWeight: .w600,
                 color: (card.vip?.status ?? -1) > 0 && card.vip?.type == 2
                     ? colorScheme.vipColor
                     : null,
@@ -241,13 +241,13 @@ class UserInfoCard extends StatelessWidget {
                   height: 1,
                   leading: 0,
                   fontSize: 10,
-                  fontWeight: .bold,
+                  fontWeight: .w600,
                 ),
                 style: const TextStyle(
                   height: 1,
                   fontSize: 10,
                   color: Colors.white,
-                  fontWeight: .bold,
+                  fontWeight: .w600,
                 ),
               ),
             ),
@@ -303,7 +303,7 @@ class UserInfoCard extends StatelessWidget {
               text: card.officialVerify!.spliceTitle!,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: .bold,
+                fontWeight: .w600,
                 color: colorScheme.onSurface.withValues(alpha: 0.7),
               ),
             ),
