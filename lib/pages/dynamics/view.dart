@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
+import 'package:PiliPlus/common/widgets/press_scale.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
@@ -30,21 +32,28 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   bool get wantKeepAlive => true;
 
   Widget _createDynamicBtn(ColorScheme colorScheme, {bool isRight = true}) =>
-      Container(
-        width: 36,
-        height: 36,
-        margin: isRight ? const .only(right: 14) : const .only(left: 14),
-        child: IconButton(
-          tooltip: '发布动态',
-          style: ButtonStyle(
-            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-            backgroundColor: WidgetStatePropertyAll(
-              colorScheme.surfaceContainerHigh,
+      PressScale(
+        scale: 0.92,
+        child: Container(
+          width: 36,
+          height: 36,
+          margin: isRight ? const .only(right: 14) : const .only(left: 14),
+          child: IconButton(
+            tooltip: '发布动态',
+            style: ButtonStyle(
+              padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+              backgroundColor: WidgetStatePropertyAll(
+                colorScheme.surfaceContainerHigh,
+              ),
+              foregroundColor: WidgetStatePropertyAll(colorScheme.onSurface),
             ),
-            foregroundColor: WidgetStatePropertyAll(colorScheme.onSurface),
+            onPressed: () => CreateDynPanel.onCreateDyn(context),
+            icon: Icon(
+              Icons.add_rounded,
+              size: 20,
+              color: colorScheme.onSurface,
+            ),
           ),
-          onPressed: () => CreateDynPanel.onCreateDyn(context),
-          icon: Icon(Icons.add_rounded, size: 20, color: colorScheme.onSurface),
         ),
       );
 
@@ -66,7 +75,12 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
             return false;
           },
           child: Obx(
-            () => _buildUpPanel(_dynamicsController.loadingState.value),
+            () => AnimatedSwitcher(
+              duration: AppMotion.standard,
+              switchInCurve: AppMotion.enter,
+              switchOutCurve: AppMotion.exit,
+              child: _buildUpPanel(_dynamicsController.loadingState.value),
+            ),
           ),
         ),
       ),
@@ -75,12 +89,14 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
 
   Widget _buildUpPanel(LoadingState<FollowUpModel> upState) {
     return switch (upState) {
-      Loading() => const SizedBox.shrink(),
+      Loading() => const SizedBox.shrink(key: ValueKey('loading')),
       Success(:final response) => UpPanel(
+        key: const ValueKey('success'),
         upData: response,
         dynamicsController: _dynamicsController,
       ),
       Error() => Center(
+        key: const ValueKey('error'),
         child: IconButton(
           icon: const Icon(Icons.refresh),
           onPressed: _dynamicsController.onReload,

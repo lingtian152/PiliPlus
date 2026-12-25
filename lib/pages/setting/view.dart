@@ -1,6 +1,8 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/press_scale.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/login.dart';
@@ -118,16 +120,35 @@ class _SettingPageState extends State<SettingPage> {
                         color: theme.colorScheme.outline.withValues(alpha: 0.1),
                       ),
                       Expanded(
-                        child: switch (_type) {
-                          .webdavSetting => const WebDavSettingPage(
-                            showAppBar: false,
+                        child: AnimatedSwitcher(
+                          duration: AppMotion.standard,
+                          switchInCurve: AppMotion.enter,
+                          switchOutCurve: AppMotion.exit,
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                                opacity: animation,
+                                child: SlideTransition(
+                                  position: Tween<Offset>(
+                                    begin: const Offset(0.02, 0),
+                                    end: Offset.zero,
+                                  ).animate(animation),
+                                  child: child,
+                                ),
+                              ),
+                          child: KeyedSubtree(
+                            key: ValueKey(_type),
+                            child: switch (_type) {
+                              .webdavSetting => const WebDavSettingPage(
+                                showAppBar: false,
+                              ),
+                              .about => const AboutPage(showAppBar: false),
+                              _ => CommonSetting(
+                                settingType: _type,
+                                showAppBar: false,
+                              ),
+                            },
                           ),
-                          .about => const AboutPage(showAppBar: false),
-                          _ => CommonSetting(
-                            settingType: _type,
-                            showAppBar: false,
-                          ),
-                        },
+                        ),
                       ),
                     ],
                   ),
@@ -187,7 +208,9 @@ class _SettingPageState extends State<SettingPage> {
           shape: const RoundedRectangleBorder(
             borderRadius: Style.controlBorderRadius,
           ),
-          leading: Container(
+          leading: AnimatedContainer(
+            duration: AppMotion.fast,
+            curve: AppMotion.enter,
             width: 36,
             height: 36,
             decoration: BoxDecoration(
@@ -413,38 +436,43 @@ class _SettingPageState extends State<SettingPage> {
         Style.pageHorizontal,
         14,
       ),
-      child: Material(
-        color: colorScheme.surfaceContainer,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => Get.toNamed('/settingsSearch'),
-          customBorder: shape,
-          child: SizedBox(
-            height: Style.controlHeight,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.search_rounded,
-                    size: 20,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    '搜索设置',
-                    style: theme.textTheme.bodyMedium?.copyWith(
+      child: PressScale(
+        scale: 0.985,
+        child: Material(
+          color: colorScheme.surfaceContainer,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => Get.toNamed('/settingsSearch'),
+            customBorder: shape,
+            child: SizedBox(
+              height: Style.controlHeight,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.search_rounded,
+                      size: 20,
                       color: colorScheme.onSurfaceVariant,
                     ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                  ),
-                ],
+                    const SizedBox(width: 10),
+                    Text(
+                      '搜索设置',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const Spacer(),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.7,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

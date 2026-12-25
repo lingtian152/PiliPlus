@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/player_bar.dart';
+import 'package:PiliPlus/common/widgets/press_scale.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/mine_tab_type.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
@@ -146,37 +148,40 @@ class _MediaPageState extends CommonPageState<MinePage>
           children: controller.list
               .map(
                 (e) => Expanded(
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: InkWell(
-                      onTap: e.onTap,
-                      borderRadius: Style.controlBorderRadius,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: colorScheme.surfaceContainerHigh,
-                                borderRadius: Style.controlBorderRadius,
+                  child: PressScale(
+                    scale: 0.95,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        onTap: e.onTap,
+                        borderRadius: Style.controlBorderRadius,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: colorScheme.surfaceContainerHigh,
+                                  borderRadius: Style.controlBorderRadius,
+                                ),
+                                alignment: Alignment.center,
+                                child: Icon(e.icon, color: primary, size: 21),
                               ),
-                              alignment: Alignment.center,
-                              child: Icon(e.icon, color: primary, size: 21),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              e.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w500,
+                              const SizedBox(height: 6),
+                              Text(
+                                e.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -425,17 +430,25 @@ class _MediaPageState extends CommonPageState<MinePage>
                           constraints: const BoxConstraints(maxWidth: 240),
                           child: ClipRRect(
                             borderRadius: Style.pillBorderRadius,
-                            child: LinearProgressIndicator(
-                              minHeight: 4,
-                              value: hasLevel
-                                  ? levelInfo.currentExp! / levelInfo.nextExp!
-                                  : 0,
-                              backgroundColor: colorScheme.outlineVariant
-                                  .withValues(alpha: 0.35),
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                secondary,
+                            child: TweenAnimationBuilder<double>(
+                              duration: AppMotion.emphasized,
+                              curve: AppMotion.enter,
+                              tween: Tween<double>(
+                                end: hasLevel
+                                    ? levelInfo.currentExp! / levelInfo.nextExp!
+                                    : 0,
                               ),
-                              stopIndicatorColor: Colors.transparent,
+                              builder: (context, value, _) =>
+                                  LinearProgressIndicator(
+                                    minHeight: 4,
+                                    value: value,
+                                    backgroundColor: colorScheme.outlineVariant
+                                        .withValues(alpha: 0.35),
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      secondary,
+                                    ),
+                                    stopIndicatorColor: Colors.transparent,
+                                  ),
                             ),
                           ),
                         ),
@@ -493,21 +506,24 @@ class _MediaPageState extends CommonPageState<MinePage>
     required VoidCallback onTap,
   }) {
     return Flexible(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: Style.mdRadius,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 80),
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: Column(
-              spacing: 4,
-              mainAxisSize: .min,
-              mainAxisAlignment: .center,
-              children: [
-                Text(count?.toString() ?? '-', style: countStyle),
-                Text(name, style: labelStyle),
-              ],
+      child: PressScale(
+        scale: 0.94,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: Style.mdRadius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 80),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: Column(
+                spacing: 4,
+                mainAxisSize: .min,
+                mainAxisAlignment: .center,
+                children: [
+                  Text(count?.toString() ?? '-', style: countStyle),
+                  Text(name, style: labelStyle),
+                ],
+              ),
             ),
           ),
         ),

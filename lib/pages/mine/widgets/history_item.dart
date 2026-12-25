@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/common/widgets/press_scale.dart';
 import 'package:PiliPlus/models_new/history/list.dart';
 import 'package:PiliPlus/pages/history/widgets/item.dart' show onPushHistory;
 import 'package:material_ui/material_ui.dart';
@@ -13,8 +14,10 @@ class MineHistoryItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasDuration = item.hasDuration;
     final colorScheme = ColorScheme.of(context);
-    return InkWell(
-      onTap: () => onPushHistory(item).whenComplete(onPop),
+    return PressScale(
+      scale: 0.97,
+      child: InkWell(
+        onTap: () => onPushHistory(item).whenComplete(onPop),
       borderRadius: const BorderRadius.all(Radius.circular(12)),
       child: Column(
         crossAxisAlignment: .start,
@@ -42,6 +45,7 @@ class MineHistoryItem extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

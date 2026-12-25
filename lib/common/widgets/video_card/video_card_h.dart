@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/common/widgets/press_scale.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/video_progress_indicator.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
 import 'package:PiliPlus/common/widgets/video_popup_menu.dart';
@@ -42,11 +43,13 @@ class VideoCardH extends StatelessWidget {
       child: Stack(
         clipBehavior: .none,
         children: [
-          InkWell(
-            onLongPress: onLongPress,
-            onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
-            onTap: onTap ?? () => pushVideoH(videoItem),
-            borderRadius: Style.controlBorderRadius,
+          PressScale(
+            scale: 0.985,
+            child: InkWell(
+              onLongPress: onLongPress,
+              onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
+              onTap: onTap ?? () => pushVideoH(videoItem),
+              borderRadius: Style.controlBorderRadius,
             child: Padding(
               padding: const .symmetric(
                 horizontal: Style.pageHorizontal,
@@ -155,6 +158,7 @@ class VideoCardH extends StatelessWidget {
                 ],
               ),
             ),
+          ),
           ),
           Positioned(
             bottom: 4,

@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/common/widgets/press_scale.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -16,12 +17,14 @@ class FavFolderItem extends StatelessWidget {
     final theme = Theme.of(context);
     final heroTag = Utils.makeHeroTag(item.id);
     final colorScheme = theme.colorScheme;
-    return InkWell(
-      onTap: () => Get.toNamed(
-        '/favDetail',
-        arguments: item,
-        parameters: {'mediaId': item.id.toString(), 'heroTag': heroTag},
-      )?.whenComplete(onPop),
+    return PressScale(
+      scale: 0.97,
+      child: InkWell(
+        onTap: () => Get.toNamed(
+          '/favDetail',
+          arguments: item,
+          parameters: {'mediaId': item.id.toString(), 'heroTag': heroTag},
+        )?.whenComplete(onPop),
       borderRadius: const BorderRadius.all(Radius.circular(12)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,6 +81,7 @@ class FavFolderItem extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

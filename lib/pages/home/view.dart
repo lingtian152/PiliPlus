@@ -1,6 +1,8 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/common/widgets/press_scale.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
@@ -159,43 +161,59 @@ class _HomePageState extends CommonPageState<HomePage>
       ),
     );
     return Expanded(
-      child: SizedBox(
-        height: Style.controlHeight,
-        child: Material(
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          color: _colorScheme.surfaceContainer,
-          child: InkWell(
-            customBorder: shape,
-            onTap: () => Get.toNamed(
-              '/search',
-              parameters: _homeController.enableSearchWord
-                  ? {'hintText': _homeController.defaultSearch.value}
-                  : null,
-            ),
-            child: Row(
-              children: [
-                const SizedBox(width: 14),
-                Icon(
-                  Icons.search_rounded,
-                  size: 20,
-                  color: _colorScheme.onSurfaceVariant,
-                  semanticLabel: '搜索',
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Obx(
-                    () => Text(
-                      _homeController.defaultSearch.value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: _colorScheme.onSurfaceVariant),
+      child: PressScale(
+        scale: 0.985,
+        child: SizedBox(
+          height: Style.controlHeight,
+          child: Material(
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
+            color: _colorScheme.surfaceContainer,
+            child: InkWell(
+              customBorder: shape,
+              onTap: () => Get.toNamed(
+                '/search',
+                parameters: _homeController.enableSearchWord
+                    ? {'hintText': _homeController.defaultSearch.value}
+                    : null,
+              ),
+              child: Row(
+                children: [
+                  const SizedBox(width: 14),
+                  Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: _colorScheme.onSurfaceVariant,
+                    semanticLabel: '搜索',
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Obx(
+                      () => AnimatedSwitcher(
+                        duration: AppMotion.fast,
+                        switchInCurve: AppMotion.enter,
+                        switchOutCurve: AppMotion.exit,
+                        layoutBuilder: (currentChild, previousChildren) => Stack(
+                          alignment: Alignment.centerLeft,
+                          children: <Widget>[
+                            ...previousChildren,
+                            ?currentChild,
+                          ],
+                        ),
+                        child: Text(
+                          _homeController.defaultSearch.value,
+                          key: ValueKey(_homeController.defaultSearch.value),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: _colorScheme.onSurfaceVariant),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 14),
-              ],
+                  const SizedBox(width: 14),
+                ],
+              ),
             ),
           ),
         ),
