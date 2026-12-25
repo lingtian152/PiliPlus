@@ -183,6 +183,7 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
                 children: FavTabType.values.map((item) => item.page).toList(),
               ),
             ),
+            ],
           ),
         ),
       ),
