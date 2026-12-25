@@ -180,11 +180,11 @@ class _WhisperPageState extends State<WhisperPage> {
                           label: Text(" $count "),
                           alignment: Alignment.topRight,
                           child: Container(
-                            width: 44,
-                            height: 44,
+                            width: 48,
+                            height: 48,
                             decoration: BoxDecoration(
-                              shape: .circle,
-                              color: theme.colorScheme.onInverseSurface,
+                              borderRadius: BorderRadius.circular(16),
+                              color: theme.colorScheme.secondaryContainer,
                             ),
                             child: Icon(
                               item.icon,
