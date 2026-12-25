@@ -132,7 +132,7 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
         child: ViewSafeArea(
           child: Column(
             children: [
-            TabBar(
+              TabBar(
               controller: _tabController,
               isScrollable: true,
               tabAlignment: TabAlignment.start,
