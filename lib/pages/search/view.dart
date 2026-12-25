@@ -65,21 +65,21 @@ class _SearchPageState extends State<SearchPage> {
           child: ViewInsetsSafeArea(
             child: CustomScrollView(
               slivers: [
-              if (_searchController.searchSuggestion) _buildSearchSuggest(),
-              if (isPortrait) ...[
+                if (_searchController.searchSuggestion) _buildSearchSuggest(),
+                if (isPortrait) ...[
                 ?trending,
                 _buildHistory,
                 ?rcmd,
-              ] else if (trending != null || rcmd != null)
-                SliverCrossAxisGroup(
-                  slivers: [
-                    SliverMainAxisGroup(slivers: [?trending, ?rcmd]),
-                    _buildHistory,
-                  ],
-                )
-              else
-                _buildHistory,
-              SliverPadding(padding: .only(bottom: padding.bottom)),
+                ] else if (trending != null || rcmd != null)
+                  SliverCrossAxisGroup(
+                    slivers: [
+                      SliverMainAxisGroup(slivers: [?trending, ?rcmd]),
+                      _buildHistory,
+                    ],
+                  )
+                else
+                  _buildHistory,
+                SliverPadding(padding: .only(bottom: padding.bottom)),
               ],
             ),
           ),
