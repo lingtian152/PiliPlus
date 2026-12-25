@@ -69,8 +69,8 @@ class _LikeDetailPageState extends State<LikeDetailPage> {
         final divider = Divider(
           indent: 72,
           endIndent: 20,
-          height: 6,
-          color: Colors.grey.withValues(alpha: 0.1),
+          height: 1,
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
         );
         return SliverMainAxisGroup(
           slivers: [
@@ -79,7 +79,7 @@ class _LikeDetailPageState extends State<LikeDetailPage> {
               SliverToBoxAdapter(
                 child: Divider(
                   height: 1,
-                  color: Colors.grey.withValues(alpha: 0.1),
+                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
                 ),
               ),
             ],
