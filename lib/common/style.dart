@@ -6,29 +6,29 @@ import 'package:material_ui/material_ui.dart'
 /// Keep these values centralized so cards, dialogs, sheets and controls can
 /// evolve together without changing page behaviour or business logic.
 abstract final class Style {
-  static const cardSpace = 14.0;
+  static const cardSpace = 16.0;
   static const safeSpace = 16.0;
   static const pageHorizontal = 16.0;
   static const pageHorizontalWide = 28.0;
-  static const sectionGap = 28.0;
+  static const sectionGap = 24.0;
   static const sectionInset = 12.0;
   static const listItemVertical = 10.0;
 
   // Compact geometry keeps surfaces calm and avoids oversized pill shapes.
   static const smallRadius = 8.0;
-  static const controlRadius = 10.0;
-  static const cardRadius = 14.0;
+  static const controlRadius = 12.0;
+  static const cardRadius = 16.0;
   static const mediaRadius = 12.0;
-  static const dialogRadius = 20.0;
-  static const sheetRadius = 22.0;
+  static const dialogRadius = 18.0;
+  static const sheetRadius = 20.0;
   static const pillRadius = 999.0;
 
-  static const hairlineAlpha = 0.24;
-  static const cardBorderAlpha = 0.18;
+  static const hairlineAlpha = 0.18;
+  static const cardBorderAlpha = 0.14;
 
   static const appBarHeight = 56.0;
   static const compactAppBarHeight = 56.0;
-  static const navigationBarHeight = 68.0;
+  static const navigationBarHeight = 64.0;
   static const controlHeight = 44.0;
   static const appBarTitleFontSize = 18.0;
   static const dialogTitleFontSize = 20.0;
