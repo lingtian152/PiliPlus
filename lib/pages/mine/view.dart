@@ -277,7 +277,7 @@ class _MediaPageState extends CommonPageState<MinePage>
   Widget _buildUserInfo(ThemeData theme, Color secondary) {
     final style = TextStyle(
       fontSize: theme.textTheme.titleMedium!.fontSize,
-      fontWeight: FontWeight.bold,
+      fontWeight: FontWeight.w600,
     );
     final labelStyle = theme.textTheme.labelMedium!.copyWith(
       color: theme.colorScheme.outline,
@@ -388,7 +388,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                                 userInfo.uname ?? '点击登录',
                                 style: theme.textTheme.titleMedium!.copyWith(
                                   height: 1.2,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                   color: isVip && userInfo.vipType == 2
                                       ? colorScheme.vipColor
                                       : null,
