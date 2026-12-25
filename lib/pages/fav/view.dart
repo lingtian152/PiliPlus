@@ -134,6 +134,23 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
               controller: _tabController,
               isScrollable: true,
               tabAlignment: TabAlignment.start,
+              dividerHeight: 0,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicatorPadding: const EdgeInsets.symmetric(
+                horizontal: 3,
+                vertical: 5,
+              ),
+              indicator: BoxDecoration(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              labelColor: Theme.of(context).colorScheme.onSecondaryContainer,
+              unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+              labelStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+              unselectedLabelStyle: const TextStyle(fontSize: 13),
               tabs: FavTabType.values
                   .map((item) => Tab(text: item.title))
                   .toList(),
