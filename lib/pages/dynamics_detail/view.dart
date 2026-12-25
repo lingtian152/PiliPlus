@@ -297,7 +297,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
         tabAlignment: .start,
         controller: tabController,
         labelPadding: const .symmetric(horizontal: 12),
-        dividerColor: theme.colorScheme.outline.withValues(alpha: 0.1),
+        dividerColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
         onTap: (value) {
           if (!tabController.indexIsChanging) {
             final positions = PrimaryScrollController.of(context).positions;
@@ -545,7 +545,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
               color: theme.colorScheme.surface,
               border: Border(
                 top: BorderSide(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.08),
+                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
                 ),
               ),
             ),
