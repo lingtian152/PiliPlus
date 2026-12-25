@@ -1,11 +1,11 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/premium_shadcn_scope.dart';
 import 'package:material_ui/material_ui.dart' as material;
 import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
 /// A quiet shadcn surface for controls that need visual grouping.
 ///
-/// Keeps the surface flat (no blur or shadow) so it remains inexpensive in
-/// scrolling lists and adapts its palette to the active Material brightness.
+/// Flat fills and zero elevation keep this inexpensive in scrolling lists.
 class PremiumSurface extends StatelessWidget {
   const PremiumSurface({
     required this.child,
@@ -25,19 +25,8 @@ class PremiumSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = material.Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(borderRadius);
-    final shadTheme = scheme.brightness == Brightness.dark
-        ? const shad.ThemeData.dark(
-            colorScheme: shad.ColorSchemes.darkZinc,
-            radius: 0.5,
-          )
-        : const shad.ThemeData(
-            colorScheme: shad.ColorSchemes.lightZinc,
-            radius: 0.5,
-          );
 
-    return shad.Theme(
-      data: shadTheme,
+    return PremiumShadcnScope(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -45,7 +34,7 @@ class PremiumSurface extends StatelessWidget {
           padding: padding,
           filled: true,
           fillColor: color ?? scheme.surfaceContainer,
-          borderRadius: radius,
+          borderRadius: BorderRadius.circular(borderRadius),
           borderWidth: 0,
           clipBehavior: Clip.antiAlias,
           child: child,
