@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/disabled_icon.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/premium_shadcn_scope.dart';
 import 'package:PiliPlus/common/widgets/sliver_wrap.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -58,27 +59,29 @@ class _SearchPageState extends State<SearchPage> {
 
     return SimpleScaffold(
       appBar: _buildAppBar,
-      body: Padding(
-        padding: .only(left: padding.left, right: padding.right),
-        child: ViewInsetsSafeArea(
-          child: CustomScrollView(
-            slivers: [
-              if (_searchController.searchSuggestion) _buildSearchSuggest(),
-              if (isPortrait) ...[
+      body: PremiumShadcnScope(
+        child: Padding(
+          padding: .only(left: padding.left, right: padding.right),
+          child: ViewInsetsSafeArea(
+            child: CustomScrollView(
+              slivers: [
+                if (_searchController.searchSuggestion) _buildSearchSuggest(),
+                if (isPortrait) ...[
                 ?trending,
                 _buildHistory,
                 ?rcmd,
-              ] else if (trending != null || rcmd != null)
-                SliverCrossAxisGroup(
-                  slivers: [
-                    SliverMainAxisGroup(slivers: [?trending, ?rcmd]),
-                    _buildHistory,
-                  ],
-                )
-              else
-                _buildHistory,
-              SliverPadding(padding: .only(bottom: padding.bottom)),
-            ],
+                ] else if (trending != null || rcmd != null)
+                  SliverCrossAxisGroup(
+                    slivers: [
+                      SliverMainAxisGroup(slivers: [?trending, ?rcmd]),
+                      _buildHistory,
+                    ],
+                  )
+                else
+                  _buildHistory,
+                SliverPadding(padding: .only(bottom: padding.bottom)),
+              ],
+            ),
           ),
         ),
       ),

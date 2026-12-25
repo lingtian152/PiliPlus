@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/premium_shadcn_scope.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/whisper/controller.dart';
@@ -93,17 +94,19 @@ class _WhisperPageState extends State<WhisperPage> {
           const SizedBox(width: 5),
         ],
       ),
-      body: refreshIndicator(
-        onRefresh: _controller.onRefresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
+      body: PremiumShadcnScope(
+        child: refreshIndicator(
+          onRefresh: _controller.onRefresh,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
             _buildTopItems(theme, padding),
             SliverPadding(
               padding: EdgeInsets.only(bottom: padding.bottom + 100),
               sliver: Obx(() => _buildBody(_controller.loadingState.value)),
             ),
           ],
+          ),
         ),
       ),
     );
@@ -180,11 +183,11 @@ class _WhisperPageState extends State<WhisperPage> {
                           label: Text(" $count "),
                           alignment: Alignment.topRight,
                           child: Container(
-                            width: 44,
-                            height: 44,
+                            width: 48,
+                            height: 48,
                             decoration: BoxDecoration(
-                              shape: .circle,
-                              color: theme.colorScheme.onInverseSurface,
+                              borderRadius: BorderRadius.circular(12),
+                              color: theme.colorScheme.secondaryContainer,
                             ),
                             child: Icon(
                               item.icon,

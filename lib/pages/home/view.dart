@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/common/widgets/premium_surface.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
@@ -156,46 +157,39 @@ class _HomePageState extends CommonPageState<HomePage>
   }
 
   Widget searchBar() {
-    const shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(12)),
-    );
     return Expanded(
       child: SizedBox(
         height: 48,
-        child: Material(
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          color: _colorScheme.surfaceContainer,
-          child: InkWell(
-            customBorder: shape,
-            onTap: () => Get.toNamed(
-              '/search',
-              parameters: _homeController.enableSearchWord
-                  ? {'hintText': _homeController.defaultSearch.value}
-                  : null,
-            ),
-            child: Row(
-              children: [
-                const SizedBox(width: 16),
-                Icon(
-                  Icons.search_outlined,
-                  color: _colorScheme.onSurfaceVariant,
-                  semanticLabel: '搜索',
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Obx(
-                    () => Text(
-                      _homeController.defaultSearch.value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: _colorScheme.onSurfaceVariant),
-                    ),
+        child: PremiumSurface(
+          padding: EdgeInsets.zero,
+          borderRadius: Style.controlRadius,
+          onTap: () => Get.toNamed(
+            '/search',
+            parameters: _homeController.enableSearchWord
+                ? {'hintText': _homeController.defaultSearch.value}
+                : null,
+          ),
+          child: Row(
+            children: [
+              const SizedBox(width: 16),
+              Icon(
+                Icons.search_outlined,
+                color: _colorScheme.onSurfaceVariant,
+                semanticLabel: '搜索',
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Obx(
+                  () => Text(
+                    _homeController.defaultSearch.value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: _colorScheme.onSurfaceVariant),
                   ),
                 ),
-                const SizedBox(width: 16),
-              ],
-            ),
+              ),
+              const SizedBox(width: 16),
+            ],
           ),
         ),
       ),

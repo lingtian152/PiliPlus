@@ -131,6 +131,7 @@ dependencies:
       ref: const
   material_new_shapes: ^1.0.0
   material_ui: ^1.0.0
+  shadcn_flutter: ^0.0.55
   media_kit: 1.1.11
   media_kit_libs_video: 1.0.5
   media_kit_video: 1.2.5

@@ -1,5 +1,6 @@
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
 class SearchText extends StatelessWidget {
   final String text;
@@ -33,32 +34,43 @@ class SearchText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    late final colorScheme = ColorScheme.of(context);
+    final colorScheme = ColorScheme.of(context);
     final hasLongPress = onLongPress != null;
-    return Material(
-      color: bgColor ?? colorScheme.onInverseSurface,
-      borderRadius: borderRadius,
-      child: InkWell(
-        onTap: () => onTap?.call(text),
-        onLongPress: hasLongPress ? () => onLongPress!(text) : null,
-        onSecondaryTap: hasLongPress && !PlatformUtils.isMobile
-            ? () => onLongPress!(text)
-            : null,
-        borderRadius: borderRadius,
-        child: Padding(
-          padding: padding,
-          child: Text(
-            text,
-            maxLines: maxLines,
-            overflow: overflow,
-            textAlign: textAlign,
-            style: TextStyle(
-              fontSize: fontSize,
-              height: height,
-              color: textColor ?? colorScheme.onSurfaceVariant,
+
+    return GestureDetector(
+      onSecondaryTap: hasLongPress && !PlatformUtils.isMobile
+          ? () => onLongPress!(text)
+          : null,
+      child: shad.Button.ghost(
+          onLongPressStart: hasLongPress
+              ? (_) => onLongPress!(text)
+              : null,
+          onPressed: onTap == null ? null : () => onTap!(text),
+          disableTransition: false,
+          style: shad.ButtonStyle.ghost(
+            size: shad.ButtonSize.small,
+            density: shad.ButtonDensity.compact,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: bgColor ?? colorScheme.onInverseSurface,
+              borderRadius: borderRadius,
+            ),
+            child: Padding(
+              padding: padding,
+              child: Text(
+                text,
+                maxLines: maxLines,
+                overflow: overflow,
+                textAlign: textAlign,
+                style: TextStyle(
+                  fontSize: fontSize,
+                  height: height,
+                  color: textColor ?? colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
           ),
-        ),
       ),
     );
   }
