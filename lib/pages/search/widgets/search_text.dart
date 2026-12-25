@@ -45,9 +45,6 @@ class SearchText extends StatelessWidget {
           onLongPressStart: hasLongPress
               ? (_) => onLongPress!(text)
               : null,
-          onSecondaryLongPress: hasLongPress && !PlatformUtils.isMobile
-              ? () => onLongPress!(text)
-              : null,
           onPressed: onTap == null ? null : () => onTap!(text),
           disableTransition: true,
           style: shad.ButtonStyle.ghost(
