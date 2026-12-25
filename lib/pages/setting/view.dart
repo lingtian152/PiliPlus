@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
@@ -131,16 +132,38 @@ class _SettingPageState extends State<SettingPage> {
                         color: theme.colorScheme.outline.withValues(alpha: 0.1),
                       ),
                       Expanded(
-                        child: switch (_type) {
-                          .webdavSetting => const WebDavSettingPage(
-                            showAppBar: false,
+                        child: AnimatedSwitcher(
+                          duration: AppMotion.standard,
+                          reverseDuration: AppMotion.fast,
+                          switchInCurve: AppMotion.enter,
+                          switchOutCurve: AppMotion.exit,
+                          transitionBuilder: (child, animation) {
+                            final offset = Tween<Offset>(
+                              begin: const Offset(0.025, 0),
+                              end: Offset.zero,
+                            ).animate(animation);
+                            return FadeTransition(
+                              opacity: animation,
+                              child: SlideTransition(
+                                position: offset,
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: KeyedSubtree(
+                            key: ValueKey(_type),
+                            child: switch (_type) {
+                              .webdavSetting => const WebDavSettingPage(
+                                showAppBar: false,
+                              ),
+                              .about => const AboutPage(showAppBar: false),
+                              _ => CommonSetting(
+                                settingType: _type,
+                                showAppBar: false,
+                              ),
+                            },
                           ),
-                          .about => const AboutPage(showAppBar: false),
-                          _ => CommonSetting(
-                            settingType: _type,
-                            showAppBar: false,
-                          ),
-                        },
+                        ),
                       ),
                     ],
                   ),
