@@ -98,7 +98,7 @@ class _WhisperPageState extends State<WhisperPage> {
         child: refreshIndicator(
           onRefresh: _controller.onRefresh,
           child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
+            physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             _buildTopItems(theme, padding),
             SliverPadding(
