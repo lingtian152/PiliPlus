@@ -133,7 +133,7 @@ class _MediaPageState extends CommonPageState<MinePage>
               (e) => Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  Material(
+                  child: Material(
                     color: Colors.transparent,
                     child: InkWell(
                       onTap: e.onTap,
