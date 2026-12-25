@@ -1,11 +1,13 @@
 use std::{
     ffi::{c_char, CStr},
     fs::{self, File, OpenOptions},
-    io::Write,
+    io::{BufWriter, Write},
     panic::{catch_unwind, AssertUnwindSafe},
     path::Path,
     ptr,
 };
+
+const WRITER_BUFFER_BYTES: usize = 64 * 1024;
 
 /// Open a Rust-owned file writer. `append` preserves an existing partial file.
 /// Returns null on invalid input, I/O failure, or panic.
@@ -13,7 +15,10 @@ use std::{
 /// # Safety
 /// `path` must point to a valid NUL-terminated UTF-8 string.
 #[no_mangle]
-pub unsafe extern "C" fn pili_file_writer_open(path: *const c_char, append: i32) -> *mut File {
+pub unsafe extern "C" fn pili_file_writer_open(
+    path: *const c_char,
+    append: i32,
+) -> *mut BufWriter<File> {
     catch_unwind(AssertUnwindSafe(|| {
         if path.is_null() {
             return ptr::null_mut();
@@ -23,7 +28,7 @@ pub unsafe extern "C" fn pili_file_writer_open(path: *const c_char, append: i32)
             return ptr::null_mut();
         };
         let path = Path::new(path);
-        if let Some(parent) = path.parent() {
+        if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
             if fs::create_dir_all(parent).is_err() {
                 return ptr::null_mut();
             }
@@ -36,7 +41,10 @@ pub unsafe extern "C" fn pili_file_writer_open(path: *const c_char, append: i32)
             .truncate(!append)
             .open(path);
         match result {
-            Ok(file) => Box::into_raw(Box::new(file)),
+            Ok(file) => Box::into_raw(Box::new(BufWriter::with_capacity(
+                WRITER_BUFFER_BYTES,
+                file,
+            ))),
             Err(_) => ptr::null_mut(),
         }
     }))
@@ -50,7 +58,7 @@ pub unsafe extern "C" fn pili_file_writer_open(path: *const c_char, append: i32)
 /// point to `len` readable bytes for the duration of the call.
 #[no_mangle]
 pub unsafe extern "C" fn pili_file_writer_write(
-    writer: *mut File,
+    writer: *mut BufWriter<File>,
     data: *const u8,
     len: usize,
 ) -> i32 {
@@ -63,7 +71,7 @@ pub unsafe extern "C" fn pili_file_writer_write(
         }
         // SAFETY: pointer validity is part of the C ABI contract above.
         let bytes = unsafe { std::slice::from_raw_parts(data, len) };
-        // SAFETY: writer is a live Box<File> created by the open function.
+        // SAFETY: writer is a live Box<BufWriter<File>> created by the open function.
         match unsafe { &mut *writer }.write_all(bytes) {
             Ok(()) => 0,
             Err(_) => -1,
@@ -77,7 +85,7 @@ pub unsafe extern "C" fn pili_file_writer_write(
 /// # Safety
 /// `writer` must be null or a live pointer returned by `pili_file_writer_open`.
 #[no_mangle]
-pub unsafe extern "C" fn pili_file_writer_close(writer: *mut File) -> i32 {
+pub unsafe extern "C" fn pili_file_writer_close(writer: *mut BufWriter<File>) -> i32 {
     if writer.is_null() {
         return 0;
     }

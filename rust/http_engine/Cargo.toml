@@ -14,11 +14,10 @@ codegen-units = 1
 strip = true
 
 [dependencies]
-axum = "0.7"
+axum = { version = "0.7", default-features = false, features = ["http1", "query", "tokio"] }
 base64 = "0.22"
 futures-util = "0.3"
 md-5 = "0.10"
-once_cell = "1.20"
 rand = "0.8"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "json", "gzip", "brotli", "deflate", "stream"] }
 serde = { version = "1", features = ["derive"] }

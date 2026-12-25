@@ -11,24 +11,31 @@ pub struct MeasureSpec {
     pub exclude: Option<PathBuf>,
 }
 
-fn same_path(left: &Path, right: &Path) -> bool {
-    match (left.canonicalize(), right.canonicalize()) {
-        (Ok(left), Ok(right)) => left == right,
-        _ => left == right,
-    }
+fn canonical_or_raw(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+}
+
+fn is_excluded(child: &Path, excluded_canonical: Option<&Path>) -> bool {
+    excluded_canonical.is_some_and(|excluded| {
+        if child == excluded {
+            true
+        } else {
+            child.canonicalize().is_ok_and(|c| c == excluded)
+        }
+    })
 }
 
 fn walk(path: &Path, excluded: Option<&Path>, total: &mut u64) -> Result<(), String> {
+    let excluded_canonical = excluded.map(canonical_or_raw);
     let mut pending = vec![path.to_path_buf()];
     while let Some(directory) = pending.pop() {
+        let is_root = directory == path;
         let entries = fs::read_dir(&directory)
             .map_err(|e| format!("cannot read {}: {e}", directory.display()))?;
         for entry in entries {
             let entry = entry.map_err(|e| format!("cannot read directory entry: {e}"))?;
             let child = entry.path();
-            if directory == path
-                && excluded.is_some_and(|excluded| same_path(&child, excluded))
-            {
+            if is_root && is_excluded(&child, excluded_canonical.as_deref()) {
                 continue;
             }
             let kind = entry
@@ -62,11 +69,12 @@ pub fn clear_children(path: &Path, excluded: Option<&Path>) -> Result<(), String
     if !path.exists() {
         return Ok(());
     }
+    let excluded_canonical = excluded.map(canonical_or_raw);
     let entries = fs::read_dir(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     for entry in entries {
         let entry = entry.map_err(|e| format!("cannot read directory entry: {e}"))?;
         let child = entry.path();
-        if excluded.is_some_and(|excluded| same_path(&child, excluded)) {
+        if is_excluded(&child, excluded_canonical.as_deref()) {
             continue;
         }
         let kind = entry

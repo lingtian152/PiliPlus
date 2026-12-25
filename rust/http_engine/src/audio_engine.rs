@@ -38,7 +38,7 @@ fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
         return Err(format!("volume must be between 0 and {MAX_VOLUME}"));
     }
 
-    let mut filters = Vec::with_capacity(12);
+    let mut filter = String::with_capacity(256);
     for (frequency, raw_gain) in FREQUENCIES.iter().zip(spec.gains.iter()) {
         if !raw_gain.is_finite() {
             return Err("EQ gains must be finite numbers".to_owned());
@@ -47,24 +47,32 @@ fn process(spec: AudioEffectSpec) -> Result<AudioEffectResult, String> {
         if gain.abs() < 0.5 {
             continue;
         }
-        filters.push(format!("equalizer=f={frequency}:t=q:w=1:g={gain:.1}"));
+        if !filter.is_empty() {
+            filter.push(',');
+        }
+        use std::fmt::Write as _;
+        let _ = write!(filter, "equalizer=f={frequency}:t=q:w=1:g={gain:.1}");
     }
     let limiter_gain = if spec.volume > 1.0 {
         // Volume is stored as a linear ratio (1.0 = 100%), so it is already
         // the correct linear input gain for alimiter.
         Some(spec.volume)
-    } else if !filters.is_empty() {
+    } else if !filter.is_empty() {
         Some(1.0)
     } else {
         None
     };
 
     if let Some(gain) = limiter_gain {
-        filters.push(format!("alimiter=level_in={gain:.3}:limit=1:level=0"));
+        if !filter.is_empty() {
+            filter.push(',');
+        }
+        use std::fmt::Write as _;
+        let _ = write!(filter, "alimiter=level_in={gain:.3}:limit=1:level=0");
     }
 
     Ok(AudioEffectResult {
-        filter: filters.join(","),
+        filter,
         player_volume: if spec.volume > 1.0 {
             100.0
         } else {

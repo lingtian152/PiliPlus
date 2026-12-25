@@ -1,10 +1,9 @@
 use std::{
     collections::BTreeMap,
-    sync::Mutex,
+    sync::{LazyLock, Mutex},
 };
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
-use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 
 /// Owns the native player reference count. Flutter mirrors the returned count
@@ -12,7 +11,7 @@ use serde::{Deserialize, Serialize};
 /// player instance has reached its final release.
 struct PlayerManager {
     player_count: u32,
-    status: String,
+    status: &'static str,
     heart_duration: i64,
 }
 
@@ -20,14 +19,14 @@ impl Default for PlayerManager {
     fn default() -> Self {
         Self {
             player_count: 0,
-            status: default_status(),
+            status: DEFAULT_STATUS,
             heart_duration: 0,
         }
     }
 }
 
-static PLAYER_MANAGER: Lazy<Mutex<PlayerManager>> =
-    Lazy::new(|| Mutex::new(PlayerManager::default()));
+static PLAYER_MANAGER: LazyLock<Mutex<PlayerManager>> =
+    LazyLock::new(|| Mutex::new(PlayerManager::default()));
 
 #[derive(Debug, Deserialize)]
 pub struct PlaybackMediaSpec {
@@ -51,10 +50,16 @@ pub struct PlaybackMediaResult {
 }
 
 fn is_hls(url: &str) -> bool {
-    let clean_url = url.split('#').next().unwrap_or(url);
-    let lower = clean_url.to_ascii_lowercase().replace("%2e", ".");
-    let path = lower.split('?').next().unwrap_or(&lower);
-    if path.ends_with(".m3u8") {
+    let clean_url = url.split_once('#').map_or(url, |(before, _)| before);
+    let path = clean_url
+        .split_once('?')
+        .map_or(clean_url, |(before, _)| before);
+    if crate::contains_ignore_ascii_case(path, "%2e") {
+        let normalized_path = path.to_ascii_lowercase().replace("%2e", ".");
+        if normalized_path.ends_with(".m3u8") {
+            return true;
+        }
+    } else if crate::ends_with_ignore_ascii_case(path, ".m3u8") {
         return true;
     }
 
@@ -62,13 +67,22 @@ fn is_hls(url: &str) -> bool {
         .ok()
         .and_then(|parsed| {
             parsed.query().map(|query| {
-                parsed
-                    .query_pairs()
-                    .any(|(key, value)| format!("{key}={value}").to_ascii_lowercase().contains(".m3u8"))
-                    || query.to_ascii_lowercase().contains("%2em3u8")
+                parsed.query_pairs().any(|(key, value)| {
+                    crate::contains_ignore_ascii_case(&key, ".m3u8")
+                        || crate::contains_ignore_ascii_case(&value, ".m3u8")
+                }) || crate::contains_ignore_ascii_case(query, "%2em3u8")
             })
         })
-        .unwrap_or_else(|| lower.contains(".m3u8"))
+        .unwrap_or_else(|| {
+            if crate::contains_ignore_ascii_case(clean_url, "%2e") {
+                clean_url
+                    .to_ascii_lowercase()
+                    .replace("%2e", ".")
+                    .contains(".m3u8")
+            } else {
+                crate::contains_ignore_ascii_case(clean_url, ".m3u8")
+            }
+        })
 }
 
 /// Normalize HTTP URLs for mpv, which is stricter than browsers about raw
@@ -76,8 +90,9 @@ fn is_hls(url: &str) -> bool {
 /// paths stay untouched.
 fn normalize_media_url(value: &str) -> String {
     let value = value.trim();
-    let lower = value.to_ascii_lowercase();
-    if !lower.starts_with("http://") && !lower.starts_with("https://") {
+    if !crate::starts_with_ignore_ascii_case(value, "http://")
+        && !crate::starts_with_ignore_ascii_case(value, "https://")
+    {
         return value.to_owned();
     }
 
@@ -332,15 +347,17 @@ mod tests {
     fn builds_edl_with_utf8_byte_lengths_for_urls() {
         let video = "https://例子.test/video,part;1.m4s";
         let audio = "https://例子.test/audio,part;1.m4s";
+        let expected_video = "https://xn--fsqu00a.test/video,part;1.m4s";
+        let expected_audio = "https://xn--fsqu00a.test/audio,part;1.m4s";
         let result = combine(media_spec(video, Some(audio)), None).unwrap();
         assert_eq!(
             result.uri,
             format!(
                 "edl://!no_chapters;%{}%{};!new_stream;!no_chapters;%{}%{}",
-                video.len(),
-                video,
-                audio.len(),
-                audio
+                expected_video.len(),
+                expected_video,
+                expected_audio.len(),
+                expected_audio
             )
         );
     }
@@ -421,25 +438,34 @@ pub struct PlaybackStateEvent {
 }
 
 fn default_status() -> String {
-    "paused".to_owned()
+    DEFAULT_STATUS.to_owned()
 }
 
+const DEFAULT_STATUS: &str = "paused";
+
 /// Apply a player lifecycle event to the deterministic playback state machine.
+#[cfg(test)]
 pub fn process_state_json(input: &str) -> Result<serde_json::Value, String> {
     let spec: PlaybackStateEvent = serde_json::from_str(input)
         .map_err(|error| format!("invalid playback state JSON: {error}"))?;
-    process_state_event(&spec)
+    Ok(serde_json::json!({ "status": process_state_event(&spec)? }))
 }
 
-fn process_state_event(spec: &PlaybackStateEvent) -> Result<serde_json::Value, String> {
+fn process_state_event(spec: &PlaybackStateEvent) -> Result<&'static str, String> {
     let status = match spec.event.as_str() {
         "play" => "playing",
         "pause" => "paused",
         "complete" => "completed",
-        "toggle" => if spec.status == "playing" { "paused" } else { "playing" },
+        "toggle" => {
+            if spec.status == "playing" {
+                "paused"
+            } else {
+                "playing"
+            }
+        }
         other => return Err(format!("unsupported playback event: {other}")),
     };
-    Ok(serde_json::json!({"status": status}))
+    Ok(status)
 }
 
 
@@ -665,13 +691,14 @@ struct HeartbeatPolicySpec {
 }
 
 /// Coordinate heartbeat eligibility, throttling and completion reporting.
+#[cfg(test)]
 pub fn process_heartbeat_json(input: &str) -> Result<serde_json::Value, String> {
     let spec: HeartbeatPolicySpec = serde_json::from_str(input)
         .map_err(|error| format!("invalid heartbeat policy JSON: {error}"))?;
-    Ok(process_heartbeat_spec(&spec))
+    Ok(process_heartbeat_spec(&spec).0)
 }
 
-fn process_heartbeat_spec(spec: &HeartbeatPolicySpec) -> serde_json::Value {
+fn process_heartbeat_spec(spec: &HeartbeatPolicySpec) -> (serde_json::Value, i64) {
     let completed = spec.event == "completed";
     let eligible = !spec.is_live
         && spec.enabled
@@ -685,16 +712,24 @@ fn process_heartbeat_spec(spec: &HeartbeatPolicySpec) -> serde_json::Value {
         let threshold = if spec.event == "status" { 2 } else { 5 };
         spec.progress - spec.previous_progress >= threshold
     };
+    let next_progress = if should_send && !completed {
+        spec.progress
+    } else {
+        spec.previous_progress
+    };
     let report_progress = if completed && spec.is_completed && spec.near_end {
         -1
     } else {
         spec.progress
     };
-    serde_json::json!({
-        "should_send": should_send,
-        "next_progress": if should_send && !completed { spec.progress } else { spec.previous_progress },
-        "report_progress": report_progress,
-    })
+    (
+        serde_json::json!({
+            "should_send": should_send,
+            "next_progress": next_progress,
+            "report_progress": report_progress,
+        }),
+        next_progress,
+    )
 }
 
 #[derive(Debug, Deserialize)]
@@ -788,10 +823,15 @@ struct PlayerLifecycleSpec {
 }
 
 /// Decide player instance reference-count lifecycle transitions.
+#[cfg(test)]
 pub fn process_player_lifecycle_json(input: &str) -> Result<serde_json::Value, String> {
     let spec: PlayerLifecycleSpec = serde_json::from_str(input)
         .map_err(|error| format!("invalid player lifecycle JSON: {error}"))?;
-    process_player_lifecycle_spec(&spec)
+    let (next_count, should_dispose) = process_player_lifecycle_spec(&spec)?;
+    Ok(serde_json::json!({
+        "player_count": next_count,
+        "should_dispose": should_dispose,
+    }))
 }
 
 /// Apply a player lifecycle event to the Rust-owned manager state.
@@ -804,19 +844,18 @@ pub fn process_managed_player_lifecycle_json(
     let mut spec: PlayerLifecycleSpec = serde_json::from_str(input)
         .map_err(|error| format!("invalid player lifecycle JSON: {error}"))?;
     spec.player_count = manager.player_count;
-    let result = process_player_lifecycle_spec(&spec)?;
-    let next_count = result["player_count"]
-        .as_u64()
-        .ok_or_else(|| "invalid player manager count".to_owned())?;
-    manager.player_count = u32::try_from(next_count)
-        .map_err(|_| "player manager count is out of range".to_owned())?;
+    let (next_count, should_dispose) = process_player_lifecycle_spec(&spec)?;
+    manager.player_count = next_count;
     if spec.event == "release" {
         manager.heart_duration = 0;
     }
-    if result["should_dispose"] == true {
-        manager.status = default_status();
+    if should_dispose {
+        manager.status = DEFAULT_STATUS;
     }
-    Ok(result)
+    Ok(serde_json::json!({
+        "player_count": next_count,
+        "should_dispose": should_dispose,
+    }))
 }
 
 /// Apply a playback status transition to the Rust-owned player manager.
@@ -826,13 +865,11 @@ pub fn process_managed_state_json(input: &str) -> Result<serde_json::Value, Stri
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut spec: PlaybackStateEvent = serde_json::from_str(input)
         .map_err(|error| format!("invalid playback state JSON: {error}"))?;
-    spec.status.clone_from(&manager.status);
-    let result = process_state_event(&spec)?;
-    manager.status = result["status"]
-        .as_str()
-        .ok_or_else(|| "invalid managed player status".to_owned())?
-        .to_owned();
-    Ok(result)
+    spec.status.clear();
+    spec.status.push_str(manager.status);
+    let next_status = process_state_event(&spec)?;
+    manager.status = next_status;
+    Ok(serde_json::json!({ "status": next_status }))
 }
 
 /// Apply heartbeat policy using Rust's stored progress checkpoint.
@@ -843,10 +880,8 @@ pub fn process_managed_heartbeat_json(input: &str) -> Result<serde_json::Value, 
     let mut spec: HeartbeatPolicySpec = serde_json::from_str(input)
         .map_err(|error| format!("invalid heartbeat policy JSON: {error}"))?;
     spec.previous_progress = manager.heart_duration;
-    let result = process_heartbeat_spec(&spec);
-    manager.heart_duration = result["next_progress"]
-        .as_i64()
-        .ok_or_else(|| "invalid managed heartbeat progress".to_owned())?;
+    let (result, next_progress) = process_heartbeat_spec(&spec);
+    manager.heart_duration = next_progress;
     Ok(result)
 }
 
@@ -866,19 +901,14 @@ pub fn reset_managed_heartbeat_json(input: &str) -> Result<serde_json::Value, St
     Ok(serde_json::json!({ "progress": manager.heart_duration }))
 }
 
-fn process_player_lifecycle_spec(
-    spec: &PlayerLifecycleSpec,
-) -> Result<serde_json::Value, String> {
+fn process_player_lifecycle_spec(spec: &PlayerLifecycleSpec) -> Result<(u32, bool), String> {
     let (next_count, should_dispose) = match spec.event.as_str() {
         "acquire" => (spec.player_count.saturating_add(1), false),
         "release" if spec.force_close || spec.player_count <= 1 => (0, true),
         "release" => (spec.player_count - 1, false),
         _ => return Err("unknown player lifecycle event".to_owned()),
     };
-    Ok(serde_json::json!({
-        "player_count": next_count,
-        "should_dispose": should_dispose,
-    }))
+    Ok((next_count, should_dispose))
 }
 
 #[cfg(test)]

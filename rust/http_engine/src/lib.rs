@@ -11,13 +11,13 @@ use std::{
     fmt::Write as FmtWrite,
     panic::{catch_unwind, AssertUnwindSafe},
     ptr,
+    sync::LazyLock,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use futures_util::TryStreamExt;
 use md5::Digest;
-use once_cell::sync::Lazy;
 use rand::Rng;
 use reqwest::{
     header::{HeaderMap, HeaderName, HeaderValue},
@@ -30,7 +30,7 @@ use tokio::runtime::Runtime;
 const MAX_HTTP_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_PLAY_URL_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 
-static RUNTIME: Lazy<Result<Runtime, String>> = Lazy::new(|| {
+static RUNTIME: LazyLock<Result<Runtime, String>> = LazyLock::new(|| {
     tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .max_blocking_threads(8)
@@ -39,7 +39,7 @@ static RUNTIME: Lazy<Result<Runtime, String>> = Lazy::new(|| {
         .map_err(|error| format!("failed to create Tokio runtime: {error}"))
 });
 
-static CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
+static CLIENT: LazyLock<Result<reqwest::Client, String>> = LazyLock::new(|| {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(30))
@@ -51,6 +51,43 @@ static CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
         .build()
         .map_err(|error| format!("failed to initialize Rust HTTP client: {error}"))
 });
+
+#[derive(Serialize)]
+struct ErrorResponse<'a> {
+    error: &'a str,
+}
+
+fn error_json(error: &str) -> String {
+    serde_json::to_string(&ErrorResponse { error })
+        .unwrap_or_else(|_| r#"{"error":"error serialization failed"}"#.to_owned())
+}
+
+pub(crate) fn starts_with_ignore_ascii_case(value: &str, prefix: &str) -> bool {
+    value
+        .as_bytes()
+        .get(..prefix.len())
+        .is_some_and(|head| head.eq_ignore_ascii_case(prefix.as_bytes()))
+}
+
+pub(crate) fn ends_with_ignore_ascii_case(value: &str, suffix: &str) -> bool {
+    let suffix_len = suffix.len();
+    value
+        .len()
+        .checked_sub(suffix_len)
+        .and_then(|start| value.as_bytes().get(start..))
+        .is_some_and(|tail| tail.eq_ignore_ascii_case(suffix.as_bytes()))
+}
+
+pub(crate) fn contains_ignore_ascii_case(value: &str, needle: &str) -> bool {
+    let needle = needle.as_bytes();
+    if needle.is_empty() {
+        return true;
+    }
+    value
+        .as_bytes()
+        .windows(needle.len())
+        .any(|window| window.eq_ignore_ascii_case(needle))
+}
 
 fn runtime() -> Result<&'static Runtime, String> {
     RUNTIME.as_ref().map_err(Clone::clone)
@@ -107,11 +144,11 @@ fn default_retry_delay_ms() -> u64 {
     250
 }
 
-fn is_transient_status(status: u16) -> bool {
+pub(crate) fn is_transient_status(status: u16) -> bool {
     matches!(status, 408 | 425 | 429 | 500 | 502 | 503 | 504)
 }
 
-fn retry_delay(base_ms: u64, attempt: u32) -> Duration {
+pub(crate) fn retry_delay(base_ms: u64, attempt: u32) -> Duration {
     Duration::from_millis(base_ms.saturating_mul(1_u64 << attempt.min(4)).min(4_000))
 }
 
@@ -213,24 +250,19 @@ fn execute_video_url(spec: VideoUrlSpec) -> Result<Value, String> {
             .to_string(),
     );
 
-    let mut query = String::new();
+    let mut query = String::with_capacity(params.len() * 24);
     for (index, (key, value)) in params.iter().enumerate() {
         if index > 0 {
             query.push('&');
         }
-        let value = value
-            .chars()
-            .filter(|character| !matches!(*character, '!' | '\'' | '(' | ')' | '*'))
-            .collect::<String>();
-        write!(
-            query,
-            "{}={}",
-            encode_component(key),
-            encode_component(&value)
-        )
-        .expect("writing to a String cannot fail");
+        write_encoded_component(&mut query, key);
+        query.push('=');
+        write_encoded_filtered_component(&mut query, value);
     }
-    let digest = md5::Md5::digest(format!("{query}{mixin_key}").as_bytes());
+    let mut hasher = md5::Md5::new();
+    hasher.update(query.as_bytes());
+    hasher.update(mixin_key.as_bytes());
+    let digest = hasher.finalize();
     params.insert("w_rid".to_owned(), format!("{digest:x}"));
 
     let mut headers = HeaderMap::new();
@@ -248,9 +280,15 @@ fn execute_video_url(spec: VideoUrlSpec) -> Result<Value, String> {
         let mut last_error = String::from("play URL request failed");
         let retry_count = spec.retry_count.min(5);
         for attempt in 0..=retry_count {
+            let is_last = attempt == retry_count;
+            let request_headers = if is_last {
+                std::mem::take(&mut headers)
+            } else {
+                headers.clone()
+            };
             let response = http_client
                 .get(url.clone())
-                .headers(headers.clone())
+                .headers(request_headers)
                 .query(&params)
                 .timeout(Duration::from_millis(spec.timeout_ms.max(1)))
                 .send()
@@ -259,7 +297,7 @@ fn execute_video_url(spec: VideoUrlSpec) -> Result<Value, String> {
                 Ok(response) => response,
                 Err(error) => {
                     last_error = format!("play URL request failed: {error}");
-                    if attempt < retry_count && (error.is_connect() || error.is_timeout()) {
+                    if !is_last && (error.is_connect() || error.is_timeout()) {
                         tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
                         continue;
                     }
@@ -280,14 +318,14 @@ fn execute_video_url(spec: VideoUrlSpec) -> Result<Value, String> {
                 Err(error) => {
                     let oversized = error.contains("exceeds the");
                     last_error = error;
-                    if attempt < retry_count && !oversized {
+                    if !is_last && !oversized {
                         tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
                         continue;
                     }
                     return Err(last_error);
                 }
             };
-            if is_transient_status(status) && attempt < retry_count {
+            if is_transient_status(status) && !is_last {
                 tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
                 continue;
             }
@@ -316,32 +354,73 @@ fn query_value(value: &Value) -> String {
     }
 }
 
-fn encode_component(value: &str) -> String {
-    let mut encoded = String::with_capacity(value.len());
-    for byte in value.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
-            encoded.push(char::from(byte));
-        } else {
-            write!(encoded, "%{byte:02X}").expect("writing to a String cannot fail");
-        }
+fn write_encoded_byte(out: &mut String, byte: u8) {
+    if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+        out.push(char::from(byte));
+    } else {
+        write!(out, "%{byte:02X}").expect("writing to a String cannot fail");
     }
-    encoded
+}
+
+fn write_encoded_component(out: &mut String, value: &str) {
+    for byte in value.bytes() {
+        write_encoded_byte(out, byte);
+    }
+}
+
+fn write_encoded_filtered_component(out: &mut String, value: &str) {
+    for byte in value.bytes() {
+        if matches!(byte, b'!' | b'\'' | b'(' | b')' | b'*') {
+            continue;
+        }
+        write_encoded_byte(out, byte);
+    }
 }
 
 fn random_dm_string(min_length: usize, max_length: usize) -> String {
     let mut rng = rand::thread_rng();
     let length = rng.gen_range(min_length..=max_length);
-    let bytes = (0..length)
-        .map(|_| rng.gen_range(0x26_u8..=0x7e_u8))
-        .collect::<Vec<_>>();
-    let mut encoded = BASE64.encode(bytes);
+    let mut stack_buf = [0_u8; 128];
+    let encoded = if length <= stack_buf.len() {
+        for byte in &mut stack_buf[..length] {
+            *byte = rng.gen_range(0x26_u8..=0x7e_u8);
+        }
+        BASE64.encode(&stack_buf[..length])
+    } else {
+        let bytes = (0..length)
+            .map(|_| rng.gen_range(0x26_u8..=0x7e_u8))
+            .collect::<Vec<_>>();
+        BASE64.encode(bytes)
+    };
+    let mut encoded = encoded;
     encoded.truncate(encoded.len().saturating_sub(2));
     encoded
 }
 
+fn parse_method(raw: &str) -> Result<Method, String> {
+    let trimmed = raw.trim();
+    if trimmed.eq_ignore_ascii_case("GET") {
+        Ok(Method::GET)
+    } else if trimmed.eq_ignore_ascii_case("POST") {
+        Ok(Method::POST)
+    } else if trimmed.eq_ignore_ascii_case("PUT") {
+        Ok(Method::PUT)
+    } else if trimmed.eq_ignore_ascii_case("DELETE") {
+        Ok(Method::DELETE)
+    } else if trimmed.eq_ignore_ascii_case("HEAD") {
+        Ok(Method::HEAD)
+    } else if trimmed.eq_ignore_ascii_case("PATCH") {
+        Ok(Method::PATCH)
+    } else if trimmed.eq_ignore_ascii_case("OPTIONS") {
+        Ok(Method::OPTIONS)
+    } else {
+        Method::from_bytes(trimmed.to_ascii_uppercase().as_bytes())
+            .map_err(|e| format!("invalid HTTP method: {e}"))
+    }
+}
+
 fn execute(spec: RequestSpec) -> Result<HttpResponse, String> {
-    let method = Method::from_bytes(spec.method.trim().to_ascii_uppercase().as_bytes())
-        .map_err(|e| format!("invalid HTTP method: {e}"))?;
+    let method = parse_method(&spec.method)?;
     let mut headers = HeaderMap::new();
 
     for (name, value) in spec.headers {
@@ -362,9 +441,15 @@ fn execute(spec: RequestSpec) -> Result<HttpResponse, String> {
         let mut last_error = String::from("request failed");
         let retry_count = spec.retry_count.min(5);
         for attempt in 0..=retry_count {
+            let is_last = attempt == retry_count;
+            let request_headers = if is_last {
+                std::mem::take(&mut headers)
+            } else {
+                headers.clone()
+            };
             let mut request = http_client
                 .request(method.clone(), &spec.url)
-                .headers(headers.clone())
+                .headers(request_headers)
                 .timeout(Duration::from_millis(spec.timeout_ms.max(1)));
             if let Some(query) = spec.query.as_ref() {
                 request = request.query(query);
@@ -378,7 +463,7 @@ fn execute(spec: RequestSpec) -> Result<HttpResponse, String> {
                 Err(error) => {
                     last_error = format!("request failed: {error}");
                     if retryable_method
-                        && attempt < retry_count
+                        && !is_last
                         && (error.is_connect() || error.is_timeout())
                     {
                         tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
@@ -389,7 +474,7 @@ fn execute(spec: RequestSpec) -> Result<HttpResponse, String> {
             };
 
             let status = response.status().as_u16();
-            if retryable_method && is_transient_status(status) && attempt < retry_count {
+            if retryable_method && is_transient_status(status) && !is_last {
                 drop(response);
                 tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
                 continue;
@@ -410,10 +495,7 @@ fn execute(spec: RequestSpec) -> Result<HttpResponse, String> {
                 Err(error) => {
                     let oversized = error.contains("exceeds the");
                     last_error = error;
-                    if retryable_method
-                        && attempt < retry_count
-                        && !oversized
-                    {
+                    if retryable_method && !is_last && !oversized {
                         tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
                         continue;
                     }
@@ -683,6 +765,9 @@ pub unsafe extern "C" fn pili_player_progress_process(input: *const c_char) -> *
 }
 
 /// Coordinate playback heartbeat eligibility and reporting progress.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_heartbeat_policy(input: *const c_char) -> *mut c_char {
     ffi_json(
@@ -693,6 +778,9 @@ pub unsafe extern "C" fn pili_player_heartbeat_policy(input: *const c_char) -> *
 }
 
 /// Synchronize Rust's heartbeat checkpoint after a seek or source change.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_heartbeat_reset(input: *const c_char) -> *mut c_char {
     ffi_json(
@@ -703,6 +791,9 @@ pub unsafe extern "C" fn pili_player_heartbeat_reset(input: *const c_char) -> *m
 }
 
 /// Decide player instance acquire/release lifecycle transitions.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_lifecycle_process(input: *const c_char) -> *mut c_char {
     ffi_json(
@@ -713,6 +804,9 @@ pub unsafe extern "C" fn pili_player_lifecycle_process(input: *const c_char) -> 
 }
 
 /// Resolve repeat behavior after an item completes.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_queue_completion(input: *const c_char) -> *mut c_char {
     ffi_json(input, "player queue input is null", player_engine::process_queue_completion_json)
@@ -733,23 +827,21 @@ where
 {
     let result = catch_unwind(AssertUnwindSafe(|| {
         if input.is_null() {
-            return json!({"error": null_error}).to_string();
+            return error_json(null_error);
         }
         // SAFETY: caller provides a valid NUL-terminated UTF-8 string.
         let input = match unsafe { CStr::from_ptr(input) }.to_str() {
             Ok(input) => input,
-            Err(error) => {
-                return json!({"error": format!("input is not UTF-8: {error}")}).to_string()
-            }
+            Err(error) => return error_json(&format!("input is not UTF-8: {error}")),
         };
         match operation(input) {
             Ok(value) => value.to_string(),
-            Err(error) => json!({"error": error}).to_string(),
+            Err(error) => error_json(&error),
         }
     }))
-    .unwrap_or_else(|_| json!({"error":"Rust cache operation panicked"}).to_string());
+    .unwrap_or_else(|_| error_json("Rust operation panicked"));
     CString::new(result)
-        .unwrap_or_else(|_| CString::new("{\"error\":\"invalid cache response\"}").unwrap())
+        .unwrap_or_else(|_| CString::new("{\"error\":\"invalid response string\"}").unwrap())
         .into_raw()
 }
 

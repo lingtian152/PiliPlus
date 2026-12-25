@@ -43,7 +43,11 @@ pub fn select_scroll_track(spec: &LayoutSpec) -> i32 {
 pub fn select_scroll_track_json(input: &str) -> Result<i32, String> {
     let spec: LayoutSpec = serde_json::from_str(input)
         .map_err(|error| format!("invalid danmaku layout JSON: {error}"))?;
-    if spec.view_width <= 0.0 || spec.new_width <= 0.0 {
+    if !spec.view_width.is_finite()
+        || spec.view_width <= 0.0
+        || !spec.new_width.is_finite()
+        || spec.new_width <= 0.0
+    {
         return Err("invalid danmaku layout dimensions".to_owned());
     }
     Ok(select_scroll_track(&spec))

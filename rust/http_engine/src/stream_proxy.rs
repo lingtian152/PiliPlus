@@ -1,7 +1,7 @@
 use std::{
     collections::BTreeMap,
     net::{IpAddr, Ipv4Addr, SocketAddr},
-    sync::Mutex,
+    sync::{LazyLock, Mutex},
     time::Duration,
 };
 
@@ -15,14 +15,13 @@ use axum::{
 };
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use futures_util::TryStreamExt;
-use once_cell::sync::Lazy;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use tokio::{net::TcpListener, task::JoinHandle};
 use uuid::Uuid;
 
-static PROXY: Lazy<Mutex<Option<ProxyHandle>>> = Lazy::new(|| Mutex::new(None));
-static CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
+static PROXY: LazyLock<Mutex<Option<ProxyHandle>>> = LazyLock::new(|| Mutex::new(None));
+static CLIENT: LazyLock<Result<reqwest::Client, String>> = LazyLock::new(|| {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(15))
         // Playback streams stay active; only unused upstream sockets expire.
@@ -44,10 +43,6 @@ static CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
 });
 
 const UPSTREAM_RETRIES: u32 = 2;
-
-fn is_transient_status(status: u16) -> bool {
-    matches!(status, 408 | 425 | 429 | 500 | 502 | 503 | 504)
-}
 
 #[derive(Clone)]
 struct ProxyState {
@@ -200,25 +195,27 @@ async fn stream_handler(
     };
     let mut upstream = None;
     for attempt in 0..=UPSTREAM_RETRIES {
-        match client
-            .request(method.clone(), url.clone())
-            .headers(headers.clone())
-            .send()
-            .await
-        {
-            Ok(response)
-                if is_transient_status(response.status().as_u16())
-                    && attempt < UPSTREAM_RETRIES =>
-            {
+        let is_last = attempt == UPSTREAM_RETRIES;
+        let request = if is_last {
+            client
+                .request(method.clone(), url.clone())
+                .headers(std::mem::take(&mut headers))
+        } else {
+            client
+                .request(method.clone(), url.clone())
+                .headers(headers.clone())
+        };
+        match request.send().await {
+            Ok(response) if crate::is_transient_status(response.status().as_u16()) && !is_last => {
                 drop(response);
-                tokio::time::sleep(Duration::from_millis(250_u64 << attempt)).await;
+                tokio::time::sleep(crate::retry_delay(250, attempt)).await;
             }
             Ok(response) => {
                 upstream = Some(response);
                 break;
             }
-            Err(_) if attempt < UPSTREAM_RETRIES => {
-                tokio::time::sleep(Duration::from_millis(250_u64 << attempt)).await;
+            Err(_) if !is_last => {
+                tokio::time::sleep(crate::retry_delay(250, attempt)).await;
             }
             Err(_) => break,
         }
@@ -286,8 +283,8 @@ fn is_blocked_host(host: &str) -> bool {
         .trim_start_matches('[')
         .trim_end_matches(']');
     host.eq_ignore_ascii_case("localhost")
-        || host.to_ascii_lowercase().ends_with(".localhost")
-        || host.to_ascii_lowercase().ends_with(".local")
+        || crate::ends_with_ignore_ascii_case(host, ".localhost")
+        || crate::ends_with_ignore_ascii_case(host, ".local")
         || host.parse::<IpAddr>().is_ok_and(is_private_ip)
 }
 

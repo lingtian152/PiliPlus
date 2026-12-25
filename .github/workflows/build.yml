@@ -1,5 +1,9 @@
 name: Build
 
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
 on:
     workflow_dispatch:
         inputs:
@@ -57,14 +61,6 @@ on:
             - "lib/pages/**"
             - "lib/common/**"
             - "lib/utils/theme_utils.dart"
-            - "lib/pages/audio/controller.dart"
-            - "lib/pages/danmaku/view.dart"
-            - "lib/pages/setting/models/play_settings.dart"
-            - "lib/pages/setting/pages/audio_effect.dart"
-            - "lib/pages/setting/widgets/audio_effect_panel.dart"
-            - "lib/pages/setting/widgets/select_dialog.dart"
-            - "lib/pages/video/controller.dart"
-            - "lib/pages/video/widgets/header_control.dart"
             - "lib/plugin/pl_player/controller.dart"
             - "lib/plugin/pl_player/mixins/audio_effect_mixin.dart"
             - "lib/router/app_pages.dart"
@@ -86,7 +82,9 @@ jobs:
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_android_debug || inputs.signed_release }}
         name: Android
         runs-on: ubuntu-latest
-        permissions: write-all
+        timeout-minutes: 60
+        permissions:
+            contents: write
         env:
             ANDROID_NDK_VERSION: 28.2.13676358
 
@@ -124,10 +122,9 @@ jobs:
               run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${{ env.ANDROID_NDK_VERSION }}" >> "$GITHUB_ENV"
 
             - name: Install cargo-ndk
-              run: |
-                  if ! command -v cargo-ndk >/dev/null 2>&1; then
-                    cargo install cargo-ndk --locked
-                  fi
+              uses: taiki-e/install-action@v2
+              with:
+                  tool: cargo-ndk
 
             - name: Build Rust shared libraries
               working-directory: rust/http_engine
@@ -137,7 +134,7 @@ jobs:
                     -t armeabi-v7a \
                     -t x86_64 \
                     -o ../../android/app/src/main/jniLibs \
-                    build --release
+                    build --locked --release
 
             - name: 构建Java环境
               uses: actions/setup-java@v5
