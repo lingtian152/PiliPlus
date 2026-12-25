@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/premium_shadcn_scope.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -127,8 +128,9 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
           const SizedBox(width: 6),
         ],
       ),
-      body: ViewSafeArea(
-        child: Column(
+      body: PremiumShadcnScope(
+        child: ViewSafeArea(
+          child: Column(
           children: [
             TabBar(
               controller: _tabController,
@@ -181,7 +183,8 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
                 children: FavTabType.values.map((item) => item.page).toList(),
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
