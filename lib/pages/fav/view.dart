@@ -1,5 +1,4 @@
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/common/widgets/premium_shadcn_scope.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -128,31 +127,13 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
           const SizedBox(width: 6),
         ],
       ),
-      body: PremiumShadcnScope(
-        child: ViewSafeArea(
-          child: Column(
-            children: [
-              TabBar(
+      body: ViewSafeArea(
+        child: Column(
+          children: [
+            TabBar(
               controller: _tabController,
               isScrollable: true,
               tabAlignment: TabAlignment.start,
-              dividerHeight: 0,
-              indicatorSize: TabBarIndicatorSize.tab,
-              indicatorPadding: const EdgeInsets.symmetric(
-                horizontal: 4,
-                vertical: 7,
-              ),
-              indicator: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              labelColor: Theme.of(context).colorScheme.onSurface,
-              unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-              labelStyle: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-              unselectedLabelStyle: const TextStyle(fontSize: 13),
               tabs: FavTabType.values
                   .map((item) => Tab(text: item.title))
                   .toList(),
@@ -183,8 +164,7 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
                 children: FavTabType.values.map((item) => item.page).toList(),
               ),
             ),
-            ],
-          ),
+          ],
         ),
       ),
     );

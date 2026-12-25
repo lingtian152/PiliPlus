@@ -233,18 +233,12 @@ abstract final class ThemeUtils {
           color: colorScheme.onSurface,
         ),
         backgroundColor: colorScheme.surfaceContainerHigh,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        shadowColor: Colors.transparent,
         constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         elevation: 0,
         backgroundColor: colorScheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
-        showDragHandle: true,
-        dragHandleColor: colorScheme.outlineVariant,
-        dragHandleSize: const Size(36, 4),
         shape: const RoundedRectangleBorder(
           borderRadius: Style.bottomSheetRadius,
         ),

@@ -134,7 +134,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Material(
-                    color: Colors.transparent,
+                    type: MaterialType.transparency,
                     child: InkWell(
                       onTap: e.onTap,
                       borderRadius: Style.controlBorderRadius,
@@ -143,8 +143,12 @@ class _MediaPageState extends CommonPageState<MinePage>
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(e.icon, color: primary, size: 22),
-                            const SizedBox(height: 6),
+                            Icon(
+                              e.icon,
+                              color: primary,
+                              size: 23,
+                            ),
+                            const SizedBox(height: 8),
                             Text(
                               e.title,
                               maxLines: 1,

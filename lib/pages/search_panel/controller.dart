@@ -131,18 +131,6 @@ class SearchPanelController<R extends SearchNumData<T>, T>
   }
 
   @override
-  Future<void> queryData([bool isRefresh = true]) async {
-    try {
-      await super.queryData(isRefresh);
-    } catch (_) {
-      isLoading = false;
-      if (isRefresh) {
-        loadingState.value = Error('搜索失败，请检查网络后重试');
-      }
-    }
-  }
-
-  @override
   Future<void> onReload() {
     scrollController.jumpToTop();
     return super.onReload();
