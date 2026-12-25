@@ -181,14 +181,14 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                 dividerColor: Colors.transparent,
                 indicatorSize: TabBarIndicatorSize.tab,
                 indicatorPadding: const EdgeInsets.symmetric(
-                  horizontal: 3,
-                  vertical: 5,
+                  horizontal: 4,
+                  vertical: 7,
                 ),
                 indicator: BoxDecoration(
-                  color: colorScheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(9),
                 ),
-                labelColor: colorScheme.onSecondaryContainer,
+                labelColor: colorScheme.onSurface,
                 controller: _dynamicsController.tabController,
                 unselectedLabelColor: colorScheme.onSurface,
                 labelStyle:
