@@ -23,7 +23,11 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _menuTextStyle = TextStyle(\n  color: Colors.white,\n  fontSize: 13,\n  fontWeight: FontWeight.w500,\n);
+const _menuTextStyle = TextStyle(
+  color: Colors.white,
+  fontSize: 13,
+  fontWeight: FontWeight.w500,
+);
 const _menuDisabledTextStyle = TextStyle(
   color: Color(0x62FFFFFF),
   fontSize: 13,
@@ -150,7 +154,13 @@ class PlayerBottomBar extends StatelessWidget {
     tooltip: tooltip,
     requestFocus: false,
     initialValue: initialValue,
-    color: const Color(0xF014171C),\n    elevation: 10,\n    surfaceTintColor: Colors.transparent,\n    shape: RoundedRectangleBorder(\n      borderRadius: BorderRadius.circular(14),\n      side: const BorderSide(color: Color(0x24FFFFFF)),\n    ),
+    color: const Color(0xF014171C),
+    elevation: 10,
+    surfaceTintColor: Colors.transparent,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: const BorderSide(color: Color(0x24FFFFFF)),
+    ),
     itemBuilder: itemBuilder,
     onSelected: onSelected,
     child: child,
