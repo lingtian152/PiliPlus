@@ -34,7 +34,7 @@ class FavVideoItem extends StatelessWidget {
                     cover: item.cover,
                   )),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -68,7 +68,7 @@ class FavVideoItem extends StatelessWidget {
   Widget content(BuildContext context) {
     final theme = Theme.of(context);
     final fontSize = theme.textTheme.labelMedium!.fontSize;
-    final color = theme.colorScheme.outline;
+    final color = theme.colorScheme.onSurfaceVariant;
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -77,7 +77,8 @@ class FavVideoItem extends StatelessWidget {
             item.title,
             textAlign: TextAlign.start,
             style: const TextStyle(
-              letterSpacing: 0.3,
+              letterSpacing: 0.1,
+              fontWeight: FontWeight.w600,
             ),
           ),
           if (item.intro?.isNotEmpty == true)
