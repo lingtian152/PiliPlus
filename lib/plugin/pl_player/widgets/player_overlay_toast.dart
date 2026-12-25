@@ -42,6 +42,7 @@ class PlayerToast extends StatelessWidget {
               decoration: BoxDecoration(
                 color: backgroundColor,
                 borderRadius: borderRadius,
+                border: Border.all(color: const Color(0x24FFFFFF)),
               ),
               child: child,
             ),
