@@ -194,13 +194,12 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                 tabAlignment: .start,
                 dividerColor: Colors.transparent,
                 splashBorderRadius: const BorderRadius.all(Radius.circular(10)),
-                indicatorSize: TabBarIndicatorSize.label,
-                indicator: UnderlineTabIndicator(
-                  borderRadius: const BorderRadius.all(Radius.circular(999)),
-                  borderSide: BorderSide(color: colorScheme.primary, width: 3),
-                  insets: const EdgeInsets.only(bottom: 6),
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicator: BoxDecoration(
+                  color: colorScheme.surfaceContainerHigh,
+                  borderRadius: const BorderRadius.all(Radius.circular(12)),
                 ),
-                labelColor: colorScheme.onSurface,
+                labelColor: colorScheme.primary,
                 controller: _dynamicsController.tabController,
                 unselectedLabelColor: colorScheme.onSurfaceVariant,
                 labelStyle:
