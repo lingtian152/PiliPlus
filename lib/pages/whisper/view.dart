@@ -97,7 +97,7 @@ class _WhisperPageState extends State<WhisperPage> {
       body: PremiumShadcnScope(
         child: refreshIndicator(
           onRefresh: _controller.onRefresh,
-        child: CustomScrollView(
+          child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             _buildTopItems(theme, padding),
@@ -105,10 +105,10 @@ class _WhisperPageState extends State<WhisperPage> {
               padding: EdgeInsets.only(bottom: padding.bottom + 100),
               sliver: Obx(() => _buildBody(_controller.loadingState.value)),
             ),
-            ],
-          ),
+          ],
         ),
       ),
+    ),
     );
   }
 
