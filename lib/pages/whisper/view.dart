@@ -99,16 +99,16 @@ class _WhisperPageState extends State<WhisperPage> {
           onRefresh: _controller.onRefresh,
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
+            slivers: [
             _buildTopItems(theme, padding),
             SliverPadding(
               padding: EdgeInsets.only(bottom: padding.bottom + 100),
               sliver: Obx(() => _buildBody(_controller.loadingState.value)),
             ),
           ],
+          ),
         ),
       ),
-    ),
     );
   }
 
