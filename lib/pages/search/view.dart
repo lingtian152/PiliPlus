@@ -64,7 +64,7 @@ class _SearchPageState extends State<SearchPage> {
           padding: .only(left: padding.left, right: padding.right),
           child: ViewInsetsSafeArea(
             child: CustomScrollView(
-            slivers: [
+              slivers: [
               if (_searchController.searchSuggestion) _buildSearchSuggest(),
               if (isPortrait) ...[
                 ?trending,
@@ -80,7 +80,7 @@ class _SearchPageState extends State<SearchPage> {
               else
                 _buildHistory,
               SliverPadding(padding: .only(bottom: padding.bottom)),
-            ],
+              ],
             ),
           ),
         ),
