@@ -70,7 +70,7 @@ class _RenderVideoTime extends RenderBox {
   }
 
   static const _positionColor = Colors.white;
-  static const _durationColor = Color(0xFFD0D0D0);
+  static const _durationColor = Color(0xFFB8C0CA);
 
   ui.Paragraph? _cache;
 
@@ -83,6 +83,7 @@ class _RenderVideoTime extends RenderBox {
         ui.ParagraphBuilder(
             ui.ParagraphStyle(
               fontSize: fontSize,
+              fontWeight: FontWeight.w500,
               height: 1.4,
               fontFamily: 'Monospace',
             ),
@@ -91,6 +92,7 @@ class _RenderVideoTime extends RenderBox {
             ui.TextStyle(
               color: color,
               fontSize: fontSize,
+              fontWeight: FontWeight.w500,
               height: 1.4,
               fontFamily: 'Monospace',
               fontFeatures: const [FontFeature.tabularFigures()],
