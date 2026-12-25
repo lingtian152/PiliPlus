@@ -34,7 +34,7 @@ class MineHistoryItem extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: Text(
-              item.title,
+              item.title ?? '',
               maxLines: 2,
               overflow: .ellipsis,
               style: TextStyle(
