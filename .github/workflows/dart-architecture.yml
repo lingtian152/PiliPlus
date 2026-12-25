@@ -1,0 +1,64 @@
+name: Dart Architecture
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "lib/**"
+      - "pubspec.yaml"
+      - ".github/workflows/dart-architecture.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "lib/**"
+      - "pubspec.yaml"
+      - ".github/workflows/dart-architecture.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    name: Dart library dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Dart
+        uses: dart-lang/setup-dart@v1
+
+      - name: Install Lakos
+        run: dart pub global activate lakos 2.0.7
+
+      - name: Generate dependency report
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          lakos --format=json --metrics --node-metrics \
+            --output=build/library-dependencies.json lib
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("build/library-dependencies.json").read_text())
+          metrics = report.get("metrics", {})
+          print(f"Analyzed libraries: {metrics.get('numNodes', 'unknown')}")
+          print(f"Dependency edges: {metrics.get('numEdges', 'unknown')}")
+          print(f"Acyclic: {metrics.get('isAcyclic', 'unknown')}")
+          if metrics.get("firstCycle"):
+              print("First dependency cycle:")
+              print(" -> ".join(metrics["firstCycle"]))
+          PY
+
+      - name: Upload dependency report
+        uses: actions/upload-artifact@v4
+        with:
+          name: dart-library-dependency-report
+          path: build/library-dependencies.json
+          if-no-files-found: error
+          retention-days: 14
