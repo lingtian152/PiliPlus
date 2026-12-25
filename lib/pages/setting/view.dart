@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/premium_surface.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/login.dart';
@@ -341,15 +342,11 @@ class _SettingPageState extends State<SettingPage> {
 
   Widget _buildSearchItem(ThemeData theme) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-    child: Material(
-      color: theme.colorScheme.surfaceContainerHigh,
-      borderRadius: Style.controlBorderRadius,
-      child: InkWell(
-        onTap: () => Get.toNamed('/settingsSearch'),
-        borderRadius: Style.controlBorderRadius,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
+    child: PremiumSurface(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      borderRadius: Style.controlRadius,
+      onTap: () => Get.toNamed('/settingsSearch'),
+      child: Row(
             children: [
               Icon(
                 Icons.search,
