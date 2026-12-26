@@ -17,3 +17,5 @@ typedef GoHttpEngine = legacy.RustHttpEngine;
 
 /// Go-backed file writer handle.
 typedef GoFileWriter = legacy.RustFileWriter;
+typedef GoVideoUrlResponse = legacy.RustVideoUrlResponse;
+typedef GoHttpResponse = legacy.RustHttpResponse;
