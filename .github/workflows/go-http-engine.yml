@@ -1,0 +1,28 @@
+name: Go HTTP engine
+
+on:
+  pull_request:
+    paths:
+      - "go/http_engine/**"
+      - ".github/workflows/go-http-engine.yml"
+  push:
+    branches: [main]
+    paths:
+      - "go/http_engine/**"
+      - ".github/workflows/go-http-engine.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.x"
+          cache-dependency-path: go/http_engine/go.mod
+      - name: Run Go tests
+        working-directory: go/http_engine
+        run: go test ./...
+      - name: Build Linux C shared library
+        working-directory: go/http_engine
+        run: go build -buildmode=c-shared -o libpiliplus_http_engine.so .
