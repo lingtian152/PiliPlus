@@ -1002,7 +1002,8 @@ abstract final class GoHttpEngine {
 
   static DynamicLibrary _openLibrary() {
     if (Platform.isIOS || Platform.isMacOS) {
-      // Apple targets can statically link the Go library into the app binary.
+      // Apple targets still resolve the legacy statically linked Rust engine;
+      // Go c-archive packaging is a separate migration step.
       return DynamicLibrary.process();
     }
     if (Platform.isAndroid) {
