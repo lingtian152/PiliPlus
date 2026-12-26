@@ -54,6 +54,11 @@ on:
             - main
         paths:
             - "rust/http_engine/**"
+            - "go/http_engine/**"
+            - "linux/CMakeLists.txt"
+            - "windows/CMakeLists.txt"
+            - ".github/workflows/linux_x64.yml"
+            - ".github/workflows/win_x64.yml"
             - "lib/http/rust_http_engine.dart"
             - "lib/http/video.dart"
             - "lib/models/common/audio_effect.dart"
