@@ -239,11 +239,11 @@ jobs:
                   PY
 
             - name: Flutter Build Debug Apk
-              if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_android_debug }}
+              if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.build_android_debug) }}
               run: flutter build apk --debug --target-platform android-arm,android-arm64,android-x64 --no-pub
 
             - name: Verify Go libraries are packaged
-              if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_android_debug }}
+              if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.build_android_debug) }}
               shell: bash
               run: |
                   set -euo pipefail
