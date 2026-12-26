@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:PiliPlus/http/rust_http_engine.dart';
+import 'package:PiliPlus/http/go_http_engine.dart';
 import 'package:PiliPlus/models/video/play/url.dart' show Volume;
 import 'package:PiliPlus/utils/audio_effect_store.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -129,13 +129,13 @@ mixin AudioEffectMixin {
       if (boost == null && equalizer.isNotEmpty)
         'alimiter=level_in=1:limit=1:level=0',
     ].join(',');
-    final rustResult = RustHttpEngine.processAudioEffects(
+    final goResult = GoHttpEngine.processAudioEffects(
       gains: config.gains,
       volume: _effectVolume,
     );
-    final chain = rustResult?['filter'] as String? ?? fallbackChain;
+    final chain = goResult?['filter'] as String? ?? fallbackChain;
     final playerVolume =
-        (rustResult?['player_volume'] as num?)?.toDouble() ??
+        (goResult?['player_volume'] as num?)?.toDouble() ??
         (boost == null ? _effectVolume * 100 : 100);
     AudioEffectDebug.update(chain: chain, volume: _effectVolume);
     if (kDebugMode) {
