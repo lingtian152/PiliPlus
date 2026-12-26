@@ -31,15 +31,18 @@ jobs:
           sudo apt-get install -y --no-install-recommends libgtk-3-dev webkit2gtk-4.1 libasound2-dev libmpv-dev elfutils
         shell: bash
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
+      - name: Setup Go
+        uses: actions/setup-go@v5
         with:
-          workspaces: rust/http_engine
-      - name: Build Rust engine
-        working-directory: rust/http_engine
-        run: cargo build --locked --release
+          go-version: "1.22.x"
+          cache-dependency-path: go/http_engine/go.mod
+
+      - name: Test and build Go HTTP engine
+        working-directory: go/http_engine
+        run: |
+          go test ./...
+          go vet ./...
+          go build -buildmode=c-shared -o libpiliplus_http_engine.so .
 
       - name: Setup flutter
         uses: subosito/flutter-action@v2
@@ -60,7 +63,7 @@ jobs:
       - name: Build Linux
         run: flutter build linux --release --dart-define-from-file=pili_release.json --no-pub
 
-      - name: Verify bundled Rust engine
+      - name: Verify bundled Go engine
         run: test -s build/linux/x64/release/bundle/lib/libpiliplus_http_engine.so
 
       - name: Package .tar.gz
@@ -82,9 +85,7 @@ jobs:
           cp ../assets/images/logo/logo.png usr/share/icons/hicolor/512x512/apps/piliplus.png
 
           printf "修改控制文件...\n"
-          # 替换版本号
           sed -i  "2s/version_need_change/${{ env.version }}/g" DEBIAN/control
-          # 计算安装大小并替换
           SIZE_KB=$(du -s -b --apparent-size . | awk '{print int($1)}')
           SIZE_KB=$(($SIZE_KB - $(du -s -b --apparent-size DEBIAN | awk '{print int($1)}')))
           SIZE_KB=$(echo $SIZE_KB | awk '{print int($1/1024 + 0.999)}')
@@ -145,16 +146,11 @@ jobs:
           %install
           mkdir -p %{buildroot}/opt/PiliPlus
           cp -r bundle/* %{buildroot}/opt/PiliPlus/
-
-          # 二进制权限与命令行入口
           chmod 755 %{buildroot}/opt/PiliPlus/piliplus
           mkdir -p %{buildroot}/usr/bin
           ln -sf /opt/PiliPlus/piliplus %{buildroot}/usr/bin/piliplus
-
-          # 桌面集成
           mkdir -p %{buildroot}/usr/share/applications
           install -m 644 assets/com.example.piliplus.desktop %{buildroot}/usr/share/applications/com.example.piliplus.desktop
-
           mkdir -p %{buildroot}/usr/share/icons/hicolor/512x512/apps
           install -m 644 assets/piliplus.png %{buildroot}/usr/share/icons/hicolor/512x512/apps/piliplus.png
 
@@ -178,13 +174,10 @@ jobs:
           EOF
 
           sed -i "s/DATE/${DATE}/g" "$RPM_BUILD_ROOT/SPECS/piliplus.spec"
-
           printf "构建 RPM 包...\n"
           rpmbuild --define "_topdir $RPM_BUILD_ROOT" -bb "$RPM_BUILD_ROOT/SPECS/piliplus.spec"
-
           printf "移动生成的 RPM...\n"
           find "$RPM_BUILD_ROOT/RPMS" -name "*.rpm" -exec mv {} "PiliPlus_linux_${{ env.version }}_amd64.rpm" \;
-
           printf "完成: PiliPlus_linux_%s_amd64.rpm\n" "${{ env.version }}"
         shell: bash
 
@@ -193,24 +186,13 @@ jobs:
           printf "下载 appimagetool...\n"
           wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool-x86_64.AppImage
-
-          printf "建立 AppDir 目录结构...\n"
           APPDIR="PiliPlus.AppDir"
-          mkdir -p "$APPDIR/usr/bin"
-          mkdir -p "$APPDIR/usr/lib"
-          mkdir -p "$APPDIR/usr/share/applications"
-          mkdir -p "$APPDIR/usr/share/icons/hicolor/512x512/apps"
-
-          printf "复制应用文件...\n"
+          mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/512x512/apps"
           cp -r build/linux/x64/release/bundle/* "$APPDIR/usr/bin/"
-
-          printf "复制桌面文件和图标...\n"
           cp assets/linux/com.example.piliplus.desktop "$APPDIR/com.example.piliplus.desktop"
           cp assets/linux/com.example.piliplus.desktop "$APPDIR/usr/share/applications/com.example.piliplus.desktop"
           cp assets/images/logo/logo.png "$APPDIR/piliplus.png"
           cp assets/images/logo/logo.png "$APPDIR/usr/share/icons/hicolor/512x512/apps/piliplus.png"
-
-          printf "创建 AppRun 启动脚本...\n"
           cat > "$APPDIR/AppRun" <<'APPRUN_EOF'
           #!/bin/bash
           SELF=$(readlink -f "$0")
@@ -220,15 +202,9 @@ jobs:
           exec "${HERE}/usr/bin/piliplus" "$@"
           APPRUN_EOF
           chmod +x "$APPDIR/AppRun"
-
-          printf "修改桌面文件中的 Exec 路径...\n"
           sed -i 's|Exec=piliplus|Exec=piliplus|g' "$APPDIR/com.example.piliplus.desktop"
           sed -i 's|Icon=piliplus|Icon=piliplus|g' "$APPDIR/com.example.piliplus.desktop"
-
-          printf "打包 AppImage...\n"
           ARCH=x86_64 ./appimagetool-x86_64.AppImage "$APPDIR" "PiliPlus_linux_${{ env.version }}_amd64.AppImage"
-
-          printf "完成: PiliPlus_linux_%s_amd64.AppImage\n" "${{ env.version }}"
         shell: bash
 
       - name: Release
