@@ -282,7 +282,7 @@ abstract final class VideoHttp {
     try {
       final apiPath = fallback ? videoType.fallbackApi : videoType.api;
       final apiUrl = Uri.parse(HttpString.apiBaseUrl).resolve(apiPath);
-      RustVideoUrlResponse? rustResponse;
+      GoVideoUrlResponse? goResponse;
       if (GoHttpEngine.isAvailable &&
           !Pref.enableSystemProxy &&
           !Pref.badCertificateCallback) {
@@ -323,7 +323,7 @@ abstract final class VideoHttp {
             retryDelay: Duration(milliseconds: Pref.retryDelay),
           );
           if (response.statusCode >= 200 && response.statusCode < 300) {
-            rustResponse = response;
+            goResponse = response;
             if (response.setCookies.isNotEmpty) {
               await account.cookieJar.saveFromResponse(
                 Uri.parse(response.url),
@@ -333,14 +333,14 @@ abstract final class VideoHttp {
             }
           }
         } on Object {
-          // The Dio path below is the compatibility fallback. Rust transport,
+          // The Dio path below is the compatibility fallback. Go transport,
           // signing and parsing failures must not break playback.
-          rustResponse = null;
+          goResponse = null;
         }
       }
 
       final Map<String, dynamic> responseData;
-      if (rustResponse case final response?) {
+      if (goResponse case final response?) {
         responseData = response.data;
       } else {
         final res = await Request().get(
