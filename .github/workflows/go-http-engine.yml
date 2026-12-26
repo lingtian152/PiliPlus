@@ -11,6 +11,10 @@ on:
       - ".github/workflows/win_x64.yml"
       - ".github/workflows/build.yml"
       - "android/**"
+      - "lib/http/go_http_engine.dart"
+      - "lib/http/rust_http_engine.dart"
+      - "lib/http/video.dart"
+      - "lib/plugin/pl_player/**"
   push:
     branches: [main]
     paths:
@@ -22,6 +26,10 @@ on:
       - ".github/workflows/win_x64.yml"
       - ".github/workflows/build.yml"
       - "android/**"
+      - "lib/http/go_http_engine.dart"
+      - "lib/http/rust_http_engine.dart"
+      - "lib/http/video.dart"
+      - "lib/plugin/pl_player/**"
   workflow_dispatch:
 
 jobs:
