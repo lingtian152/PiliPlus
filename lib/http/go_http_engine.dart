@@ -203,7 +203,7 @@ abstract final class GoHttpEngine {
     }
   }
 
-  /// Signs and fetches a Bilibili play URL response in Rust.
+  /// Signs and fetches a Bilibili play URL response in Go.
   static Future<GoVideoUrlResponse> videoUrl({
     required String url,
     required Map<String, Object> params,
@@ -353,7 +353,7 @@ abstract final class GoHttpEngine {
             );
             if (metadata is! Map<String, dynamic>) {
               throw const FormatException(
-                'Invalid Rust HTTP response metadata',
+                'Invalid Go HTTP response metadata',
               );
             }
             final error = metadata['error'];
@@ -386,7 +386,7 @@ abstract final class GoHttpEngine {
       try {
         final decoded = jsonDecode(output.toDartString());
         if (decoded is! Map<String, dynamic>) {
-          throw const FormatException('Invalid Rust HTTP response');
+          throw const FormatException('Invalid Go HTTP response');
         }
         final error = decoded['error'];
         if (error != null) {
@@ -502,7 +502,7 @@ abstract final class GoHttpEngine {
     }
   }
 
-  /// Applies a playback lifecycle event using the Rust state machine.
+  /// Applies a playback lifecycle event using the Go state machine.
   ///
   /// Returns the next status, or null when the native engine is unavailable.
   static String? processPlayerState({
@@ -588,7 +588,7 @@ abstract final class GoHttpEngine {
     }
   }
 
-  /// Applies Rust progress-event policy; null means use the Dart fallback.
+  /// Applies Go progress-event policy; null means use the Dart fallback.
   static Map<String, Object?>? processPlayerProgress({
     required int previousSeconds,
     required int positionMilliseconds,
@@ -628,7 +628,7 @@ abstract final class GoHttpEngine {
     }
   }
 
-  /// Applies Rust heartbeat eligibility and throttling policy.
+  /// Applies Go heartbeat eligibility and throttling policy.
   static Map<String, Object?>? processPlayerHeartbeat({
     required int progress,
     required String event,
@@ -823,7 +823,7 @@ abstract final class GoHttpEngine {
     }
   }
 
-  /// Plans the media URI and proxy routing through the Rust playback engine.
+  /// Plans the media URI and proxy routing through the Go playback engine.
   ///
   /// Returns null when the native library does not export the planner; callers
   /// can then use the existing Dart compatibility path.
@@ -872,7 +872,7 @@ abstract final class GoHttpEngine {
     }
   }
 
-  /// Calculates mpv cache options using the Rust playback engine.
+  /// Calculates mpv cache options using the Go playback engine.
   static Map<String, String>? processPlayerBufferOptions({
     required double bufferSizeMb,
     required double bufferSeconds,
@@ -1028,7 +1028,7 @@ abstract final class GoHttpEngine {
   }
 }
 
-/// Owns a file handle opened by Rust and releases it on [close].
+/// Owns a file handle opened by Go and releases it on [close].
 class GoFileWriter {
   GoFileWriter._(this._handle, this._write, this._close);
 
@@ -1055,13 +1055,3 @@ class GoFileWriter {
     return _close(handle) == 0;
   }
 }
-
-/// Backwards-compatible names retained while downstream imports migrate.
-@Deprecated('Use GoHttpEngine')
-typedef RustHttpEngine = GoHttpEngine;
-@Deprecated('Use GoHttpResponse')
-typedef RustHttpResponse = GoHttpResponse;
-@Deprecated('Use GoVideoUrlResponse')
-typedef RustVideoUrlResponse = GoVideoUrlResponse;
-@Deprecated('Use GoFileWriter')
-typedef RustFileWriter = GoFileWriter;
