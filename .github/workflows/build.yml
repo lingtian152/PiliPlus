@@ -60,6 +60,8 @@ on:
             - ".github/workflows/linux_x64.yml"
             - ".github/workflows/win_x64.yml"
             - "lib/http/rust_http_engine.dart"
+            - "lib/http/go_http_engine.dart"
+            - "lib/plugin/pl_player/**"
             - "lib/http/video.dart"
             - "lib/models/common/audio_effect.dart"
             - "lib/models/common/video/cdn_type.dart"
