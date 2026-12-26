@@ -63,9 +63,9 @@ typedef _FileWriterWriteDart = int Function(
 typedef _FileWriterCloseNative = Int32 Function(Pointer<Void>);
 typedef _FileWriterCloseDart = int Function(Pointer<Void>);
 
-/// Raw response returned by the Rust HTTP engine.
-class RustHttpResponse {
-  const RustHttpResponse({
+/// Raw response returned by the Go HTTP engine.
+class GoHttpResponse {
+  const GoHttpResponse({
     required this.statusCode,
     required this.url,
     required this.headers,
@@ -84,8 +84,8 @@ class RustHttpResponse {
 }
 
 /// Play URL API response returned by the Rust request/signing path.
-class RustVideoUrlResponse {
-  const RustVideoUrlResponse({
+class GoVideoUrlResponse {
+  const GoVideoUrlResponse({
     required this.statusCode,
     required this.url,
     required this.setCookies,
@@ -98,12 +98,12 @@ class RustVideoUrlResponse {
   final Map<String, dynamic> data;
 }
 
-/// Low-level FFI adapter for the Rust HTTP engine.
+/// Low-level FFI adapter for the Go HTTP engine.
 ///
 /// This adapter handles play URL requests and remote player streams when the
 /// native library is packaged for the current target. Other API requests use
 /// Dio.
-abstract final class RustHttpEngine {
+abstract final class GoHttpEngine {
   static DynamicLibrary? _library;
   static _InitializeDart? _initialize;
   static _RequestDart? _request;
@@ -133,7 +133,7 @@ abstract final class RustHttpEngine {
   static _FileWriterCloseDart? _fileWriterClose;
   static ({int port, String token})? _proxyEndpoint;
 
-  /// Initializes the Rust runtime and HTTP client before the first request.
+  /// Initializes the Go runtime and HTTP client before the first request.
   ///
   /// Returns false when the optional native library is not packaged for the
   /// current platform or its initialization fails; callers should keep the
@@ -151,7 +151,7 @@ abstract final class RustHttpEngine {
     }
   }
 
-  /// Whether the Rust cdylib is present and exports the expected C ABI.
+  /// Whether the Go shared library is present and exports the expected C ABI.
   static bool get isAvailable {
     try {
       _bindings();
@@ -204,7 +204,7 @@ abstract final class RustHttpEngine {
   }
 
   /// Signs and fetches a Bilibili play URL response in Rust.
-  static Future<RustVideoUrlResponse> videoUrl({
+  static Future<GoVideoUrlResponse> videoUrl({
     required String url,
     required Map<String, Object> params,
     required String mixinKey,
@@ -226,18 +226,18 @@ abstract final class RustHttpEngine {
     );
   }
 
-  static RustVideoUrlResponse _videoUrlOnWorker(Map<String, Object?> spec) {
+  static GoVideoUrlResponse _videoUrlOnWorker(Map<String, Object?> spec) {
     _bindings();
     final input = jsonEncode(spec).toNativeUtf8(allocator: calloc);
     try {
       final output = _videoUrl!(input);
       if (output == nullptr) {
-        throw StateError('Rust HTTP engine returned a null play URL response');
+        throw StateError('Go HTTP engine returned a null play URL response');
       }
       try {
         final decoded = jsonDecode(output.toDartString());
         if (decoded is! Map<String, dynamic>) {
-          throw const FormatException('Invalid Rust play URL response');
+          throw const FormatException('Invalid Go play URL response');
         }
         final error = decoded['error'];
         if (error != null) throw StateError(error.toString());
@@ -245,7 +245,7 @@ abstract final class RustHttpEngine {
         if (data is! Map<String, dynamic>) {
           throw const FormatException('Invalid play URL API body');
         }
-        return RustVideoUrlResponse(
+        return GoVideoUrlResponse(
           statusCode: decoded['status'] as int,
           url: decoded['url'] as String,
           setCookies:
@@ -263,7 +263,7 @@ abstract final class RustHttpEngine {
     }
   }
 
-  /// Asks the Rust layout engine to choose a scroll track.
+  /// Asks the Go layout engine to choose a scroll track.
   ///
   /// Returns null when the native library is unavailable or rejects the
   /// request; callers must fall back to their Dart layout.
@@ -300,7 +300,7 @@ abstract final class RustHttpEngine {
 
   /// Sends a JSON-compatible request on a worker isolate so the synchronous
   /// C ABI call does not block Flutter's UI isolate.
-  static Future<RustHttpResponse> request({
+  static Future<GoHttpResponse> request({
     required String method,
     required String url,
     Map<String, String> headers = const {},
@@ -320,7 +320,7 @@ abstract final class RustHttpEngine {
     );
   }
 
-  static RustHttpResponse _requestOnWorker(Map<String, Object?> spec) {
+  static GoHttpResponse _requestOnWorker(Map<String, Object?> spec) {
     final (request, free) = _bindings();
     final input = jsonEncode(spec).toNativeUtf8(allocator: calloc);
     try {
@@ -332,7 +332,7 @@ abstract final class RustHttpEngine {
           final output = binaryRequest(input, outputLength);
           final length = outputLength.value;
           if (output == nullptr) {
-            throw StateError('Rust HTTP engine returned a null response');
+            throw StateError('Go HTTP engine returned a null response');
           }
           try {
             if (length < 4)
@@ -365,7 +365,7 @@ abstract final class RustHttpEngine {
                 const <String, String>{};
             final ownedBytes = Uint8List.fromList(bytes);
             final bodyOffset = 4 + metadataLength;
-            return RustHttpResponse(
+            return GoHttpResponse(
               statusCode: metadata['status'] as int,
               url: metadata['url'] as String,
               headers: Map<String, String>.unmodifiable(headers),
@@ -381,7 +381,7 @@ abstract final class RustHttpEngine {
 
       final output = request(input);
       if (output == nullptr) {
-        throw StateError('Rust HTTP engine returned a null response');
+        throw StateError('Go HTTP engine returned a null response');
       }
       try {
         final decoded = jsonDecode(output.toDartString());
@@ -397,7 +397,7 @@ abstract final class RustHttpEngine {
               (key, value) => MapEntry(key.toString(), value.toString()),
             ) ??
             const <String, String>{};
-        return RustHttpResponse(
+        return GoHttpResponse(
           statusCode: decoded['status'] as int,
           url: decoded['url'] as String,
           headers: Map<String, String>.unmodifiable(headers),
@@ -412,7 +412,7 @@ abstract final class RustHttpEngine {
   }
 
   /// Computes the size of files below [directory], excluding [exclude] when
-  /// it is a direct child. Returns null if the Rust library is unavailable.
+  /// it is a direct child. Returns null if the Go library is unavailable.
   static Future<int?> measureCacheDirectory(
     String directory, {
     String? exclude,
@@ -472,9 +472,9 @@ abstract final class RustHttpEngine {
     }
   }
 
-  /// Opens a Rust-owned file writer, returning null when the native library is
+  /// Opens a Go-owned file writer, returning null when the native library is
   /// unavailable. The caller must close the writer exactly once.
-  static RustFileWriter? openFileWriter(String path, {required bool append}) {
+  static GoFileWriter? openFileWriter(String path, {required bool append}) {
     try {
       final library = _library ??= _openLibrary();
       final open = _fileWriterOpen ??= library
@@ -493,7 +493,7 @@ abstract final class RustHttpEngine {
       try {
         final handle = open(nativePath, append ? 1 : 0);
         if (handle == nullptr) return null;
-        return RustFileWriter._(handle, write, close);
+        return GoFileWriter._(handle, write, close);
       } finally {
         calloc.free(nativePath);
       }
@@ -540,7 +540,7 @@ abstract final class RustHttpEngine {
     }
   }
 
-  /// Classifies playback errors using the Rust player policy engine.
+  /// Classifies playback errors using the Go player policy engine.
   /// Returns null when the native engine is unavailable.
   static Map<String, Object?>? processPlayerErrorPolicy({
     required String event,
@@ -678,7 +678,7 @@ abstract final class RustHttpEngine {
     }
   }
 
-  /// Resets Rust's heartbeat checkpoint after a seek or media change.
+  /// Resets Go's heartbeat checkpoint after a seek or media change.
   static bool resetPlayerHeartbeat(int progress) {
     try {
       final library = _library ??= _openLibrary();
@@ -709,7 +709,7 @@ abstract final class RustHttpEngine {
     }
   }
 
-  /// Applies Rust player instance acquire/release lifecycle policy.
+  /// Applies Go player instance acquire/release lifecycle policy.
   static Map<String, Object?>? processPlayerLifecycle({
     required String event,
     bool forceClose = false,
@@ -781,7 +781,7 @@ abstract final class RustHttpEngine {
     }
   }
 
-  /// Builds a playback URI and HLS routing hint in the Rust player core.
+  /// Builds a playback URI and HLS routing hint in the Go player core.
   ///
   /// Returns null when the native engine is unavailable or rejects the input.
   static Map<String, Object?>? processPlayerMedia({
@@ -1002,7 +1002,7 @@ abstract final class RustHttpEngine {
 
   static DynamicLibrary _openLibrary() {
     if (Platform.isIOS || Platform.isMacOS) {
-      // Apple targets can statically link the Rust library into the app binary.
+      // Apple targets can statically link the Go library into the app binary.
       return DynamicLibrary.process();
     }
     if (Platform.isAndroid) {
@@ -1024,13 +1024,13 @@ abstract final class RustHttpEngine {
       }
       return DynamicLibrary.open('piliplus_http_engine.dll');
     }
-    throw UnsupportedError('Rust HTTP engine is unsupported on this platform');
+    throw UnsupportedError('Go HTTP engine is unsupported on this platform');
   }
 }
 
 /// Owns a file handle opened by Rust and releases it on [close].
-class RustFileWriter {
-  RustFileWriter._(this._handle, this._write, this._close);
+class GoFileWriter {
+  GoFileWriter._(this._handle, this._write, this._close);
 
   Pointer<Void> _handle;
   final _FileWriterWriteDart _write;
@@ -1055,3 +1055,13 @@ class RustFileWriter {
     return _close(handle) == 0;
   }
 }
+
+/// Backwards-compatible names retained while downstream imports migrate.
+@Deprecated('Use GoHttpEngine')
+typedef RustHttpEngine = GoHttpEngine;
+@Deprecated('Use GoHttpResponse')
+typedef RustHttpResponse = GoHttpResponse;
+@Deprecated('Use GoVideoUrlResponse')
+typedef RustVideoUrlResponse = GoVideoUrlResponse;
+@Deprecated('Use GoFileWriter')
+typedef RustFileWriter = GoFileWriter;
