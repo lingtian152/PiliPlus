@@ -10,12 +10,12 @@
 import 'rust_http_engine.dart' as legacy;
 
 export 'rust_http_engine.dart'
-    show RustHttpResponse, RustVideoUrlResponse, RustFileWriter;
+    show GoHttpResponse, GoVideoUrlResponse, GoFileWriter;
 
 /// Go-backed native HTTP and playback engine.
-typedef GoHttpEngine = legacy.RustHttpEngine;
+typedef GoHttpEngine = legacy.GoHttpEngine;
 
 /// Go-backed file writer handle.
-typedef GoFileWriter = legacy.RustFileWriter;
-typedef GoVideoUrlResponse = legacy.RustVideoUrlResponse;
-typedef GoHttpResponse = legacy.RustHttpResponse;
+typedef GoFileWriter = legacy.GoFileWriter;
+typedef GoVideoUrlResponse = legacy.GoVideoUrlResponse;
+typedef GoHttpResponse = legacy.GoHttpResponse;
