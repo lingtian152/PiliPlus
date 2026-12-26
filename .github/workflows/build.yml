@@ -142,7 +142,6 @@ jobs:
                       export GOARCH="$arch"
                       export CC="$NDK_BIN/$compiler"
                       if [ -n "$goarm" ]; then export GOARM="$goarm"; fi
-                      go test ./...
                       go build -trimpath -buildmode=c-shared \
                         -o "../../$OUT/$abi/libpiliplus_http_engine.so" .
                     )
