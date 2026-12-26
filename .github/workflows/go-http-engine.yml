@@ -10,6 +10,7 @@ on:
     paths:
       - "go/http_engine/**"
       - ".github/workflows/go-http-engine.yml"
+  workflow_dispatch:
 
 jobs:
   test:
@@ -23,6 +24,9 @@ jobs:
       - name: Run Go tests
         working-directory: go/http_engine
         run: go test ./...
+      - name: Run Go vet
+        working-directory: go/http_engine
+        run: go vet ./...
       - name: Build Linux C shared library
         working-directory: go/http_engine
         run: go build -buildmode=c-shared -o libpiliplus_http_engine.so .
