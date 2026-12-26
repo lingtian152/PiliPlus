@@ -120,18 +120,24 @@ jobs:
           go-version: "1.22.x"
           cache-dependency-path: go/http_engine/go.mod
       - name: Test and build Windows C shared library
-        shell: msys2 {0}
+        shell: pwsh
         run: |
-          set -euo pipefail
-          export PATH="$(cygpath -u "$GOROOT")/bin:$PATH"
-          export CC=gcc
+          $ErrorActionPreference = "Stop"
           go version
-          gcc --version
-          cd go/http_engine
-          go test ./...
-          go vet ./...
-          go build -buildmode=c-shared -o piliplus_http_engine.dll .
-          test -s piliplus_http_engine.dll
+          $gcc = Get-Command gcc -ErrorAction Stop
+          & $gcc.Source --version
+          $env:CC = $gcc.Source
+          Push-Location go/http_engine
+          try {
+            go test ./...
+            go vet ./...
+            go build -buildmode=c-shared -o piliplus_http_engine.dll .
+            if (!(Test-Path piliplus_http_engine.dll) -or (Get-Item piliplus_http_engine.dll).Length -eq 0) {
+              throw "Windows Go C shared library was not produced"
+            }
+          } finally {
+            Pop-Location
+          }
 
   android-c-shared:
     runs-on: ubuntu-latest
