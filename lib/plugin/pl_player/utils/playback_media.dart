@@ -1,10 +1,10 @@
 import 'dart:convert' show utf8;
 
-import 'package:PiliPlus/http/rust_http_engine.dart';
+import 'package:PiliPlus/http/go_http_engine.dart';
 
 /// Builds the URI handed to media_kit for a video/audio pair.
 ///
-/// URI construction is delegated to the Rust player core when available.
+/// URI construction is delegated to the Go player core when available.
 /// The Dart implementation remains as a compatibility fallback.
 abstract final class PlaybackMedia {
   /// Whether [url] points at an HLS playlist.
@@ -50,15 +50,15 @@ abstract final class PlaybackMedia {
   }) {
     video = _normalizeMediaUrl(video);
     audio = audio == null ? null : _normalizeMediaUrl(audio);
-    final rustResult = RustHttpEngine.processPlayerMedia(
+    final goResult = GoHttpEngine.processPlayerMedia(
       video: video,
       audio: audio,
       onlyPlayAudio: onlyPlayAudio,
     );
-    final rustUri = rustResult?['uri'];
-    if (rustUri is String) return rustUri;
+    final goUri = goResult?['uri'];
+    if (goUri is String) return goUri;
 
-    // Keep playback working on platforms where the Rust cdylib is absent.
+    // Keep playback working on platforms where the Go shared library is absent.
     if (audio == null || audio.isEmpty) return video;
     if (onlyPlayAudio) return audio;
 

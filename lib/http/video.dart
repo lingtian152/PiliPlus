@@ -9,7 +9,7 @@ import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
-import 'package:PiliPlus/http/rust_http_engine.dart';
+import 'package:PiliPlus/http/go_http_engine.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
@@ -282,8 +282,8 @@ abstract final class VideoHttp {
     try {
       final apiPath = fallback ? videoType.fallbackApi : videoType.api;
       final apiUrl = Uri.parse(HttpString.apiBaseUrl).resolve(apiPath);
-      RustVideoUrlResponse? rustResponse;
-      if (RustHttpEngine.isAvailable &&
+      GoVideoUrlResponse? goResponse;
+      if (GoHttpEngine.isAvailable &&
           !Pref.enableSystemProxy &&
           !Pref.badCertificateCallback) {
         try {
@@ -311,7 +311,7 @@ abstract final class VideoHttp {
             'referer': HttpString.baseUrl,
             HttpHeaders.cookieHeader: AccountManager.getCookies(cookies),
           };
-          final response = await RustHttpEngine.videoUrl(
+          final response = await GoHttpEngine.videoUrl(
             url: apiUrl.toString(),
             params: params,
             mixinKey: await WbiSign.getWbiKeys(),
@@ -323,7 +323,7 @@ abstract final class VideoHttp {
             retryDelay: Duration(milliseconds: Pref.retryDelay),
           );
           if (response.statusCode >= 200 && response.statusCode < 300) {
-            rustResponse = response;
+            goResponse = response;
             if (response.setCookies.isNotEmpty) {
               await account.cookieJar.saveFromResponse(
                 Uri.parse(response.url),
@@ -333,14 +333,14 @@ abstract final class VideoHttp {
             }
           }
         } on Object {
-          // The Dio path below is the compatibility fallback. Rust transport,
+          // The Dio path below is the compatibility fallback. Go transport,
           // signing and parsing failures must not break playback.
-          rustResponse = null;
+          goResponse = null;
         }
       }
 
       final Map<String, dynamic> responseData;
-      if (rustResponse case final response?) {
+      if (goResponse case final response?) {
         responseData = response.data;
       } else {
         final res = await Request().get(

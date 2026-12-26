@@ -8,7 +8,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
-import 'package:PiliPlus/http/rust_http_engine.dart';
+import 'package:PiliPlus/http/go_http_engine.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/plugin/pl_player/mixins/audio_effect_mixin.dart';
@@ -721,7 +721,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   static PlPlayerController getInstance({bool isLive = false}) {
     // 如果实例尚未创建，则创建一个新实例
     final instance = (_instance ??= PlPlayerController._())..isLive = isLive;
-    final lifecycle = RustHttpEngine.processPlayerLifecycle(
+    final lifecycle = GoHttpEngine.processPlayerLifecycle(
       event: 'acquire',
     );
     instance._playerCount =
@@ -774,7 +774,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       _processing = true;
       _retryTimer?.cancel();
       _retryTimer = null;
-      RustHttpEngine.resetPlayerHeartbeat(0);
+      GoHttpEngine.resetPlayerHeartbeat(0);
       this.isLive = isLive;
       _videoType = videoType ?? VideoType.ugc;
       this.width = width;
@@ -1081,7 +1081,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   }) {
     var video = request.dataSource.videoSource;
     var audio = request.dataSource.audioSource;
-    final rustPlan = RustHttpEngine.planPlayerMedia(
+    final goPlan = GoHttpEngine.planPlayerMedia(
       video: video,
       audio: audio,
       onlyPlayAudio: request.onlyPlayAudio,
@@ -1089,7 +1089,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       isLive: request.isLive,
       headers: _mediaHeaders,
     );
-    final plannedUri = rustPlan?['uri'];
+    final plannedUri = goPlan?['uri'];
     if (plannedUri is String) {
       return Media(
         plannedUri,
@@ -1098,26 +1098,26 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       );
     }
 
-    // Compatibility path for older native libraries without the Rust planner.
+    // Compatibility path for older native libraries without the Go planner.
     if (useProxy && !request.isLive && !PlaybackMedia.isHls(video)) {
       final hasAudio = audio != null && audio.isNotEmpty;
       if (!request.onlyPlayAudio || !hasAudio) {
-        final proxiedVideo = RustHttpEngine.proxyUrl(
+        final proxiedVideo = GoHttpEngine.proxyUrl(
           video,
           headers: _mediaHeaders,
         );
         if (proxiedVideo == null) {
-          throw StateError('Rust streaming proxy is unavailable');
+          throw StateError('Go streaming proxy is unavailable');
         }
         video = proxiedVideo;
       }
       if (hasAudio) {
-        final proxiedAudio = RustHttpEngine.proxyUrl(
+        final proxiedAudio = GoHttpEngine.proxyUrl(
           audio,
           headers: _mediaHeaders,
         );
         if (proxiedAudio == null) {
-          throw StateError('Rust streaming proxy is unavailable');
+          throw StateError('Go streaming proxy is unavailable');
         }
         audio = proxiedAudio;
       }
@@ -1136,7 +1136,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
   Map<String, Object?>? _playerErrorPolicy(String event) {
     final request = _playbackRequest;
-    return RustHttpEngine.processPlayerErrorPolicy(
+    return GoHttpEngine.processPlayerErrorPolicy(
       event: event,
       isLive: request?.isLive ?? isLive,
       isNetwork: request?.dataSource is NetworkSource,
@@ -1152,13 +1152,13 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     final policy = _playerErrorPolicy(event);
     if (policy != null) return policy['retry_with_proxy'] == true;
 
-    // Compatibility fallback for platforms without the Rust cdylib.
+    // Compatibility fallback for platforms without the Go shared library.
     if (_proxyFallback || _proxyFallbackPending) return false;
     final request = _playbackRequest;
     if (request == null || request.isLive) return false;
     if (request.dataSource is! NetworkSource) return false;
     if (PlaybackMedia.isHls(request.dataSource.videoSource)) return false;
-    if (!RustHttpEngine.isAvailable) return false;
+    if (!GoHttpEngine.isAvailable) return false;
     return event.startsWith('Failed to open https://') ||
         event.startsWith('Can not open external file https://') ||
         event.startsWith('tcp: ffurl_read returned ');
@@ -1357,10 +1357,10 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     _updatePlaybackState(debugLabel: 'onVideoPaused');
   }
 
-  /// Keeps lifecycle transition decisions in the Rust player core.
+  /// Keeps lifecycle transition decisions in the Go player core.
   /// The Dart fallback preserves behavior when the native library is absent.
   void _transitionPlayerStatus(String event) {
-    final next = RustHttpEngine.processPlayerState(
+    final next = GoHttpEngine.processPlayerState(
       event: event,
     );
     playerStatus = switch (next) {
@@ -1448,7 +1448,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       /// position
       stream.position.listen((Duration position) {
         if (!isCurrent()) return;
-        final policy = RustHttpEngine.processPlayerProgress(
+        final policy = GoHttpEngine.processPlayerProgress(
           previousSeconds: this.position.value,
           positionMilliseconds: position.inMilliseconds,
           isPlaying: playerStatus.isPlaying,
@@ -1603,7 +1603,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     if (_playerCount == 0) return;
 
     _heartDuration = position.inSeconds;
-    RustHttpEngine.resetPlayerHeartbeat(_heartDuration);
+    GoHttpEngine.resetPlayerHeartbeat(_heartDuration);
 
     danmakuController?.clear();
     try {
@@ -2036,7 +2036,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       .completed => 'completed',
     };
     final nearEnd = (durationInMilliseconds - positionInMilliseconds) <= 1000;
-    final policy = RustHttpEngine.processPlayerHeartbeat(
+    final policy = GoHttpEngine.processPlayerHeartbeat(
       progress: progress,
       event: event,
       isLive: isLive,
@@ -2089,9 +2089,9 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     );
   }
 
-  /// Rust-owned end-of-item policy; the page still selects the next queue item.
+  /// Go-owned end-of-item policy; the page still selects the next queue item.
   String get queueCompletionAction =>
-      RustHttpEngine.processPlayerQueueCompletion(playRepeat.index) ??
+      GoHttpEngine.processPlayerQueueCompletion(playRepeat.index) ??
       switch (playRepeat) {
         .pause => 'pause',
         .singleCycle => 'replay',
@@ -2140,7 +2140,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     // 每次减1，最后销毁
     resetScreenRotation();
     cancelLongPressTimer();
-    final lifecycle = RustHttpEngine.processPlayerLifecycle(
+    final lifecycle = GoHttpEngine.processPlayerLifecycle(
       event: 'release',
       forceClose: _isCloseAll,
     );
