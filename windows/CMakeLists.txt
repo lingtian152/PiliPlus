@@ -92,7 +92,7 @@ endif()
 # Bundle the Go HTTP engine built by the Windows release workflow.
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../go/http_engine/piliplus_http_engine.dll"
   DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
-  COMPONENT Runtime)
+  COMPONENT Runtime OPTIONAL)
 
 # Copy the native assets provided by the build.dart from all packages.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/windows/")
