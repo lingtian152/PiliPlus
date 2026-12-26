@@ -112,8 +112,8 @@ jobs:
       - name: Install MinGW-w64
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
-          install: mingw-w64-x86_64-gcc
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc
           update: true
       - uses: actions/setup-go@v5
         with:
@@ -123,7 +123,10 @@ jobs:
         shell: msys2 {0}
         run: |
           set -euo pipefail
+          export PATH="$(cygpath -u "$GOROOT")/bin:$PATH"
           export CC=gcc
+          go version
+          gcc --version
           cd go/http_engine
           go test ./...
           go vet ./...
