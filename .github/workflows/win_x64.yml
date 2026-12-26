@@ -25,15 +25,28 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
+      - name: Install MinGW-w64
+        uses: msys2/setup-msys2@v2
         with:
-          workspaces: rust/http_engine
-      - name: Build Rust engine
-        working-directory: rust/http_engine
-        run: cargo build --locked --release
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc
+          update: true
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.x"
+          cache-dependency-path: go/http_engine/go.mod
+
+      - name: Test and build Go HTTP engine
+        shell: pwsh
+        run: |
+          $env:CC = "C:\msys64\mingw64\bin\gcc.exe"
+          Push-Location go/http_engine
+          go test ./...
+          go vet ./...
+          go build -buildmode=c-shared -o piliplus_http_engine.dll .
+          Pop-Location
 
       - name: Setup flutter
         uses: subosito/flutter-action@v2
@@ -64,12 +77,12 @@ jobs:
         run: |
           fastforge package --platform windows --targets exe --flutter-build-args="dart-define-from-file=pili_release.json,no-pub" --skip-clean
 
-      - name: Verify bundled Rust engine
+      - name: Verify bundled Go engine
         shell: pwsh
         run: |
           $engine = "build/windows/x64/runner/Release/piliplus_http_engine.dll"
           if (!(Test-Path -LiteralPath $engine)) {
-            throw "Rust engine was not bundled: $engine"
+            throw "Go engine was not bundled: $engine"
           }
 
       - name: Prepare Upload
