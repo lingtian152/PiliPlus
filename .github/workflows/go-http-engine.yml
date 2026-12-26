@@ -149,27 +149,89 @@ jobs:
         run: |
           set -euo pipefail
           NDK_BIN="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          mkdir -p /tmp/go-android-libs
+          OUT="android/app/src/main/jniLibs"
+          mkdir -p "$OUT"
           build_abi() {
             local abi="$1"
             local arch="$2"
             local compiler="$3"
             local goarm="${4:-}"
-            mkdir -p "/tmp/go-android-libs/$abi"
+            mkdir -p "$OUT/$abi"
             (
               cd go/http_engine
               export CGO_ENABLED=1 GOOS=android GOARCH="$arch"
               export CC="$NDK_BIN/$compiler"
               if [ -n "$goarm" ]; then export GOARM="$goarm"; fi
-              go build -trimpath -buildmode=c-shared -o "/tmp/go-android-libs/$abi/libpiliplus_http_engine.so" .
+              go build -trimpath -buildmode=c-shared -o "../../$OUT/$abi/libpiliplus_http_engine.so" .
             )
           }
           build_abi arm64-v8a arm64 aarch64-linux-android21-clang
           build_abi armeabi-v7a arm armv7a-linux-androideabi21-clang 7
           build_abi x86_64 amd64 x86_64-linux-android21-clang
           for ABI in arm64-v8a armeabi-v7a x86_64; do
-            LIB="/tmp/go-android-libs/$ABI/libpiliplus_http_engine.so"
+            LIB="$OUT/$ABI/libpiliplus_http_engine.so"
             test -s "$LIB"
             "$NDK_BIN/llvm-nm" -D --defined-only "$LIB" | grep -q 'pili_http_engine_init'
             echo "Verified Go Android shared library: $ABI"
+          done
+      - name: Upload Android Go libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: go-android-jni-libs
+          path: android/app/src/main/jniLibs
+          if-no-files-found: error
+          retention-days: 1
+
+  android-apk:
+    needs: android-c-shared
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANDROID_NDK_VERSION: 28.2.13676358
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: go-android-jni-libs
+          path: android/app/src/main/jniLibs
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools ndk;28.2.13676358"
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle*
+            android/**/gradle-wrapper.properties
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+      - name: Apply Android patch
+        shell: pwsh
+        run: lib/scripts/patch.ps1 android
+      - name: Flutter pub get
+        run: flutter pub get
+      - name: Set Android build version
+        shell: pwsh
+        run: lib/scripts/build.ps1 android
+      - name: Build Android debug APK
+        run: flutter build apk --debug --target-platform android-arm,android-arm64,android-x64 --no-pub
+      - name: Verify Go libraries are packaged
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-debug.apk"
+          test -s "$APK"
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            ENTRY="lib/$ABI/libpiliplus_http_engine.so"
+            unzip -l "$APK" | grep -Fq "$ENTRY" || {
+              echo "Missing Go library in APK: $ENTRY"
+              exit 1
+            }
+            echo "Verified $ENTRY"
           done
