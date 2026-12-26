@@ -91,3 +91,31 @@ jobs:
               exit 1
             }
           done
+
+  windows-c-shared:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc
+          update: true
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.x"
+          cache-dependency-path: go/http_engine/go.mod
+      - name: Test and build Windows C shared library
+        shell: pwsh
+        run: |
+          $env:CC = "C:\msys64\mingw64\bin\gcc.exe"
+          Push-Location go/http_engine
+          go test ./...
+          go vet ./...
+          go build -buildmode=c-shared -o piliplus_http_engine.dll .
+          if (!(Test-Path -LiteralPath piliplus_http_engine.dll)) {
+            throw "Go C shared library was not created"
+          }
+          Pop-Location
