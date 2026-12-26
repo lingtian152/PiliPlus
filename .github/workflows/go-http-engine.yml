@@ -135,6 +135,24 @@ jobs:
             if (!(Test-Path piliplus_http_engine.dll) -or (Get-Item piliplus_http_engine.dll).Length -eq 0) {
               throw "Windows Go C shared library was not produced"
             }
+            $exports = (& objdump -p piliplus_http_engine.dll | Out-String)
+            $symbols = @(
+              "pili_http_engine_init", "pili_http_string_free", "pili_http_request",
+              "pili_http_video_url", "pili_http_request_binary", "pili_http_bytes_free",
+              "pili_http_proxy_start", "pili_http_proxy_stop", "pili_player_media_plan",
+              "pili_cache_measure", "pili_cache_clear", "pili_file_writer_open",
+              "pili_file_writer_write", "pili_file_writer_close", "pili_player_state_process",
+              "pili_player_progress_process", "pili_player_heartbeat_policy",
+              "pili_player_heartbeat_reset", "pili_player_lifecycle_process",
+              "pili_player_queue_completion", "pili_player_error_policy",
+              "pili_audio_effect_process", "pili_player_media_process",
+              "pili_player_buffer_options", "pili_danmaku_select_track"
+            )
+            foreach ($symbol in $symbols) {
+              if ($exports -notmatch [regex]::Escape($symbol)) {
+                throw "Missing Go C ABI export: $symbol"
+              }
+            }
           } finally {
             Pop-Location
           }
