@@ -9,6 +9,8 @@ on:
       - "windows/CMakeLists.txt"
       - ".github/workflows/linux_x64.yml"
       - ".github/workflows/win_x64.yml"
+      - ".github/workflows/build.yml"
+      - "android/**"
   push:
     branches: [main]
     paths:
@@ -18,6 +20,8 @@ on:
       - "windows/CMakeLists.txt"
       - ".github/workflows/linux_x64.yml"
       - ".github/workflows/win_x64.yml"
+      - ".github/workflows/build.yml"
+      - "android/**"
   workflow_dispatch:
 
 jobs:
@@ -145,6 +149,7 @@ jobs:
             local arch="$2"
             local compiler="$3"
             local goarm="${4:-}"
+            mkdir -p "/tmp/go-android-libs/$abi"
             (
               cd go/http_engine
               export CGO_ENABLED=1 GOOS=android GOARCH="$arch"
