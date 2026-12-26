@@ -16,3 +16,81 @@ func TestManagedLifecycleAndState(t *testing.T){
  v,e=ManagedLifecycleJSON(`{"event":"release"}`);if e!=nil{t.Fatal(e)};if v.(map[string]any)["should_dispose"]!=true{t.Fatalf("lifecycle %#v",v)}
 }
 func TestManagedHeartbeatReset(t *testing.T){v,e:=ResetManagedHeartbeatJSON(`{"progress":15}`);if e!=nil{t.Fatal(e)};if v.(map[string]any)["progress"]!=int64(15){t.Fatalf("reset %#v",v)}}
+
+// Managed player manager integration tests cover the shared state that used to
+// live behind Rust's PLAYER_MANAGER mutex.
+func TestManagedPlayerManagerLifecycleAndState(t *testing.T) {
+	// Acquire two references and transition the shared state to playing.
+	for i := 0; i < 2; i++ {
+		got, err := ManagedLifecycleJSON(`{"event":"acquire"}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.(map[string]any)["should_dispose"] != false {
+			t.Fatalf("acquire unexpectedly disposed manager: %#v", got)
+		}
+	}
+	state, err := ManagedStateJSON(`{"event":"play"}`)
+	if err != nil || state.(map[string]any)["status"] != "playing" {
+		t.Fatalf("managed play transition = %#v, %v", state, err)
+	}
+
+	// First release retains the shared player and its state.
+	first, err := ManagedLifecycleJSON(`{"event":"release"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := first.(map[string]any); got["player_count"] != uint32(1) || got["should_dispose"] != false {
+		t.Fatalf("first release = %#v", got)
+	}
+	toggle, err := ManagedStateJSON(`{"event":"toggle"}`)
+	if err != nil || toggle.(map[string]any)["status"] != "paused" {
+		t.Fatalf("shared state after toggle = %#v, %v", toggle, err)
+	}
+
+	// Last release resets status and heartbeat checkpoint for the next player.
+	last, err := ManagedLifecycleJSON(`{"event":"release"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := last.(map[string]any); got["player_count"] != uint32(0) || got["should_dispose"] != true {
+		t.Fatalf("last release = %#v", got)
+	}
+	next, err := ManagedStateJSON(`{"event":"toggle"}`)
+	if err != nil || next.(map[string]any)["status"] != "playing" {
+		t.Fatalf("new player did not start from paused state: %#v, %v", next, err)
+	}
+}
+
+func TestManagedHeartbeatCheckpointIsSharedAndResetOnRelease(t *testing.T) {
+	// Leave a single manager reference so the release below exercises final cleanup.
+	if _, err := ManagedLifecycleJSON(`{"event":"acquire"}`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ManagedHeartbeatJSON(`{"progress":10,"event":"playing","enabled":true}`); err != nil {
+		t.Fatal(err)
+	}
+	result, err := ManagedHeartbeatJSON(`{"progress":14,"event":"playing","enabled":true}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := result.(map[string]any); got["should_send"] != false {
+		t.Fatalf("heartbeat checkpoint was not retained: %#v", got)
+	}
+	if _, err := ManagedLifecycleJSON(`{"event":"release"}`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ManagedLifecycleJSON(`{"event":"acquire"}`); err != nil {
+		t.Fatal(err)
+	}
+	result, err = ManagedHeartbeatJSON(`{"progress":1,"event":"playing","enabled":true}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := result.(map[string]any); got["should_send"] != false || got["next_progress"] != int64(0) {
+		t.Fatalf("heartbeat checkpoint was not reset after final release: %#v", got)
+	}
+	if _, err := ManagedLifecycleJSON(`{"event":"release"}`); err != nil {
+		t.Fatal(err)
+	}
+}
