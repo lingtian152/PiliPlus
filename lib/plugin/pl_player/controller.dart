@@ -1081,7 +1081,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   }) {
     var video = request.dataSource.videoSource;
     var audio = request.dataSource.audioSource;
-    final rustPlan = GoHttpEngine.planPlayerMedia(
+    final goPlan = GoHttpEngine.planPlayerMedia(
       video: video,
       audio: audio,
       onlyPlayAudio: request.onlyPlayAudio,
@@ -1089,7 +1089,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       isLive: request.isLive,
       headers: _mediaHeaders,
     );
-    final plannedUri = rustPlan?['uri'];
+    final plannedUri = goPlan?['uri'];
     if (plannedUri is String) {
       return Media(
         plannedUri,
@@ -1098,7 +1098,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       );
     }
 
-    // Compatibility path for older native libraries without the Rust planner.
+    // Compatibility path for older native libraries without the Go planner.
     if (useProxy && !request.isLive && !PlaybackMedia.isHls(video)) {
       final hasAudio = audio != null && audio.isNotEmpty;
       if (!request.onlyPlayAudio || !hasAudio) {
@@ -1107,7 +1107,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           headers: _mediaHeaders,
         );
         if (proxiedVideo == null) {
-          throw StateError('Rust streaming proxy is unavailable');
+          throw StateError('Go streaming proxy is unavailable');
         }
         video = proxiedVideo;
       }
@@ -1117,7 +1117,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
           headers: _mediaHeaders,
         );
         if (proxiedAudio == null) {
-          throw StateError('Rust streaming proxy is unavailable');
+          throw StateError('Go streaming proxy is unavailable');
         }
         audio = proxiedAudio;
       }
@@ -2089,7 +2089,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     );
   }
 
-  /// Rust-owned end-of-item policy; the page still selects the next queue item.
+  /// Go-owned end-of-item policy; the page still selects the next queue item.
   String get queueCompletionAction =>
       GoHttpEngine.processPlayerQueueCompletion(playRepeat.index) ??
       switch (playRepeat) {
