@@ -740,6 +740,12 @@ class PlPlayerController
       return;
     }
 
+    if (state == .detached && !continuePlayInBackground.value) {
+      isInBackground.value = true;
+      unawaited(_shutdownAfterDetach());
+      return;
+    }
+
     if (isInBackground.value == enteringBackground) return;
     isInBackground.value = enteringBackground;
 
@@ -761,7 +767,7 @@ class PlPlayerController
 
       if (!continuePlayInBackground.value) {
         _pausedByLifecycle = true;
-        pause();
+        unawaited(pause());
       } else if (!onlyPlayAudio.value) {
         // mpv's vid=no disables video decoding while preserving the audio
         // stream and current playback position.
@@ -771,9 +777,6 @@ class PlPlayerController
           // Keep audio playback working on backends without runtime track
           // switching support.
         }
-      }
-      if (state == .detached && !continuePlayInBackground.value) {
-        unawaited(_shutdownAfterDetach());
       }
       return;
     }
