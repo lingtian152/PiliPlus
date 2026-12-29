@@ -124,49 +124,41 @@ abstract final class VideoUtils {
     CDNService.akamai,
   ];
 
-  static CDNService? _autoService;
-  static DateTime? _autoServiceAt;
-  static const _autoServiceTtl = Duration(minutes: 10);
-
-  /// Invalidates the automatic CDN choice after a network transition.
-  static void resetCdnSelection() {
-    _autoService = null;
-    _autoServiceAt = null;
-  }
-
   /// Picks the fastest CDN for [urls] when [CDNService.auto] is selected.
   ///
-  /// Falls back to the API URL when probing fails. The chosen service is
-  /// cached for a short time so playback only pays the probe cost once.
+  /// Probes candidates on each call so network changes and URL failures are
+  /// reflected immediately.
   static Future<String> getOptimizedCdnUrl(
     Iterable<String> urls, {
     CDNService? defaultCDNService,
     bool isAudio = false,
-    bool forceRefresh = false,
+    Set<String> excludedHosts = const {},
   }) async {
     final service = defaultCDNService ?? cdnService;
     final urlList = urls.toList();
     if (urlList.isEmpty) return '';
+
+    bool isExcluded(String url) =>
+        excludedHosts.contains(Uri.tryParse(url)?.host);
+
     if (service != CDNService.auto ||
         Pref.enableSystemProxy ||
         Pref.badCertificateCallback) {
-      return getCdnUrl(
+      final selected = getCdnUrl(
         urlList,
         defaultCDNService: service,
         isAudio: isAudio,
       );
-    }
-
-    final cached = _autoService;
-    if (!forceRefresh &&
-        cached != null &&
-        _autoServiceAt != null &&
-        DateTime.now().difference(_autoServiceAt!) < _autoServiceTtl) {
-      return getCdnUrl(
-        urlList,
-        defaultCDNService: cached,
-        isAudio: isAudio,
-      );
+      if (!isExcluded(selected)) return selected;
+      for (final url in urlList) {
+        final candidate = getCdnUrl(
+          [url],
+          defaultCDNService: service,
+          isAudio: isAudio,
+        );
+        if (candidate.isNotEmpty && !isExcluded(candidate)) return candidate;
+      }
+      return '';
     }
 
     final candidates = <CDNService, String>{};
@@ -176,12 +168,14 @@ abstract final class VideoUtils {
         defaultCDNService: candidate,
         isAudio: isAudio,
       );
-      if (url.isNotEmpty && !candidates.containsValue(url)) {
+      if (url.isNotEmpty &&
+          !isExcluded(url) &&
+          !candidates.containsValue(url)) {
         candidates[candidate] = url;
       }
     }
 
-    if (candidates.isEmpty) return urlList.first;
+    if (candidates.isEmpty) return '';
     if (candidates.length == 1) return candidates.values.first;
 
     final results = await Future.wait(
@@ -201,15 +195,12 @@ abstract final class VideoUtils {
     }
 
     if (fastest != null) {
-      _autoService = fastest;
-      _autoServiceAt = DateTime.now();
       return candidates[fastest]!;
     }
 
-    // Keep the API-provided primary URL when every probe fails. The
-    // backup selector can itself rewrite the first URL and is not a safe
-    // fallback when all candidate hosts are unreachable.
-    return urlList.first;
+    // Preserve the API primary URL in normal selection. During hot reload,
+    // use an available alternate candidate and never reuse the failed host.
+    return excludedHosts.isEmpty ? urlList.first : candidates.values.first;
   }
 
   /// Measures a CDN using a small uncached range request.

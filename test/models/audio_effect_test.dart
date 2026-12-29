@@ -1,4 +1,4 @@
-import 'package:PiliPlus/models/common/audio_effect.dart';
+import 'package:PiliPlus/audio_effect/config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

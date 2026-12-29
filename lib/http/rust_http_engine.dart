@@ -30,8 +30,6 @@ typedef _ProxyStopNative = Void Function();
 typedef _ProxyStopDart = void Function();
 typedef _DanmakuSelectNative = Int32 Function(Pointer<Utf8>);
 typedef _DanmakuSelectDart = int Function(Pointer<Utf8>);
-typedef _AudioEffectNative = Pointer<Utf8> Function(Pointer<Utf8>);
-typedef _AudioEffectDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _PlayerMediaNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _PlayerMediaDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _PlayerStateNative = Pointer<Utf8> Function(Pointer<Utf8>);
@@ -115,7 +113,6 @@ abstract final class RustHttpEngine {
   static _ProxyStartDart? _proxyStart;
   static _ProxyStopDart? _proxyStop;
   static _DanmakuSelectDart? _danmakuSelect;
-  static _AudioEffectDart? _audioEffectProcess;
   static _PlayerMediaDart? _playerMediaProcess;
   static _PlayerMediaDart? _playerMediaPlan;
   static _PlayerMediaDart? _playerBufferOptions;
@@ -909,43 +906,6 @@ abstract final class RustHttpEngine {
             return null;
           }
           return decoded.map((key, value) => MapEntry(key, value.toString()));
-        } finally {
-          free(output);
-        }
-      } finally {
-        calloc.free(input);
-      }
-    } on Object {
-      return null;
-    }
-  }
-
-  static Map<String, Object?>? processAudioEffects({
-    required List<double> gains,
-    required double volume,
-  }) {
-    try {
-      final library = _library ??= _openLibrary();
-      final process = _audioEffectProcess ??= library
-          .lookupFunction<_AudioEffectNative, _AudioEffectDart>(
-            'pili_audio_effect_process',
-          );
-      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
-        'pili_http_string_free',
-      );
-      final input = jsonEncode({
-        'gains': gains,
-        'volume': volume,
-      }).toNativeUtf8(allocator: calloc);
-      try {
-        final output = process(input);
-        if (output == nullptr) return null;
-        try {
-          final decoded = jsonDecode(output.toDartString());
-          if (decoded is! Map<String, dynamic> || decoded['error'] != null) {
-            return null;
-          }
-          return decoded;
         } finally {
           free(output);
         }

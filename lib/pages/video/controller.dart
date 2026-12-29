@@ -798,6 +798,7 @@ class VideoDetailController extends GetxController
       volume: volume,
       autoFullScreenFlag: autoFullScreenFlag,
       rotate: _rotate,
+      onHotReload: hotReloadVideo,
     );
 
     if (isClosed) return;
@@ -820,6 +821,30 @@ class VideoDetailController extends GetxController
   }
 
   bool isQuerying = false;
+  Future<void>? _queryInFlight;
+  final Map<int, Set<String>> _failedCdnHostsByCid = {};
+
+  /// Fetch a fresh signed URL and reopen the current network video in place.
+  Future<void> hotReloadVideo(String failedUrl) async {
+    if (isFileSource || isClosed) return;
+    final player = plPlayerController.videoPlayerController;
+    if (player == null) return;
+    final failedHost = Uri.tryParse(failedUrl)?.host;
+    if (failedHost == null || failedHost.isEmpty) return;
+    final failedHosts = _failedCdnHostsByCid.putIfAbsent(
+      cid.value,
+      () => <String>{},
+    )..add(failedHost);
+
+    defaultST = player.state.position;
+    final wasPlaying = player.state.playing;
+    await queryVideoUrl(
+      fromReset: true,
+      forcePlayerInit: true,
+      excludedCdnHosts: failedHosts,
+      autoplay: wasPlaying,
+    );
+  }
 
   final languages = Rxn<List<LanguageItem>>();
   final currLang = Rxn<String>();
@@ -863,23 +888,45 @@ class VideoDetailController extends GetxController
   Future<void> queryVideoUrl({
     bool fromReset = false,
     bool autoFullScreenFlag = false,
+    bool forcePlayerInit = false,
+    Set<String> excludedCdnHosts = const {},
+    bool? autoplay,
   }) async {
     if (isFileSource) {
       return initPlayerIfNeeded(autoFullScreenFlag);
     }
-    if (isQuerying) {
-      return;
+    while (isQuerying) {
+      if (!forcePlayerInit) return;
+      await _queryInFlight;
+      if (isClosed) return;
     }
     isQuerying = true;
+    final request = _queryVideoUrl(
+      fromReset,
+      autoFullScreenFlag,
+      forcePlayerInit,
+      excludedCdnHosts,
+      autoplay,
+    );
+    _queryInFlight = request;
     try {
-      await _queryVideoUrl(fromReset, autoFullScreenFlag);
+      await request;
     } finally {
-      isQuerying = false;
+      if (identical(_queryInFlight, request)) {
+        _queryInFlight = null;
+        isQuerying = false;
+      }
     }
   }
 
   @pragma('vm:prefer-inline')
-  Future<void> _queryVideoUrl(bool fromReset, bool autoFullScreenFlag) async {
+  Future<void> _queryVideoUrl(
+    bool fromReset,
+    bool autoFullScreenFlag,
+    bool forcePlayerInit,
+    Set<String> excludedCdnHosts,
+    bool? autoplay,
+  ) async {
     if (plPlayerController.enableSponsorBlock && isBlock && !fromReset) {
       querySponsorBlock(bvid: bvid, cid: cid.value);
     }
@@ -938,14 +985,20 @@ class VideoDetailController extends GetxController
             // TODO: refa
             final sb = StringBuffer('edl://!no_chapters;');
             for (var i in durl) {
-              final video = await VideoUtils.getOptimizedCdnUrl(i.playUrls);
+              final video = await VideoUtils.getOptimizedCdnUrl(
+                i.playUrls,
+                excludedHosts: excludedCdnHosts,
+              );
+              if (forcePlayerInit && video.isEmpty) return;
               sb.write('%${video.length}%$video,length=${i.length! / 1000};');
             }
             videoUrl = sb.toString();
           } else {
             videoUrl = await VideoUtils.getOptimizedCdnUrl(
               durl.single.playUrls,
+              excludedHosts: excludedCdnHosts,
             );
+            if (forcePlayerInit && videoUrl!.isEmpty) return;
           }
 
           audioUrl = '';
@@ -964,7 +1017,11 @@ class VideoDetailController extends GetxController
           _setVideoHeight();
           currentDecodeFormats = VideoDecodeFormatType.AVC;
           currentVideoQa.value = videoQuality;
-          await initPlayerIfNeeded(autoFullScreenFlag);
+          if (forcePlayerInit) {
+            await playerInit(autoplay: autoplay);
+          } else {
+            await initPlayerIfNeeded(autoFullScreenFlag);
+          }
           return;
         } else {
           SmartDialog.showToast('视频资源不存在');
@@ -1003,7 +1060,11 @@ class VideoDetailController extends GetxController
       currentDecodeFormats = targetDecode;
       currentVideoQa.value = VideoQuality.fromCode(targetQuality);
       _setVideoHeight();
-      videoUrl = await VideoUtils.getOptimizedCdnUrl(firstVideo.playUrls);
+      videoUrl = await VideoUtils.getOptimizedCdnUrl(
+        firstVideo.playUrls,
+        excludedHosts: excludedCdnHosts,
+      );
+      if (forcePlayerInit && videoUrl!.isEmpty) return;
 
       AudioItem? firstAudio;
       final audioList = dash.audio;
@@ -1015,12 +1076,17 @@ class VideoDetailController extends GetxController
         audioUrl = await VideoUtils.getOptimizedCdnUrl(
           firstAudio.playUrls,
           isAudio: true,
+          excludedHosts: excludedCdnHosts,
         );
         currentAudioQa = AudioQuality.fromCode(firstAudio.id);
       } else {
         audioUrl = '';
       }
-      await initPlayerIfNeeded(autoFullScreenFlag);
+      if (forcePlayerInit) {
+        await playerInit(autoplay: autoplay);
+      } else {
+        await initPlayerIfNeeded(autoFullScreenFlag);
+      }
     } else {
       _autoPlay.value = false;
       videoState.value = false;
