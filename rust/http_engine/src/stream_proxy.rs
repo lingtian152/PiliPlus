@@ -1,3 +1,7 @@
+//! 点播媒体本地 HTTP 代理。
+//! mpv 访问本地回环地址时，本模块再向 CDN 请求真实媒体，并转发响应流。
+//! 代理只处理 HTTP 请求转发；播放器何时启停代理由上层播放流程决定。
+
 use std::{
     collections::BTreeMap,
     net::{IpAddr, Ipv4Addr, SocketAddr},
@@ -21,7 +25,9 @@ use serde::{Deserialize, Serialize};
 use tokio::{net::TcpListener, task::JoinHandle};
 use uuid::Uuid;
 
+/// 全进程唯一的代理服务句柄。重复 start 会复用同一个端口和 token。
 static PROXY: Lazy<Mutex<Option<ProxyHandle>>> = Lazy::new(|| Mutex::new(None));
+/// 全进程共享的上游 HTTP 客户端，复用连接池，避免每个媒体请求都新建客户端。
 static CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(15))
@@ -54,6 +60,7 @@ struct ProxyState {
     token: String,
 }
 
+/// 正在运行的代理服务信息；`task` 用于 stop 时终止 axum 服务任务。
 struct ProxyHandle {
     port: u16,
     token: String,
@@ -72,6 +79,8 @@ struct StreamQuery {
     headers: Option<String>,
 }
 
+/// 启动本地代理。若代理已经运行，直接返回现有地址，不重复绑定端口。
+/// 返回的 token 是访问校验值，避免其他本地进程随意使用代理。
 pub async fn start() -> Result<ProxyEndpoint, String> {
     {
         let slot = PROXY.lock().map_err(|_| "proxy lock poisoned")?;
@@ -118,6 +127,7 @@ pub async fn start() -> Result<ProxyEndpoint, String> {
     Ok(ProxyEndpoint { port, token })
 }
 
+/// 停止代理并清除全局句柄。只应在确认不再有媒体流依赖代理时调用。
 pub fn stop() -> Result<(), String> {
     let mut slot = PROXY.lock().map_err(|_| "proxy lock poisoned")?;
     if let Some(proxy) = slot.take() {
@@ -126,6 +136,8 @@ pub fn stop() -> Result<(), String> {
     Ok(())
 }
 
+/// 处理 mpv 发来的单条流请求：校验 token 和目标 URL，过滤危险请求头，
+/// 保留 Range 等断点/分段请求头，再把 CDN 响应状态、头部和 body 流转发给 mpv。
 async fn stream_handler(
     Path(token): Path<String>,
     Query(query): Query<StreamQuery>,
@@ -258,6 +270,7 @@ async fn stream_handler(
         .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response())
 }
 
+/// 判断 IP 是否属于本机、内网或链路本地地址，防止代理被用来访问内网服务。
 fn is_private_ip(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(ip) => {
@@ -280,6 +293,7 @@ fn is_private_ip(ip: IpAddr) -> bool {
     }
 }
 
+/// 拒绝 localhost、.local 和私有 IP 主机名；与上面的 IP 检查一起用于防 SSRF。
 fn is_blocked_host(host: &str) -> bool {
     let host = host
         .trim_end_matches('.')
