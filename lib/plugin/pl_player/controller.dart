@@ -2288,15 +2288,41 @@ class PlPlayerController
       debugPrint('dispose player');
     }
     final player = _videoPlayerController;
+    final pendingSourceLoads = _sourceLoadQueue;
     _videoPlayerController = null;
     _videoController = null;
-    if (player != null) unawaited(player.dispose());
     _playbackRequest = null;
     _playbackRequestGeneration = -1;
     _sourceLoadQueue = Future<void>.value();
     _lifecycle = _PlayerControllerLifecycle.disposed;
     if (identical(_instance, this)) _instance = null;
     videoPlayerServiceHandler?.clear();
+
+    // Release the native player only after an in-flight open/replace operation
+    // has observed the invalidated lifecycle generation and settled.
+    if (player != null) {
+      unawaited(_disposePlayerAfterPendingLoads(player, pendingSourceLoads));
+    }
+    if (!continuePlayInBackground.value || player?.state.playing != true) {
+      final deactivate = audioSessionHandler?.setActive(false);
+      if (deactivate != null) unawaited(deactivate);
+    }
+  }
+
+  Future<void> _disposePlayerAfterPendingLoads(
+    Player player,
+    Future<void> pendingSourceLoads,
+  ) async {
+    try {
+      await pendingSourceLoads;
+    } catch (_) {
+      // A failed source open must not prevent native resource cleanup.
+    }
+    try {
+      await player.dispose();
+    } catch (error) {
+      if (kDebugMode) debugPrint('dispose player failed: $error');
+    }
   }
 
   static void updatePlayCount() {
