@@ -915,9 +915,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         else
           const SizedBox.expand(),
 
-        if (widget.danmuWidget case final danmaku?
-            when !_isInBackground || plPlayerController.isPipMode)
-          Positioned.fill(top: 4, child: danmaku),
+        if (widget.danmuWidget != null &&
+            (!_isInBackground || plPlayerController.isPipMode))
+          Positioned.fill(top: 4, child: widget.danmuWidget!),
 
         if (!isLive && (!_isInBackground || plPlayerController.isPipMode))
           Positioned.fill(
