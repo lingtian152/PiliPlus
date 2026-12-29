@@ -1,6 +1,7 @@
-use serde::Deserialize;
 //! 缓存目录工具：负责递归统计目录大小，以及清理目录下的内容。
 //! 实际缓存目录由 Dart 传入；这里不保存全局目录配置，也不决定何时清缓存。
+
+use serde::Deserialize;
 
 use std::{
     fs,
