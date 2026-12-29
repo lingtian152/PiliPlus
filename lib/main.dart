@@ -119,6 +119,12 @@ Future<void> main() async {
   // The Rust engine is optional. Initialize it eagerly when packaged, while
   // preserving the existing Dart/Dio fallback on unsupported platforms.
   final rustReady = RustHttpEngine.initialize();
+  if (rustReady) {
+    RustHttpEngine.startCacheJanitor(
+      tmpDirPath,
+      exclude: CacheManager.manager.cacheDir,
+    );
+  }
   if (kDebugMode) {
     debugPrint('Rust HTTP engine initialized: $rustReady');
   }
