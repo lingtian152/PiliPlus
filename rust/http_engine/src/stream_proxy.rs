@@ -266,7 +266,7 @@ async fn stream_handler(
     if let Some(target) = builder.headers_mut() {
         target.insert(header::CACHE_CONTROL, "no-store, no-cache, must-revalidate".parse().unwrap());
         target.insert(header::PRAGMA, "no-cache".parse().unwrap());
-        target.insert(header::EXPIRES, "0".parse().unwrap());
+        target.insert(header::EXPIRES, "Thu, 01 Jan 1970 00:00:00 GMT".parse().unwrap());
     }
 
     let body = if is_head || status == StatusCode::NOT_MODIFIED {
