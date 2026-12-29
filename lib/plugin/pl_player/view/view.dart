@@ -50,7 +50,6 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/ios/pip_helper.dart';
-import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -110,7 +109,7 @@ class PLVideoPlayer extends StatefulWidget {
 }
 
 class _PLVideoPlayerState extends State<PLVideoPlayer>
-    with WidgetsBindingObserver, TickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late AnimationController _animationController;
   late VideoController videoController;
   late final CommonIntroController introController = widget.introController!;
@@ -132,8 +131,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   GestureType? _gestureType;
   Offset? _initialFocalPoint;
 
-  bool _pauseDueToPauseUponEnteringBackgroundMode = false;
-  bool _isInBackground = false;
 
   StreamSubscription? _brightnessListener;
   Timer? _brightnessThrottleTimer;
@@ -258,8 +255,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   @override
   void initState() {
     super.initState();
-    addObserverMobile(this);
-
     _controlsListener = plPlayerController.showControls.listen(
       _onControlChanged,
     );
@@ -339,46 +334,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     );
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Keep video and danmaku rendering in the PiP window.
-    if ((Platform.isIOS && IOSPipHelper.isActive) ||
-        plPlayerController.isPipMode) {
-      if (_isInBackground) {
-        _isInBackground = false;
-        if (mounted) setState(() {});
-      }
-      return;
-    }
-
-    final enteringBackground = const <AppLifecycleState>[
-      .paused,
-      .detached,
-    ].contains(state);
-    if (_isInBackground != enteringBackground) {
-      _isInBackground = enteringBackground;
-      if (enteringBackground) {
-        unawaited(WakelockPlus.disable());
-      } else if (plPlayerController.playerStatus.isPlaying) {
-        unawaited(WakelockPlus.enable());
-      }
-      if (mounted) setState(() {});
-    }
-
-    if (!plPlayerController.continuePlayInBackground.value) {
-      if (enteringBackground) {
-        final player = plPlayerController.videoPlayerController;
-        if (player != null && player.state.playing) {
-          _pauseDueToPauseUponEnteringBackgroundMode = true;
-          plPlayerController.pause();
-        }
-      } else if (_pauseDueToPauseUponEnteringBackgroundMode) {
-        _pauseDueToPauseUponEnteringBackgroundMode = false;
-        plPlayerController.play();
-      }
-    }
-  }
-
   Future<void> setBrightness(double value) async {
     _brightnessValue.value = value;
     try {
@@ -404,7 +359,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
   @override
   void dispose() {
-    removeObserverMobile(this);
     _brightnessTimer?.cancel();
     _brightnessThrottleTimer?.cancel();
     _pendingBrightness = null;
@@ -910,28 +864,37 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       fit: StackFit.passthrough,
       key: _playerKey,
       children: <Widget>[
-        if (!_isInBackground || plPlayerController.isPipMode)
-          _videoWidget
-        else
-          const SizedBox.expand(),
+        Obx(
+          () => plPlayerController.isInBackground.value &&
+                  !plPlayerController.isPipMode
+              ? const SizedBox.expand()
+              : _videoWidget,
+        ),
 
-        if (widget.danmuWidget != null &&
-            (!_isInBackground || plPlayerController.isPipMode))
-          Positioned.fill(top: 4, child: widget.danmuWidget!),
+        if (widget.danmuWidget != null)
+          Obx(
+            () => plPlayerController.isInBackground.value &&
+                    !plPlayerController.isPipMode
+                ? const SizedBox.shrink()
+                : Positioned.fill(top: 4, child: widget.danmuWidget!),
+          ),
 
-        if (!isLive && (!_isInBackground || plPlayerController.isPipMode))
-          Positioned.fill(
-            child: IgnorePointer(
-              ignoring: !plPlayerController.enableDragSubtitle,
-              child: Obx(
-                () => SubtitleView(
-                  controller: videoController,
-                  configuration: plPlayerController.subtitleConfig.value,
-                  enableDragSubtitle: plPlayerController.enableDragSubtitle,
-                  onUpdatePadding: plPlayerController.onUpdatePadding,
-                ),
-              ),
-            ),
+        if (!isLive)
+          Obx(
+            () => plPlayerController.isInBackground.value &&
+                    !plPlayerController.isPipMode
+                ? const SizedBox.shrink()
+                : Positioned.fill(
+                    child: IgnorePointer(
+                      ignoring: !plPlayerController.enableDragSubtitle,
+                      child: SubtitleView(
+                        controller: videoController,
+                        configuration: plPlayerController.subtitleConfig.value,
+                        enableDragSubtitle: plPlayerController.enableDragSubtitle,
+                        onUpdatePadding: plPlayerController.onUpdatePadding,
+                      ),
+                    ),
+                  ),
           ),
 
         if (plPlayerController.enableTapDm)
