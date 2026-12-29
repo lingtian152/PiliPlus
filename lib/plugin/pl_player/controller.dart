@@ -176,6 +176,7 @@ class PlPlayerController
   /// Centralized application lifecycle state shared by every player surface.
   final RxBool isInBackground = false.obs;
   bool _pausedByLifecycle = false;
+  bool _detachedShutdownStarted = false;
 
   bool _autoPlay = false;
 
@@ -799,6 +800,11 @@ class PlPlayerController
   }
 
   Future<void> _shutdownAfterDetach() async {
+    if (_detachedShutdownStarted ||
+        _lifecycle != _PlayerControllerLifecycle.active) {
+      return;
+    }
+    _detachedShutdownStarted = true;
     final player = _videoPlayerController;
     if (player?.state.playing == true) {
       await pause();
