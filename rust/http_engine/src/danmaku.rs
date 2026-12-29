@@ -1,12 +1,18 @@
+//! 弹幕滚动轨道选择算法。Dart 仍负责弹幕对象和画布绘制，
+//! Rust 只根据当前轨道占用情况计算新弹幕应该放在哪一行。
+
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
+/// 一条正在滚动的弹幕：`x` 是当前左边缘位置，`width` 是弹幕宽度。
 struct Track {
     x: f64,
     width: f64,
 }
 
 #[derive(Debug, Deserialize)]
+/// 轨道布局输入。`tracks` 中 None 表示空轨道；其他字段描述画布和新弹幕尺寸。
+/// `fixed_velocity` 为 true 时，弹幕按固定速度移动，不做追赶碰撞判断。
 pub struct LayoutSpec {
     tracks: Vec<Option<Track>>,
     view_width: f64,
@@ -40,6 +46,7 @@ pub fn select_scroll_track(spec: &LayoutSpec) -> i32 {
     -1
 }
 
+/// FFI/JSON 入口：解析布局数据并返回可用轨道索引；返回 -1 表示没有安全空位。
 pub fn select_scroll_track_json(input: &str) -> Result<i32, String> {
     let spec: LayoutSpec = serde_json::from_str(input)
         .map_err(|error| format!("invalid danmaku layout JSON: {error}"))?;
