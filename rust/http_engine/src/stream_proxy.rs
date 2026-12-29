@@ -196,8 +196,6 @@ async fn stream_handler(
     for name in [
         header::RANGE,
         header::IF_RANGE,
-        header::IF_NONE_MATCH,
-        header::IF_MODIFIED_SINCE,
     ] {
         if let Some(value) = request.headers().get(&name) {
             headers.insert(name, value.clone());
