@@ -188,6 +188,11 @@ async fn stream_handler(
         }
     }
 
+    // CDN/中间代理应重新验证资源，避免复用过期的媒体响应；Range 仍保留，
+    // 因为 mpv 的分段/拖动播放依赖它。注意：这不等于强制刷新 CDN 边缘节点缓存。
+    headers.insert(header::CACHE_CONTROL, "no-cache, no-store, max-age=0".parse().unwrap());
+    headers.insert(header::PRAGMA, "no-cache".parse().unwrap());
+
     for name in [
         header::RANGE,
         header::IF_RANGE,
@@ -250,7 +255,6 @@ async fn stream_handler(
             header::ACCEPT_RANGES,
             header::ETAG,
             header::LAST_MODIFIED,
-            header::CACHE_CONTROL,
             header::EXPIRES,
             header::CONTENT_ENCODING,
         ] {
@@ -258,6 +262,13 @@ async fn stream_handler(
                 target.insert(name, value.clone());
             }
         }
+    }
+
+    // 不让播放器/本地 HTTP 缓存持久保存代理响应；播放缓冲仍由 mpv 自己管理。
+    if let Some(target) = builder.headers_mut() {
+        target.insert(header::CACHE_CONTROL, "no-store, no-cache, must-revalidate".parse().unwrap());
+        target.insert(header::PRAGMA, "no-cache".parse().unwrap());
+        target.insert(header::EXPIRES, "0".parse().unwrap());
     }
 
     let body = if is_head || status == StatusCode::NOT_MODIFIED {
