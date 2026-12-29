@@ -97,6 +97,7 @@ class PlPlayerController
   int _lifecycleGeneration = 0;
   int _sourceGeneration = 0;
   Future<void> _sourceLoadQueue = Future<void>.value();
+  Future<void>? _nativeDisposeFuture;
 
   bool get _isActive =>
       _lifecycle == _PlayerControllerLifecycle.active && _playerCount > 0;
@@ -815,6 +816,11 @@ class PlPlayerController
     // every playback owner and native resource is torn down exactly once.
     _isCloseAll = true;
     dispose();
+
+    // Wait for in-flight source operations and the native player to finish
+    // releasing before tearing down the app-level audio-session listener.
+    await _nativeDisposeFuture;
+    await disposeAudioSessionHandler();
   }
 
   // 获取实例 传参
@@ -2349,7 +2355,13 @@ class PlPlayerController
     // Release the native player only after an in-flight open/replace operation
     // has observed the invalidated lifecycle generation and settled.
     if (player != null) {
-      unawaited(_disposePlayerAfterPendingLoads(player, pendingSourceLoads));
+      _nativeDisposeFuture = _disposePlayerAfterPendingLoads(
+        player,
+        pendingSourceLoads,
+      );
+      unawaited(_nativeDisposeFuture);
+    } else {
+      _nativeDisposeFuture = Future<void>.value();
     }
     if (!continuePlayInBackground.value || player?.state.playing != true) {
       final deactivate = audioSessionHandler?.setActive(false);
