@@ -7,7 +7,6 @@
 
 enum CDNService {
   // 选择策略（无固定域名）
-  auto('自动优选（测速）'),
   baseUrl('基础URL（不推荐）'),
   backupUrl('备用URL'),
 
