@@ -1215,6 +1215,7 @@ class PlPlayerController
       return Media(
         plannedUri,
         start: start,
+        httpHeaders: _mediaHeaders,
         extras: request.extras.isEmpty ? null : request.extras,
       );
     }
@@ -1251,6 +1252,7 @@ class PlPlayerController
         onlyPlayAudio: request.onlyPlayAudio,
       ),
       start: start,
+      httpHeaders: _mediaHeaders,
       extras: request.extras.isEmpty ? null : request.extras,
     );
   }
