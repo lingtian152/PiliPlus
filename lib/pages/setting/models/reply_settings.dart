@@ -5,6 +5,7 @@ import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
+import 'package:PiliPlus/pages/setting/widgets/setting_alert_dialog.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -139,42 +140,28 @@ List<SettingsModel> get replySettings => [
 
 void _showReplyLengthDialog(BuildContext context, VoidCallback setState) {
   String replyLengthLimit = ReplyItemGrpc.replyLengthLimit.toString();
-  showDialog(
+  showSettingAlertDialog(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('评论折叠行数'),
-      content: TextFormField(
-        autofocus: true,
-        initialValue: replyLengthLimit,
-        keyboardType: TextInputType.number,
-        onChanged: (value) => replyLengthLimit = value,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: const InputDecoration(suffixText: '行'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
-          onPressed: () async {
-            try {
-              final val = int.parse(replyLengthLimit);
-              Get.back();
-              ReplyItemGrpc.replyLengthLimit = val == 0 ? null : val;
-              await GStorage.setting.put(SettingBoxKey.replyLengthLimit, val);
-              setState();
-            } catch (e) {
-              SmartDialog.showToast(e.toString());
-            }
-          },
-          child: const Text('确定'),
-        ),
-      ],
+    title: const Text('评论折叠行数'),
+    content: TextFormField(
+      autofocus: true,
+      initialValue: replyLengthLimit,
+      keyboardType: TextInputType.number,
+      onChanged: (value) => replyLengthLimit = value,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: const InputDecoration(suffixText: '行'),
     ),
+    onConfirm: () async {
+      try {
+        final val = int.parse(replyLengthLimit);
+        Get.back();
+        ReplyItemGrpc.replyLengthLimit = val == 0 ? null : val;
+        await GStorage.setting.put(SettingBoxKey.replyLengthLimit, val);
+        setState();
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+      }
+    },
   );
 }
 
