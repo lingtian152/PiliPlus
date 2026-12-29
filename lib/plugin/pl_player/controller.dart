@@ -1180,6 +1180,10 @@ class PlPlayerController
   static const _mediaHeaders = {
     'user-agent': BrowserUa.pc,
     'referer': HttpString.baseUrl,
+    // Ask CDN/proxies to revalidate instead of reusing a stale media response.
+    // mpv's in-memory playback buffer remains enabled independently.
+    'cache-control': 'no-cache, no-store, max-age=0',
+    'pragma': 'no-cache',
   };
 
   /// Builds the media played by mpv. Network sources start with their direct
