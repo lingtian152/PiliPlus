@@ -50,6 +50,8 @@ The C ABI is:
 - `pili_danmaku_select_track(const char *layout_json) -> int`
 - `pili_cache_measure(const char *request_json) -> char *`
 - `pili_cache_clear(const char *request_json) -> char *`
+- `pili_cache_janitor_start(const char *config_json) -> char *`
+- `pili_cache_janitor_stop()`
 - `pili_file_writer_open(const char *path, int append) -> void *`
 - `pili_file_writer_write(void *writer, const unsigned char *data, size_t len) -> int`
 - `pili_file_writer_close(void *writer) -> int`
