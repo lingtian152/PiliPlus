@@ -514,6 +514,29 @@ pub unsafe extern "C" fn pili_http_bytes_free(buffer: *mut u8, len: usize) {
     }
 }
 
+/// Start the Rust-owned periodic cache janitor.
+///
+/// Input: {"path":"...","exclude":"...","max_age_secs":604800,"interval_secs":86400}.
+/// Old temporary files are removed on a worker thread; the excluded cache directory is preserved.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn pili_cache_janitor_start(input: *const c_char) -> *mut c_char {
+    ffi_json(input, "cache janitor input is null", |input| {
+        let spec: resource_cache::JanitorSpec = serde_json::from_str(input)
+            .map_err(|error| format!("invalid cache janitor JSON: {error}"))?;
+        resource_cache::start_janitor(spec)?;
+        Ok(json!({"ok": true}))
+    })
+}
+
+/// Stop the Rust-owned periodic cache janitor.
+#[no_mangle]
+pub extern "C" fn pili_cache_janitor_stop() {
+    let _ = catch_unwind(AssertUnwindSafe(resource_cache::stop_janitor));
+}
+
 /// Measure files below a directory, optionally excluding one direct child.
 /// Input: {"path":"...","exclude":"..."}; returns {"bytes":N}.
 ///
