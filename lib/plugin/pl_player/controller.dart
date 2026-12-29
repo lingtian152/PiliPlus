@@ -821,6 +821,8 @@ class PlPlayerController
     // releasing before tearing down the app-level audio-session listener.
     await _nativeDisposeFuture;
     await disposeAudioSessionHandler();
+    // Stop Rust-owned background services only after playback resources settle.
+    RustHttpEngine.shutdown();
   }
 
   // 获取实例 传参
