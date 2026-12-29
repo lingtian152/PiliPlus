@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io';
 
 import 'package:PiliPlus/build_config.dart';
@@ -10,6 +11,7 @@ import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/rust_http_engine.dart';
 import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
+import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/router/app_pages.dart';
 import 'package:PiliPlus/services/account_service.dart';
@@ -39,6 +41,8 @@ import 'package:collection/collection.dart';
 import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart'
+    show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -49,6 +53,44 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:screen_brightness_platform_interface/screen_brightness_platform_interface.dart';
 import 'package:window_manager/window_manager.dart';
+
+/// Coordinates app-level cleanup after Flutter reports a real engine detach.
+/// This callback is best-effort: Android/iOS force-stop and process kills may skip it.
+class _ApplicationLifecycleObserver with WidgetsBindingObserver {
+  bool _shutdownStarted = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.detached ||
+        Pref.continuePlayInBackground ||
+        _shutdownStarted) {
+      return;
+    }
+    _shutdownStarted = true;
+    unawaited(_shutdown());
+  }
+
+  Future<void> _shutdown() async {
+    try {
+      await PlPlayerController.instance?.shutdownForAppExit();
+    } catch (error) {
+      if (kDebugMode) debugPrint('player shutdown failed: $error');
+    }
+    try {
+      await Request.dispose();
+    } catch (error) {
+      if (kDebugMode) debugPrint('HTTP shutdown failed: $error');
+    }
+    try {
+      await disposeAudioSessionHandler();
+    } catch (error) {
+      if (kDebugMode) debugPrint('audio session shutdown failed: $error');
+    }
+    RustHttpEngine.shutdown();
+  }
+}
+
+final _applicationLifecycleObserver = _ApplicationLifecycleObserver();
 
 WebViewEnvironment? webViewEnvironment;
 
@@ -154,6 +196,7 @@ Future<void> main() async {
 
   Request();
   Request.setCookie();
+  WidgetsBinding.instance.addObserver(_applicationLifecycleObserver);
   RequestUtils.syncHistoryStatus();
 
   SmartDialog.config.toast = SmartConfigToast(displayType: .onlyRefresh);
