@@ -1175,7 +1175,8 @@ class PlPlayerController
     assert(!isLive || seekTo == null);
     if (!_isCurrentSource(generation)) return;
     try {
-      await player.open(
+      await _openMedia(
+        player,
         _buildMedia(request, useProxy: false, start: seekTo),
         play: false,
       );
@@ -1215,7 +1216,6 @@ class PlPlayerController
       return Media(
         plannedUri,
         start: start,
-        httpHeaders: _mediaHeaders,
         extras: request.extras.isEmpty ? null : request.extras,
       );
     }
@@ -1252,9 +1252,26 @@ class PlPlayerController
         onlyPlayAudio: request.onlyPlayAudio,
       ),
       start: start,
-      httpHeaders: _mediaHeaders,
       extras: request.extras.isEmpty ? null : request.extras,
     );
+  }
+
+  /// mpv Media does not carry per-item HTTP headers in this media-kit fork.
+  /// Set them on the player immediately before opening a network source instead.
+  Future<void> _openMedia(
+    Player player,
+    Media media, {
+    required bool play,
+  }) async {
+    try {
+      final fields = _mediaHeaders.entries
+          .map((entry) => '${entry.key}: ${entry.value}')
+          .join(',');
+      await player.setProperty('http-header-fields', fields);
+    } on Object {
+      // Older mpv builds may reject runtime header updates; keep playback usable.
+    }
+    await player.open(media, play: play);
   }
 
   Map<String, Object?>? _playerErrorPolicy(String event) {
@@ -1325,7 +1342,8 @@ class PlPlayerController
         return;
       }
       final start = position > Duration.zero ? position : request.seekTo;
-      await player.open(
+      await _openMedia(
+        player,
         _buildMedia(request, useProxy: true, start: start),
         play: true,
       );
@@ -1378,7 +1396,8 @@ class PlPlayerController
         if (request != null) {
           _proxyFallback = false;
           final start = isLive ? null : currentPlayer.state.position;
-          await currentPlayer.open(
+          await _openMedia(
+            currentPlayer,
             _buildMedia(request, useProxy: false, start: start),
             play: true,
           );
