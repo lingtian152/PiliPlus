@@ -800,6 +800,13 @@ class PlPlayerController
     }
   }
 
+  /// Public entry used by the application shutdown coordinator.
+  /// Background audio owns the player lifetime and must not be torn down here.
+  Future<void> shutdownForAppExit() {
+    if (continuePlayInBackground.value) return Future<void>.value();
+    return _shutdownAfterDetach();
+  }
+
   Future<void> _shutdownAfterDetach() async {
     if (_detachedShutdownStarted ||
         _lifecycle != _PlayerControllerLifecycle.active) {
