@@ -1,10 +1,14 @@
 use serde::Deserialize;
+//! 缓存目录工具：负责递归统计目录大小，以及清理目录下的内容。
+//! 实际缓存目录由 Dart 传入；这里不保存全局目录配置，也不决定何时清缓存。
+
 use std::{
     fs,
     path::{Path, PathBuf},
 };
 
 #[derive(Debug, Deserialize)]
+/// 从 Dart 传来的目录统计/清理参数，路径以应用实际缓存目录为准。
 pub struct MeasureSpec {
     pub path: PathBuf,
     #[serde(default)]
@@ -49,6 +53,7 @@ fn walk(path: &Path, excluded: Option<&Path>, total: &mut u64) -> Result<(), Str
     Ok(())
 }
 
+/// 递归计算目录内文件总字节数。`excluded` 子目录（如需保留的数据）不会计入。
 pub fn measure(path: &Path, excluded: Option<&Path>) -> Result<u64, String> {
     if !path.exists() {
         return Ok(0);
@@ -58,6 +63,8 @@ pub fn measure(path: &Path, excluded: Option<&Path>) -> Result<u64, String> {
     Ok(total)
 }
 
+/// 删除指定目录的子项，但保留目录本身以及 `excluded` 指定的路径。
+/// 注意：这是实际删除操作，调用方必须确保传入的是应用缓存目录，而非用户文件目录。
 pub fn clear_children(path: &Path, excluded: Option<&Path>) -> Result<(), String> {
     if !path.exists() {
         return Ok(());
