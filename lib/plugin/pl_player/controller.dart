@@ -729,10 +729,10 @@ class PlPlayerController
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final enteringBackground = switch (state) {
-      .hidden || .paused || .detached => true,
-      .resumed || .inactive => false,
-    };
+    // "inactive" also occurs for transient system UI (for example, the
+    // notification shade). Do not restore video until the app is resumed.
+    if (state == .inactive) return;
+    final enteringBackground = state != .resumed;
 
     // PiP owns its rendering lifecycle independently from the app window.
     if (isPipMode || (Platform.isIOS && IOSPipHelper.isActive)) {
@@ -746,7 +746,18 @@ class PlPlayerController
     final player = _videoPlayerController;
     if (enteringBackground) {
       unawaited(WakelockPlus.disable());
-      if (player == null || !player.state.playing) return;
+      _timer?.cancel();
+      _timer = null;
+      volumeTimer?.cancel();
+      volumeTimer = null;
+      volumeIndicator.value = false;
+      cancelLongPressTimer();
+      if (player == null || !player.state.playing) {
+        if (state == .detached && !continuePlayInBackground.value) {
+          unawaited(_shutdownAfterDetach());
+        }
+        return;
+      }
 
       if (!continuePlayInBackground.value) {
         _pausedByLifecycle = true;
@@ -760,6 +771,9 @@ class PlPlayerController
           // Keep audio playback working on backends without runtime track
           // switching support.
         }
+      }
+      if (state == .detached && !continuePlayInBackground.value) {
+        unawaited(_shutdownAfterDetach());
       }
       return;
     }
@@ -779,6 +793,14 @@ class PlPlayerController
     } else if (player?.state.playing == true) {
       unawaited(WakelockPlus.enable());
     }
+  }
+
+  Future<void> _shutdownAfterDetach() async {
+    final player = _videoPlayerController;
+    if (player?.state.playing == true) {
+      await pause();
+    }
+    dispose();
   }
 
   // 获取实例 传参
