@@ -1,8 +1,8 @@
 import 'dart:io' show Platform;
 
-import 'package:PiliPlus/http/rust_http_engine.dart';
+import 'package:PiliPlus/audio_effect/config.dart';
+import 'package:PiliPlus/audio_effect/store.dart';
 import 'package:PiliPlus/models/video/play/url.dart' show Volume;
-import 'package:PiliPlus/utils/audio_effect_store.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:media_kit/media_kit.dart' show Player;
@@ -70,9 +70,10 @@ mixin AudioEffectMixin {
   Player? _effectPlayer;
   double _effectVolume = 1.0;
   String? _afChain;
+  double? _appliedPlayerVolume;
   bool _effectListenerAttached = false;
-  Future<void> _audioFilterQueue = Future<void>.value();
-  static const double _maxEffectVolume = 10.0;
+  Future<void>? _audioFilterUpdate;
+  int _audioFilterRevision = 0;
 
   Map<String, String>? audioFilterExtras(
     Volume? volume, {
@@ -92,11 +93,14 @@ mixin AudioEffectMixin {
   /// Applies EQ and the >100% volume limiter.
   Future<void> setVolumeCapped(Player? player, double volume) async {
     if (player == null) return;
-    volume = volume.isFinite ? volume.clamp(0.0, _maxEffectVolume) : 1.0;
+    volume = volume.isFinite
+        ? volume.clamp(0.0, AudioEffectPlan.maxVolume).toDouble()
+        : 1.0;
 
     if (!identical(_effectPlayer, player)) {
       _effectPlayer = player;
       _afChain = null;
+      _appliedPlayerVolume = null;
     }
     _effectVolume = volume;
     if (!_effectListenerAttached) {
@@ -111,9 +115,21 @@ mixin AudioEffectMixin {
   }
 
   Future<void> _applyAudioFilters() {
-    final update = _audioFilterQueue.then((_) => _applyAudioFiltersNow());
-    _audioFilterQueue = update.catchError((Object _) {});
-    return update;
+    _audioFilterRevision++;
+    return _audioFilterUpdate ??= _drainAudioFilterUpdates();
+  }
+
+  Future<void> _drainAudioFilterUpdates() async {
+    var appliedRevision = -1;
+    try {
+      while (appliedRevision != _audioFilterRevision) {
+        final revision = _audioFilterRevision;
+        await _applyAudioFiltersNow();
+        appliedRevision = revision;
+      }
+    } finally {
+      _audioFilterUpdate = null;
+    }
   }
 
   Future<void> _applyAudioFiltersNow() async {
@@ -121,22 +137,9 @@ mixin AudioEffectMixin {
     if (player == null) return;
 
     final config = AudioEffectStore.instance.config;
-    final boost = _boostAf(_effectVolume);
-    final equalizer = config.filter;
-    final fallbackChain = [
-      if (equalizer.isNotEmpty) equalizer,
-      ?boost,
-      if (boost == null && equalizer.isNotEmpty)
-        'alimiter=level_in=1:limit=1:level=0',
-    ].join(',');
-    final rustResult = RustHttpEngine.processAudioEffects(
-      gains: config.gains,
-      volume: _effectVolume,
-    );
-    final chain = rustResult?['filter'] as String? ?? fallbackChain;
-    final playerVolume =
-        (rustResult?['player_volume'] as num?)?.toDouble() ??
-        (boost == null ? _effectVolume * 100 : 100);
+    final plan = AudioEffectPlan.fromConfig(config, _effectVolume);
+    final chain = plan.filter;
+    final playerVolume = plan.playerVolume;
     AudioEffectDebug.update(chain: chain, volume: _effectVolume);
     if (kDebugMode) {
       debugPrint(
@@ -148,10 +151,13 @@ mixin AudioEffectMixin {
     if (_afChain != chain) {
       _setAudioFilterChain(player, chain);
     }
-    try {
-      await player.setVolume(playerVolume);
-    } on Object {
-      // Keep the last confirmed chain so a later update can retry on failure.
+    if (_appliedPlayerVolume != playerVolume) {
+      try {
+        await player.setVolume(playerVolume);
+        _appliedPlayerVolume = playerVolume;
+      } on Object {
+        // Keep the last confirmed volume so a later update can retry.
+      }
     }
   }
 
@@ -176,10 +182,6 @@ mixin AudioEffectMixin {
     }
     _effectPlayer = null;
     _afChain = null;
-  }
-
-  static String? _boostAf(double volume) {
-    if (volume <= 1.0) return null;
-    return 'alimiter=level_in=${volume.toStringAsFixed(3)}:limit=1:level=0';
+    _appliedPlayerVolume = null;
   }
 }

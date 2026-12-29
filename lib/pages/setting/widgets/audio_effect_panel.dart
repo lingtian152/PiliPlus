@@ -1,5 +1,4 @@
-import 'package:PiliPlus/models/common/audio_effect.dart';
-import 'package:PiliPlus/utils/audio_effect_store.dart';
+import 'package:PiliPlus/audio_effect/audio_effect.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 

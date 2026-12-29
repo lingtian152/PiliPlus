@@ -134,3 +134,39 @@ class AudioEffectConfig {
     ]);
   }
 }
+
+/// Compiled playback settings for the native mpv/libavfilter audio chain.
+///
+/// EQ is described in Dart, while libavfilter applies the chain to decoded
+/// audio. Keeping the plan as a value makes the filter string and player gain
+/// derive from the same bounded volume value.
+class AudioEffectPlan {
+  const AudioEffectPlan({required this.filter, required this.playerVolume});
+
+  static const maxVolume = 10.0;
+
+  factory AudioEffectPlan.fromConfig(
+    AudioEffectConfig config,
+    double volume,
+  ) {
+    final safeVolume = volume.isFinite
+        ? volume.clamp(0.0, maxVolume).toDouble()
+        : 1.0;
+    final equalizer = config.filter;
+    final limiter = safeVolume > 1.0
+        ? 'alimiter=level_in=${safeVolume.toStringAsFixed(3)}:limit=1:level=0'
+        : null;
+    return AudioEffectPlan(
+      filter: [
+        if (equalizer.isNotEmpty) equalizer,
+        ?limiter,
+        if (limiter == null && equalizer.isNotEmpty)
+          'alimiter=level_in=1:limit=1:level=0',
+      ].join(','),
+      playerVolume: safeVolume > 1.0 ? 100.0 : (safeVolume * 100).toDouble(),
+    );
+  }
+
+  final String filter;
+  final double playerVolume;
+}

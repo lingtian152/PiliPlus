@@ -11,7 +11,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/rust_http_engine.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
-import 'package:PiliPlus/plugin/pl_player/mixins/audio_effect_mixin.dart';
+import 'package:PiliPlus/audio_effect/audio_effect.dart';
 import 'package:PiliPlus/models/common/super_resolution_type.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/user/danmaku_rule.dart';
@@ -74,6 +74,7 @@ import 'package:window_manager/window_manager.dart';
 
 typedef PlayCallback = Future<void>? Function();
 typedef PlayOwner = ({String tag, Type? type});
+typedef PlayerHotReloadCallback = Future<void> Function(String failedUrl);
 
 enum _PlayerControllerLifecycle { active, disposing, disposed }
 
@@ -88,6 +89,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   VideoController? _videoController;
 
   _PlaybackRequest? _playbackRequest;
+  PlayerHotReloadCallback? _onHotReload;
   _PlayerControllerLifecycle _lifecycle = _PlayerControllerLifecycle.active;
   int _lifecycleGeneration = 0;
   int _sourceGeneration = 0;
@@ -761,6 +763,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     Volume? volume,
     bool autoFullScreenFlag = false,
     int? rotate,
+    PlayerHotReloadCallback? onHotReload,
   }) async {
     if (!_isActive) return;
     final generation = ++_sourceGeneration;
@@ -780,6 +783,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       this.width = width;
       this.height = height;
       this.dataSource = dataSource;
+      _onHotReload = onHotReload;
       _autoPlay = autoplay;
       // 初始化数据加载状态
       dataStatus.value = DataStatus.loading;
@@ -1297,17 +1301,25 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   List<StreamSubscription>? _subscriptions;
   Timer? _retryTimer;
   bool _refreshInFlight = false;
+  bool _hotReloadInFlight = false;
 
   /// Reloads the current media after a fatal playback error.
   ///
   /// Only one refresh may run at a time, and failures are reported instead of
   /// escaping from the stream listener and breaking the player UI.
   Future<void> _refreshSafely() async {
-    if (_refreshInFlight || !_isActive) return;
-    _refreshInFlight = true;
+    if (_refreshInFlight || _hotReloadInFlight || !_isActive) return;
+    final onHotReload = _onHotReload;
+    if (onHotReload != null && dataSource is NetworkSource) {
+      _hotReloadInFlight = true;
+    }
     try {
-      final future = refreshPlayer();
-      if (future != null) await future;
+      if (onHotReload != null && dataSource is NetworkSource) {
+        await onHotReload(dataSource.videoSource);
+      } else {
+        final future = refreshPlayer();
+        if (future != null) await future;
+      }
     } catch (error, stackTrace) {
       if (kDebugMode) {
         debugPrint('plPlayer refresh failed: $error\n$stackTrace');
@@ -1315,7 +1327,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         Utils.reportError('plPlayer refresh failed: $error\n$stackTrace');
       }
     } finally {
-      _refreshInFlight = false;
+      _hotReloadInFlight = false;
     }
   }
 
