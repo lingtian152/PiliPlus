@@ -540,6 +540,15 @@ pub fn process_error_policy_json(input: &str) -> Result<serde_json::Value, Strin
             "Can not open external file http://127.0.0.1:",
         ],
     );
+    let event_lower = spec.event.to_ascii_lowercase();
+    // CDN 签名 URL 过期时常见为 403/404/410。此类错误优先重新请求 playurl，
+    // 不要只对同一条过期地址无限重试或盲目切换代理。
+    let expired_cdn_url = ["403", "404", "410"].iter().any(|status| {
+        event_lower.contains(status)
+            && (event_lower.contains("http")
+                || event_lower.contains("forbidden")
+                || event_lower.contains("not found"))
+    });
     let refresh_live = spec.is_live && (remote_open_failure || stream_read_failure);
     let retry_with_proxy = !spec.is_live
         && spec.is_network
@@ -548,11 +557,12 @@ pub fn process_error_policy_json(input: &str) -> Result<serde_json::Value, Strin
         && !spec.proxy_fallback_pending
         && spec.rust_available
         && (remote_open_failure || stream_read_failure);
-    let refresh = remote_open_failure || stream_read_failure || proxy_open_failure;
+    let refresh = remote_open_failure || stream_read_failure || proxy_open_failure || expired_cdn_url;
     Ok(serde_json::json!({
         "retry_with_proxy": retry_with_proxy,
         "proxy_open_failure": proxy_open_failure,
         "refresh_live": refresh_live,
+        "refresh_cdn": expired_cdn_url,
         "refresh": refresh,
     }))
 }
@@ -596,6 +606,14 @@ mod error_policy_tests {
         let result = policy("Failed to open http://127.0.0.1:1234/media", false, true, false);
         assert_eq!(result["proxy_open_failure"], true);
         assert_eq!(result["refresh"], true);
+    }
+
+    #[test]
+    fn refreshes_expired_cdn_urls_instead_of_reusing_them() {
+        let result = policy("HTTP error 403: Forbidden", false, true, false);
+        assert_eq!(result["refresh_cdn"], true);
+        assert_eq!(result["refresh"], true);
+        assert_eq!(result["retry_with_proxy"], false);
     }
 
     #[test]
