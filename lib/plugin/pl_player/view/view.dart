@@ -132,6 +132,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   Offset? _initialFocalPoint;
 
   bool _pauseDueToPauseUponEnteringBackgroundMode = false;
+  bool _isInBackground = false;
 
   StreamSubscription? _brightnessListener;
   Timer? _brightnessThrottleTimer;
@@ -339,20 +340,35 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Keep playing in the PiP window.
-    if (Platform.isIOS && IOSPipHelper.isActive) return;
+    // Keep video and danmaku rendering in the PiP window.
+    if ((Platform.isIOS && IOSPipHelper.isActive) ||
+        plPlayerController.isPipMode) {
+      if (_isInBackground) {
+        _isInBackground = false;
+        if (mounted) setState(() {});
+      }
+      return;
+    }
+
+    final enteringBackground = const <AppLifecycleState>[
+      .paused,
+      .detached,
+    ].contains(state);
+    if (_isInBackground != enteringBackground) {
+      _isInBackground = enteringBackground;
+      if (mounted) setState(() {});
+    }
+
     if (!plPlayerController.continuePlayInBackground.value) {
-      if (const <AppLifecycleState>[.paused, .detached].contains(state)) {
+      if (enteringBackground) {
         final player = plPlayerController.videoPlayerController;
         if (player != null && player.state.playing) {
           _pauseDueToPauseUponEnteringBackgroundMode = true;
           plPlayerController.pause();
         }
-      } else {
-        if (_pauseDueToPauseUponEnteringBackgroundMode) {
-          _pauseDueToPauseUponEnteringBackgroundMode = false;
-          plPlayerController.play();
-        }
+      } else if (_pauseDueToPauseUponEnteringBackgroundMode) {
+        _pauseDueToPauseUponEnteringBackgroundMode = false;
+        plPlayerController.play();
       }
     }
   }
@@ -890,10 +906,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       children: <Widget>[
         _videoWidget,
 
-        if (widget.danmuWidget case final danmaku?)
+        if (widget.danmuWidget case final danmaku?
+            when !_isInBackground || plPlayerController.isPipMode)
           Positioned.fill(top: 4, child: danmaku),
 
-        if (!isLive)
+        if (!isLive && (!_isInBackground || plPlayerController.isPipMode))
           Positioned.fill(
             child: IgnorePointer(
               ignoring: !plPlayerController.enableDragSubtitle,
