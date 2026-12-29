@@ -67,6 +67,7 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:screen_brightness_platform_interface/screen_brightness_platform_interface.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// Renders the player surface and all of its overlays.
 ///
@@ -356,6 +357,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     ].contains(state);
     if (_isInBackground != enteringBackground) {
       _isInBackground = enteringBackground;
+      if (enteringBackground) {
+        unawaited(WakelockPlus.disable());
+      } else if (plPlayerController.playerStatus.isPlaying) {
+        unawaited(WakelockPlus.enable());
+      }
       if (mounted) setState(() {});
     }
 
@@ -904,7 +910,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       fit: StackFit.passthrough,
       key: _playerKey,
       children: <Widget>[
-        _videoWidget,
+        if (!_isInBackground || plPlayerController.isPipMode)
+          _videoWidget
+        else
+          const SizedBox.expand(),
 
         if (widget.danmuWidget case final danmaku?
             when !_isInBackground || plPlayerController.isPipMode)
