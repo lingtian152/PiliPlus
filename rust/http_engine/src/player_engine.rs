@@ -1,3 +1,7 @@
+//! 播放器相关的“决策层”。这里不直接创建或销毁 mpv/Flutter 播放器实例，
+//! 而是把 Dart 传来的播放事件和配置转换成明确的策略结果，再交还 Dart 执行。
+//! 这样可以把状态判断集中在 Rust，同时让 Flutter 继续负责 UI、计时器和原生播放器调用。
+
 use std::{
     collections::BTreeMap,
     sync::Mutex,
@@ -10,6 +14,9 @@ use serde::{Deserialize, Serialize};
 /// Owns the native player reference count. Flutter mirrors the returned count
 /// for UI and platform lifecycle checks, while Rust decides when the shared
 /// player instance has reached its final release.
+/// Rust 侧共享播放器状态。
+/// `player_count` 是播放器持有者数量；归零表示最后一个页面/组件已释放引用。
+/// `status` 保存最近一次播放状态；`heart_duration` 保存心跳/进度策略使用的时长。
 struct PlayerManager {
     player_count: u32,
     status: String,
@@ -30,6 +37,10 @@ static PLAYER_MANAGER: Lazy<Mutex<PlayerManager>> =
     Lazy::new(|| Mutex::new(PlayerManager::default()));
 
 #[derive(Debug, Deserialize)]
+/// Dart 传入的媒体源配置（JSON 反序列化后的结构）。
+/// `video` 是视频流地址；`audio` 是可选的独立音频流地址。
+/// `only_play_audio` 决定最终只交给 mpv 音频地址；`use_proxy` 请求走本地代理。
+/// `is_live` 用来避免对直播流套用点播代理；`headers` 是请求上游时需要的 HTTP 请求头。
 pub struct PlaybackMediaSpec {
     video: String,
     #[serde(default)]
@@ -45,11 +56,15 @@ pub struct PlaybackMediaSpec {
 }
 
 #[derive(Debug, Serialize, PartialEq)]
+/// Rust 生成的最终播放地址，以及地址是否属于 HLS（m3u8）流。
+/// Dart 收到后再把 `uri` 交给播放器，并按 `is_hls` 选择对应播放处理。
 pub struct PlaybackMediaResult {
     pub uri: String,
     pub is_hls: bool,
 }
 
+/// 判断地址是否为 HLS。除了检查路径后缀，也检查 query 参数，
+/// 因为部分 CDN 会把 `.m3u8` 放在 URL 参数里。
 fn is_hls(url: &str) -> bool {
     let clean_url = url.split('#').next().unwrap_or(url);
     let lower = clean_url.to_ascii_lowercase().replace("%2e", ".");
@@ -95,6 +110,8 @@ struct ProxyEndpoint {
     token: String,
 }
 
+/// 把真实媒体地址包装成 Rust 本地代理地址，并把请求头编码进 query。
+/// 本地代理随后会代替 mpv 请求 CDN，以便统一处理请求头和流式转发。
 fn proxy_url(
     url: &str,
     headers: &BTreeMap<String, String>,
@@ -115,6 +132,8 @@ fn proxy_url(
     Ok(proxy.to_string())
 }
 
+/// 组合最终播放 URI：必要时接入本地代理；如果视频和音频分离，
+/// 则生成 mpv EDL 地址，让 mpv 同时读取两条流。纯音频模式只返回音频流。
 fn combine(
     spec: PlaybackMediaSpec,
     endpoint: Option<&ProxyEndpoint>,
@@ -165,6 +184,8 @@ pub fn process_json(input: &str) -> Result<serde_json::Value, String> {
 }
 
 /// Build a media URI and apply the optional loopback proxy route in Rust.
+/// Dart 调用的媒体规划入口。需要代理时先确保 Rust 本地代理已启动，
+/// 再调用 `combine` 生成最终 URI。这里只规划地址，不启动/销毁 mpv。
 pub fn plan_json(input: &str) -> Result<serde_json::Value, String> {
     let spec: PlaybackMediaSpec = serde_json::from_str(input)
         .map_err(|error| format!("invalid playback media JSON: {error}"))?;
@@ -187,6 +208,8 @@ pub fn plan_json(input: &str) -> Result<serde_json::Value, String> {
 }
 
 #[derive(Debug, Deserialize)]
+/// mpv 缓存参数的输入。容量单位是 MB，时长单位是秒。
+/// 点播和直播分别有自己的缓存设置；`audio_only` 会限制最大缓存，减少纯音频占用。
 struct BufferOptionsSpec {
     #[serde(default)]
     is_live: bool,
@@ -207,6 +230,8 @@ fn default_playback_speed() -> f64 {
 }
 
 /// Calculate the mpv demuxer cache options for on-demand and live media.
+/// 根据用户设置计算 mpv 的 demuxer/cache 参数，返回 JSON 键值表给 Dart 设置。
+/// 这里仅计算配置，不会直接修改播放器。
 pub fn process_buffer_options_json(input: &str) -> Result<serde_json::Value, String> {
     let spec: BufferOptionsSpec = serde_json::from_str(input)
         .map_err(|error| format!("invalid player buffer options JSON: {error}"))?;
@@ -414,6 +439,8 @@ mod tests {
 }
 
 #[derive(Debug, Deserialize)]
+/// 播放状态转换输入：当前状态 + Dart 收到的事件。
+/// 事件支持 play、pause、complete、toggle。
 pub struct PlaybackStateEvent {
     #[serde(default = "default_status")]
     status: String,
@@ -425,6 +452,7 @@ fn default_status() -> String {
 }
 
 /// Apply a player lifecycle event to the deterministic playback state machine.
+/// 把播放事件转换成新状态。Dart 负责接收结果并更新播放器/UI。
 pub fn process_state_json(input: &str) -> Result<serde_json::Value, String> {
     let spec: PlaybackStateEvent = serde_json::from_str(input)
         .map_err(|error| format!("invalid playback state JSON: {error}"))?;
@@ -473,6 +501,8 @@ mod state_tests {
 
 
 #[derive(Debug, Deserialize)]
+/// 播放错误分类所需上下文。Rust 只判断“应该采取哪种策略”，
+/// 例如是否尝试代理、是否刷新直播；实际重试和定时操作仍由 Dart 执行。
 pub struct PlaybackErrorSpec {
     event: String,
     #[serde(default)]
@@ -494,6 +524,7 @@ fn starts_with_any(value: &str, prefixes: &[&str]) -> bool {
 }
 
 /// Centralizes playback error classification; Dart retains timer and backend actions.
+/// 对 mpv 错误文本做分类，输出重试/刷新建议，不在这里发起网络请求。
 pub fn process_error_policy_json(input: &str) -> Result<serde_json::Value, String> {
     let spec: PlaybackErrorSpec = serde_json::from_str(input)
         .map_err(|error| format!("invalid playback error JSON: {error}"))?;
@@ -584,6 +615,8 @@ mod error_policy_tests {
 
 
 #[derive(Debug, Deserialize)]
+/// 进度事件输入。`position_milliseconds` 是播放器当前进度，
+/// `previous_seconds` 用于判断是否跨过整秒边界，避免每一帧都触发昂贵操作。
 struct PlaybackProgressSpec {
     previous_seconds: i64,
     position_milliseconds: i64,
@@ -645,6 +678,8 @@ mod progress_policy_tests {
 
 
 #[derive(Debug, Deserialize)]
+/// 心跳策略输入：播放状态、当前进度、时长和上次心跳位置。
+/// 具体字段及策略输出由下方处理函数解释。
 struct HeartbeatPolicySpec {
     progress: i64,
     previous_progress: i64,
@@ -698,6 +733,7 @@ fn process_heartbeat_spec(spec: &HeartbeatPolicySpec) -> serde_json::Value {
 }
 
 #[derive(Debug, Deserialize)]
+/// 当前项目播放完成后的队列策略输入，例如是否循环播放。
 struct QueueCompletionSpec {
     repeat_mode: u8,
 }
@@ -779,6 +815,8 @@ mod coordination_policy_tests {
 
 
 #[derive(Debug, Deserialize)]
+/// 播放器生命周期事件输入。Dart 把引用计数和事件传进来，
+/// Rust 返回更新后的计数及是否应释放共享播放器的建议。
 struct PlayerLifecycleSpec {
     event: String,
     #[serde(default)]
@@ -795,6 +833,8 @@ pub fn process_player_lifecycle_json(input: &str) -> Result<serde_json::Value, S
 }
 
 /// Apply a player lifecycle event to the Rust-owned manager state.
+/// 管理共享播放器引用计数的入口。页面/控制器创建或释放播放器引用时调用；
+/// 只有最后一个引用释放后，结果才会提示 Dart 可以销毁底层播放器。
 pub fn process_managed_player_lifecycle_json(
     input: &str,
 ) -> Result<serde_json::Value, String> {
