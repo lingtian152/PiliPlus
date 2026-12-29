@@ -56,6 +56,8 @@ import 'package:archive/archive.dart' show getCrc32;
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/widgets.dart'
+    show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter/services.dart'
     show DeviceOrientation, HapticFeedback, KeyDownEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -84,7 +86,8 @@ enum _PlayerControllerLifecycle { active, disposing, disposed }
 /// The controller is a singleton that keeps reactive UI state ([dataStatus],
 /// [isBuffering], [showControls], ...), serializes source changes and exposes
 /// small command methods so widgets never touch the media_kit player directly.
-class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
+class PlPlayerController
+    with BlockConfigMixin, AudioEffectMixin, WidgetsBindingObserver {
   Player? _videoPlayerController;
   VideoController? _videoController;
 
@@ -169,6 +172,10 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
   late final RxBool continuePlayInBackground =
       Pref.continuePlayInBackground.obs;
+
+  /// Centralized application lifecycle state shared by every player surface.
+  final RxBool isInBackground = false.obs;
+  bool _pausedByLifecycle = false;
 
   bool _autoPlay = false;
 
@@ -687,6 +694,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
   // 添加一个私有构造函数
   PlPlayerController._() {
+    WidgetsBinding.instance.addObserver(this);
     if (PlatformUtils.isMobile && !DeviceUtils.isChromeOS) {
       _orientationListener = NativeDeviceOrientationPlatform.instance
           .onOrientationChanged(
@@ -716,6 +724,60 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   void _onUserLeaveHint() {
     if (playerStatus.isPlaying && _isCurrVideoPage) {
       enterPip();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final enteringBackground = switch (state) {
+      .hidden || .paused || .detached => true,
+      .resumed || .inactive => false,
+    };
+
+    // PiP owns its rendering lifecycle independently from the app window.
+    if (isPipMode || (Platform.isIOS && IOSPipHelper.isActive)) {
+      isInBackground.value = false;
+      return;
+    }
+
+    if (isInBackground.value == enteringBackground) return;
+    isInBackground.value = enteringBackground;
+
+    final player = _videoPlayerController;
+    if (enteringBackground) {
+      unawaited(WakelockPlus.disable());
+      if (player == null || !player.state.playing) return;
+
+      if (!continuePlayInBackground.value) {
+        _pausedByLifecycle = true;
+        pause();
+      } else if (!onlyPlayAudio.value) {
+        // mpv's vid=no disables video decoding while preserving the audio
+        // stream and current playback position.
+        try {
+          player.setProperty('vid', 'no');
+        } on Object {
+          // Keep audio playback working on backends without runtime track
+          // switching support.
+        }
+      }
+      return;
+    }
+
+    if (player != null && !onlyPlayAudio.value) {
+      try {
+        player.setProperty('vid', 'auto');
+      } on Object {
+        // A backend may not support runtime track switching.
+      }
+    }
+    if (_pausedByLifecycle) {
+      _pausedByLifecycle = false;
+      if (player != null && !player.state.playing) {
+        play();
+      }
+    } else if (player?.state.playing == true) {
+      unawaited(WakelockPlus.enable());
     }
   }
 
@@ -2169,6 +2231,9 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     }
 
     _lifecycle = _PlayerControllerLifecycle.disposing;
+    WidgetsBinding.instance.removeObserver(this);
+    isInBackground.value = false;
+    _pausedByLifecycle = false;
     _lifecycleGeneration++;
     _sourceGeneration++;
     _processing = false;
