@@ -190,6 +190,44 @@ handling, and test PiP/background playback and all supported platforms. Direct
 mpv playback remains the primary path; the Rust proxy is only a fallback for
 open failures.
 
+## Native lifecycle and cache policy
+
+The Rust cache janitor is started after Flutter has resolved the app-private
+temporary directory. It scans that directory every 24 hours and removes only
+files older than seven days; the image cache directory is explicitly excluded.
+Desktop is intentionally excluded because its temporary root may be shared
+with unrelated applications. The janitor runs on the process-wide Tokio runtime
+and is stopped during orderly application shutdown.
+
+The streaming proxy sends no-cache/no-store request directives upstream and
+returns no-store responses to mpv. Conditional validators are not forwarded,
+while Range and If-Range are retained for seeking and segmented playback.
+This prevents client-side reuse of stale proxy responses; a CDN may still apply
+its own edge policy and cannot be forcibly purged by request headers.
+
+The player asks for a fresh play URL after recognized expired-CDN responses
+(HTTP 403/404/410). The page's hot-reload callback owns the API request and
+replaces the media source; Rust only classifies the error and chooses the
+refresh policy. Direct media requests also receive no-cache headers.
+
+## Manager ownership
+
+- Rust owns pure playback policy, shared player reference-count decisions,
+  streaming proxy state, file writer handles, cache measurement/cleanup,
+  periodic stale-temp pruning, and the shared HTTP runtime/client.
+- Dart retains Flutter widget state, platform audio focus/audio_service,
+  permission and window APIs, GetX page orchestration, and image-cache package
+  integration. These are platform/plugin adapters rather than portable Rust
+  managers.
+- Download queue orchestration and account/cookie interception are still Dart
+  implementations. The current Rust file writer is only the storage primitive;
+  it does not yet replace Dio streaming, cancellation, CookieJar persistence,
+  or download queue state.
+- Do not delete Dart fallback paths until the Rust library is packaged and
+  integration-tested on every target. In particular, Apple static-library
+  packaging is still required before the native path can be considered
+  universally available.
+
 ## Migration boundary
 
 Do not remove Dio yet. The current Dart request layer also owns account
