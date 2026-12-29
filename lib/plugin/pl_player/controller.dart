@@ -2337,7 +2337,14 @@ class PlPlayerController
     _sourceLoadQueue = Future<void>.value();
     _lifecycle = _PlayerControllerLifecycle.disposed;
     if (identical(_instance, this)) _instance = null;
-    videoPlayerServiceHandler?.clear();
+    // Keep the media session metadata alive when the native player is
+    // intentionally continuing in the background. Otherwise clear stale
+    // notification/session state as part of the final player teardown.
+    final keepBackgroundPlayback =
+        continuePlayInBackground.value && player?.state.playing == true;
+    if (!keepBackgroundPlayback) {
+      videoPlayerServiceHandler?.clear();
+    }
 
     // Release the native player only after an in-flight open/replace operation
     // has observed the invalidated lifecycle generation and settled.
