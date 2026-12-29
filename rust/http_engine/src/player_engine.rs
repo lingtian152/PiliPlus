@@ -89,19 +89,27 @@ fn is_hls(url: &str) -> bool {
 /// Normalize HTTP URLs for mpv, which is stricter than browsers about raw
 /// spaces, Unicode path characters and malformed escape sequences. Local file
 /// paths stay untouched.
-fn normalize_media_url(value: &str) -> String {
+fn normalize_media_url(value: &str) -> Result<String, String> {
     let value = value.trim();
-    let lower = value.to_ascii_lowercase();
-    if !lower.starts_with("http://") && !lower.starts_with("https://") {
-        return value.to_owned();
+    if value.is_empty() {
+        return Err("media URL is empty".to_owned());
     }
 
-    match reqwest::Url::parse(value) {
-        Ok(url) if matches!(url.scheme(), "http" | "https") && url.host_str().is_some() => {
-            url.to_string()
-        }
-        _ => value.to_owned(),
+    let lower = value.to_ascii_lowercase();
+    if !lower.starts_with("http://") && !lower.starts_with("https://") {
+        // Local files and supported non-HTTP live protocols are passed through.
+        return Ok(value.to_owned());
     }
+
+    let url = reqwest::Url::parse(value)
+        .map_err(|error| format!("invalid media URL: {error}"))?;
+    if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
+        return Err("media URL must use HTTP(S) and include a host".to_owned());
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("media URL must not contain embedded credentials".to_owned());
+    }
+    Ok(url.to_string())
 }
 
 #[derive(Clone, Debug)]
@@ -138,8 +146,8 @@ fn combine(
     spec: PlaybackMediaSpec,
     endpoint: Option<&ProxyEndpoint>,
 ) -> Result<PlaybackMediaResult, String> {
-    let video_source = normalize_media_url(&spec.video);
-    let audio_source = spec.audio.map(|audio| normalize_media_url(&audio));
+    let video_source = normalize_media_url(&spec.video)?;
+    let audio_source = spec.audio.map(|audio| normalize_media_url(&audio)).transpose()?;
     let should_proxy = spec.use_proxy && !spec.is_live && !is_hls(&video_source);
     let (video, audio) = if should_proxy {
         let endpoint = endpoint.ok_or_else(|| "Rust streaming proxy is unavailable".to_owned())?;
@@ -368,6 +376,12 @@ mod tests {
                 audio
             )
         );
+    }
+
+    #[test]
+    fn rejects_malformed_http_media_urls() {
+        let result = combine(media_spec("https://[invalid", None), None);
+        assert!(result.is_err());
     }
 
     #[test]
