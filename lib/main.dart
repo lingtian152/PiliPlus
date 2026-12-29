@@ -161,7 +161,9 @@ Future<void> main() async {
   // The Rust engine is optional. Initialize it eagerly when packaged, while
   // preserving the existing Dart/Dio fallback on unsupported platforms.
   final rustReady = RustHttpEngine.initialize();
-  if (rustReady) {
+  // getTemporaryDirectory is app-private on mobile. Desktop temp roots may be
+  // shared by unrelated applications, so never recursively clean them here.
+  if (rustReady && !PlatformUtils.isDesktop) {
     RustHttpEngine.startCacheJanitor(
       tmpDirPath,
       exclude: CacheManager.manager.cacheDir,
