@@ -768,7 +768,7 @@ class PlPlayerController
 
       if (!continuePlayInBackground.value) {
         _pausedByLifecycle = true;
-        unawaited(pause());
+        unawaited(pause(fromLifecycle: true));
       } else if (!onlyPlayAudio.value) {
         // mpv's vid=no disables video decoding while preserving the audio
         // stream and current playback position.
@@ -1790,7 +1790,12 @@ class PlPlayerController
   }
 
   /// 暂停播放
-  Future<void> pause({bool notify = true, bool isInterrupt = false}) async {
+  Future<void> pause({
+    bool notify = true,
+    bool isInterrupt = false,
+    bool fromLifecycle = false,
+  }) async {
+    if (!fromLifecycle) _pausedByLifecycle = false;
     try {
       await _videoPlayerController?.pause();
     } catch (error) {
