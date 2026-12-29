@@ -46,6 +46,10 @@ typedef _PlayerLifecycleNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _PlayerLifecycleDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _CacheOperationNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _CacheOperationDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _CacheJanitorStartNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _CacheJanitorStartDart = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _CacheJanitorStopNative = Void Function();
+typedef _CacheJanitorStopDart = void Function();
 typedef _FileWriterOpenNative = Pointer<Void> Function(Pointer<Utf8>, Int32);
 typedef _FileWriterOpenDart = Pointer<Void> Function(Pointer<Utf8>, int);
 typedef _FileWriterWriteNative = Int32 Function(
@@ -125,6 +129,8 @@ abstract final class RustHttpEngine {
   static _PlayerLifecycleDart? _playerLifecycleProcess;
   static _CacheOperationDart? _cacheMeasure;
   static _CacheOperationDart? _cacheClear;
+  static _CacheJanitorStartDart? _cacheJanitorStart;
+  static _CacheJanitorStopDart? _cacheJanitorStop;
   static _FileWriterOpenDart? _fileWriterOpen;
   static _FileWriterWriteDart? _fileWriterWrite;
   static _FileWriterCloseDart? _fileWriterClose;
@@ -432,6 +438,72 @@ abstract final class RustHttpEngine {
         }, clear: true),
       ) !=
       null;
+
+  /// Start the native periodic cleanup task for old temporary files.
+  /// The Rust task skips [exclude] and keeps files newer than [maxAge].
+  static bool startCacheJanitor(
+    String directory, {
+    String? exclude,
+    Duration maxAge = const Duration(days: 7),
+    Duration interval = const Duration(hours: 24),
+  }) {
+    try {
+      final library = _library ??= _openLibrary();
+      final start = _cacheJanitorStart ??= library
+          .lookupFunction<_CacheJanitorStartNative, _CacheJanitorStartDart>(
+            'pili_cache_janitor_start',
+          );
+      final free = _free ??= library.lookupFunction<_FreeNative, _FreeDart>(
+        'pili_http_string_free',
+      );
+      final input = jsonEncode({
+        'path': directory,
+        'exclude': ?exclude,
+        'max_age_secs': maxAge.inSeconds,
+        'interval_secs': interval.inSeconds,
+      }).toNativeUtf8(allocator: calloc);
+      try {
+        final output = start(input);
+        if (output == nullptr) return false;
+        try {
+          final decoded = jsonDecode(output.toDartString());
+          return decoded is Map<String, dynamic> && decoded['ok'] == true;
+        } finally {
+          free(output);
+        }
+      } finally {
+        calloc.free(input);
+      }
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Stop native background tasks before an orderly application shutdown.
+  /// The process-wide Tokio runtime itself intentionally lives until process exit.
+  static void shutdown() {
+    try {
+      final library = _library ??= _openLibrary();
+      final stopJanitor = _cacheJanitorStop ??= library
+          .lookupFunction<_CacheJanitorStopNative, _CacheJanitorStopDart>(
+            'pili_cache_janitor_stop',
+          );
+      stopJanitor();
+    } on Object {
+      // Native library may be absent or already unloading.
+    }
+    try {
+      final library = _library ??= _openLibrary();
+      final stopProxy = _proxyStop ??= library
+          .lookupFunction<_ProxyStopNative, _ProxyStopDart>(
+            'pili_http_proxy_stop',
+          );
+      stopProxy();
+      _proxyEndpoint = null;
+    } on Object {
+      // Native library may be absent or already unloading.
+    }
+  }
 
   static int? _cacheCall(Map<String, Object?> spec, {required bool clear}) {
     try {
