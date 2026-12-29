@@ -1273,7 +1273,7 @@ class PlPlayerController
       final fields = _mediaHeaders.entries
           .map((entry) => '${entry.key}: ${entry.value}')
           .join(',');
-      await player.setProperty('http-header-fields', fields);
+      player.setProperty('http-header-fields', fields);
     } on Object {
       // Older mpv builds may reject runtime header updates; keep playback usable.
     }
