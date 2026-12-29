@@ -1270,10 +1270,14 @@ class PlPlayerController
         await player.open(media, play: play);
         return;
       }
-      final fields = _mediaHeaders.entries
-          .map((entry) => '${entry.key}: ${entry.value}')
-          .join(',');
-      player.setProperty('http-header-fields', fields);
+      player.setMediaHeader(
+        userAgent: BrowserUa.pc,
+        referer: HttpString.baseUrl,
+        headers: const {
+          'cache-control': 'no-store',
+          'pragma': 'no-cache',
+        },
+      );
     } on Object {
       // Older mpv builds may reject runtime header updates; keep playback usable.
     }
