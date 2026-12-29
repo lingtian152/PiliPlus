@@ -809,6 +809,11 @@ class PlPlayerController
     if (player?.state.playing == true) {
       await pause();
     }
+
+    // A detached app with background playback disabled is an explicit
+    // shutdown, not a normal page release. Bypass the page reference count so
+    // every playback owner and native resource is torn down exactly once.
+    _isCloseAll = true;
     dispose();
   }
 
