@@ -1190,7 +1190,7 @@ class PlPlayerController
     'referer': HttpString.baseUrl,
     // Ask CDN/proxies to revalidate instead of reusing a stale media response.
     // mpv's in-memory playback buffer remains enabled independently.
-    'cache-control': 'no-cache, no-store, max-age=0',
+    'cache-control': 'no-store',
     'pragma': 'no-cache',
   };
 
@@ -1264,6 +1264,12 @@ class PlPlayerController
     required bool play,
   }) async {
     try {
+      if (!media.uri.startsWith('http://') &&
+          !media.uri.startsWith('https://') &&
+          !media.uri.startsWith('edl://')) {
+        await player.open(media, play: play);
+        return;
+      }
       final fields = _mediaHeaders.entries
           .map((entry) => '${entry.key}: ${entry.value}')
           .join(',');
