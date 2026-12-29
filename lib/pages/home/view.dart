@@ -43,9 +43,9 @@ class _HomePageState extends CommonPageState<HomePage>
     Widget tabBar;
     if (_homeController.tabs.length > 1) {
       tabBar = Padding(
-        padding: const EdgeInsets.only(top: 4),
+        padding: const EdgeInsets.only(top: 6),
         child: SizedBox(
-          height: 42,
+          height: 44,
           width: double.infinity,
           child: TabBar(
             controller: _homeController.tabController,

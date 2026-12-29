@@ -34,6 +34,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_rust_bridge: ^2.13.0
 
   app_links: ^7.1.1
   archive: ^4.0.0
@@ -230,6 +231,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_native_splash: ^2.4.6
   jnigen: ^1.0.0
+  flutter_rust_bridge_codegen: ^2.13.0
 
 flutter_launcher_icons:
   android: true

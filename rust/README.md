@@ -1,5 +1,30 @@
 # Rust networking core
 
+## Phase 1: Rust Core and Flutter Rust Bridge
+
+The Cargo workspace is rooted at `rust/`. `pili_network` owns the shared Tokio
+runtime, the default HTTP client pool, common errors, and the initial
+`AccountContext` DTO. The existing HTTP engine and new FRB API share those
+services.
+
+Flutter Rust Bridge 2.x bindings are generated from
+`rust/http_engine/src/frb_api.rs` using the repository-level
+`flutter_rust_bridge.yaml` configuration:
+
+```sh
+flutter_rust_bridge_codegen generate
+```
+
+The generated Dart API is written to `lib/src/rust`. `core_status` is the
+initial async smoke-test operation. The existing C ABI remains available while
+Flutter callers migrate to the generated FRB API.
+
+Rust unit tests can be run with:
+
+```sh
+cargo test --workspace
+```
+
 PiliPlus is migrating its HTTP transport in stages. The existing Dart/Dio stack
 remains the production transport; the FFI adapter added in this milestone is a
 low-level integration point and is not enabled for application requests yet.

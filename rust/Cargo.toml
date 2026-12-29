@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["http_engine", "pili_network"]
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true
+

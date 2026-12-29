@@ -1,4 +1,5 @@
 mod danmaku;
+pub mod frb_api;
 mod player_engine;
 mod audio_engine;
 mod file_resource;
@@ -19,25 +20,16 @@ use futures_util::TryStreamExt;
 use md5::Digest;
 use once_cell::sync::Lazy;
 use rand::Rng;
-use reqwest::{
-    header::{HeaderMap, HeaderName, HeaderValue},
-    Method,
-};
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use pili_network::{
+    shared_client, Request as CoreRequest, RequestOptions as CoreRequestOptions,
+};
 use tokio::runtime::Runtime;
 
 const MAX_HTTP_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_PLAY_URL_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
-
-static RUNTIME: Lazy<Result<Runtime, String>> = Lazy::new(|| {
-    tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .max_blocking_threads(8)
-        .enable_all()
-        .build()
-        .map_err(|error| format!("failed to create Tokio runtime: {error}"))
-});
 
 static CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
     reqwest::Client::builder()
@@ -53,7 +45,7 @@ static CLIENT: Lazy<Result<reqwest::Client, String>> = Lazy::new(|| {
 });
 
 fn runtime() -> Result<&'static Runtime, String> {
-    RUNTIME.as_ref().map_err(Clone::clone)
+    pili_network::shared_runtime().map_err(|error| error.to_string())
 }
 
 fn client() -> Result<&'static reqwest::Client, String> {
@@ -68,7 +60,7 @@ fn client() -> Result<&'static reqwest::Client, String> {
 #[no_mangle]
 pub extern "C" fn pili_http_engine_init() -> i32 {
     match catch_unwind(AssertUnwindSafe(|| {
-        runtime()?;
+        pili_network::initialize().map_err(|error| error.to_string())?;
         client()?;
         Ok::<(), String>(())
     })) {
@@ -340,92 +332,29 @@ fn random_dm_string(min_length: usize, max_length: usize) -> String {
 }
 
 fn execute(spec: RequestSpec) -> Result<HttpResponse, String> {
-    let method = Method::from_bytes(spec.method.trim().to_ascii_uppercase().as_bytes())
-        .map_err(|e| format!("invalid HTTP method: {e}"))?;
-    let mut headers = HeaderMap::new();
-
-    for (name, value) in spec.headers {
-        let name = HeaderName::from_bytes(name.as_bytes())
-            .map_err(|e| format!("invalid header name: {e}"))?;
-        let value =
-            HeaderValue::from_str(&value).map_err(|e| format!("invalid header value: {e}"))?;
-        headers.insert(name, value);
-    }
-
-    let http_client = client()?;
-    let retryable_method = method == Method::GET
-        || method == Method::HEAD
-        || method == Method::OPTIONS
-        || method == Method::PUT
-        || method == Method::DELETE;
-    let (status, url, headers, bytes) = runtime()?.block_on(async move {
-        let mut last_error = String::from("request failed");
-        let retry_count = spec.retry_count.min(5);
-        for attempt in 0..=retry_count {
-            let mut request = http_client
-                .request(method.clone(), &spec.url)
-                .headers(headers.clone())
-                .timeout(Duration::from_millis(spec.timeout_ms.max(1)));
-            if let Some(query) = spec.query.as_ref() {
-                request = request.query(query);
-            }
-            if let Some(body) = spec.body.as_ref() {
-                request = request.json(body);
-            }
-
-            let response = match request.send().await {
-                Ok(response) => response,
-                Err(error) => {
-                    last_error = format!("request failed: {error}");
-                    if retryable_method
-                        && attempt < retry_count
-                        && (error.is_connect() || error.is_timeout())
-                    {
-                        tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
-                        continue;
-                    }
-                    return Err(last_error);
-                }
-            };
-
-            let status = response.status().as_u16();
-            if retryable_method && is_transient_status(status) && attempt < retry_count {
-                drop(response);
-                tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
-                continue;
-            }
-            let url = response.url().to_string();
-            let response_headers = response
-                .headers()
-                .iter()
-                .filter_map(|(name, value)| {
-                    value
-                        .to_str()
-                        .ok()
-                        .map(|value| (name.to_string(), value.to_owned()))
-                })
-                .collect();
-            let bytes = match read_response_limited(response, MAX_HTTP_RESPONSE_BYTES).await {
-                Ok(bytes) => bytes,
-                Err(error) => {
-                    let oversized = error.contains("exceeds the");
-                    last_error = error;
-                    if retryable_method
-                        && attempt < retry_count
-                        && !oversized
-                    {
-                        tokio::time::sleep(retry_delay(spec.retry_delay_ms, attempt)).await;
-                        continue;
-                    }
-                    return Err(last_error);
-                }
-            };
-            return Ok::<_, String>((status, url, response_headers, bytes));
-        }
-        Err(last_error)
-    })?;
-
-    Ok(HttpResponse { status, url, headers, body: bytes })
+    let client = shared_client().map_err(|error| error.to_string())?;
+    let request = CoreRequest {
+        method: spec.method,
+        url: spec.url,
+        headers: spec.headers,
+        query: spec.query,
+        body: spec.body,
+        options: CoreRequestOptions {
+            timeout: Duration::from_millis(spec.timeout_ms.max(1)),
+            retry_count: spec.retry_count,
+            retry_delay: Duration::from_millis(spec.retry_delay_ms),
+            max_response_bytes: MAX_HTTP_RESPONSE_BYTES,
+        },
+    };
+    let response = runtime()?
+        .block_on(client.execute(request))
+        .map_err(|error| error.to_string())?;
+    Ok(HttpResponse {
+        status: response.status,
+        url: response.url,
+        headers: response.headers,
+        body: response.body,
+    })
 }
 
 /// Select the first free scroll-danmaku track for a new item.
