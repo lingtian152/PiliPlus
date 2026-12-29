@@ -1,8 +1,11 @@
+//! 账号请求上下文的数据结构。当前仅定义 Rust 网络层可接收的账号标识、Cookie 和 token；
+//! CookieJar 的持久化及账号切换仍由 Flutter 侧负责，尚未整体迁移。
+
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-/// Credentials and request identity for one account.
+/// 单个账号发起网络请求时需要的身份信息。Rust 网络层不负责把这些凭据写入磁盘。
 #[derive(Clone, Default, Deserialize, Serialize)]
 pub struct AccountContext {
     pub account_id: String,
