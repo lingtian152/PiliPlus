@@ -2,6 +2,7 @@ import 'dart:math' show max;
 
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/pages/setting/widgets/setting_alert_dialog.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -56,42 +57,28 @@ List<SettingsModel> get dmSettings => [
 
 void _showDmHeightDialog(BuildContext context, VoidCallback setState) {
   String danmakuLineHeight = Pref.danmakuLineHeight.toString();
-  showDialog(
+  showSettingAlertDialog(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('弹幕行高'),
-      content: TextFormField(
-        autofocus: true,
-        initialValue: danmakuLineHeight,
-        keyboardType: const .numberWithOptions(decimal: true),
-        onChanged: (value) => danmakuLineHeight = value,
-        inputFormatters: FilteringText.decimal,
-      ),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
-          onPressed: () async {
-            try {
-              final val = max(
-                1.0,
-                double.parse(danmakuLineHeight).toPrecision(1),
-              );
-              Get.back();
-              await GStorage.setting.put(SettingBoxKey.danmakuLineHeight, val);
-              setState();
-            } catch (e) {
-              SmartDialog.showToast(e.toString());
-            }
-          },
-          child: const Text('确定'),
-        ),
-      ],
+    title: const Text('弹幕行高'),
+    content: TextFormField(
+      autofocus: true,
+      initialValue: danmakuLineHeight,
+      keyboardType: const .numberWithOptions(decimal: true),
+      onChanged: (value) => danmakuLineHeight = value,
+      inputFormatters: FilteringText.decimal,
     ),
+    onConfirm: () async {
+      try {
+        final val = max(
+          1.0,
+          double.parse(danmakuLineHeight).toPrecision(1),
+        );
+        Get.back();
+        await GStorage.setting.put(SettingBoxKey.danmakuLineHeight, val);
+        setState();
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+      }
+    },
   );
 }
