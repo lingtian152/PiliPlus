@@ -2,7 +2,8 @@ import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
-import 'package:flutter/material.dart' show AppBar, Icon, Icons;
+import 'package:material_ui/material_ui.dart' show AppBar;
+import 'package:flutter/material.dart' show Icon, Icons;
 
 class MultiSelectAppBarWidget extends StatelessWidget
     implements PreferredSizeWidget {
