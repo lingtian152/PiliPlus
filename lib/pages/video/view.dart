@@ -614,6 +614,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   }
 
   Widget _buildOverlayToolBar(double scrollRatio) {
+    final palette = AppTheme.of(context);
     final IconData icon;
     final String playStat;
     if (videoDetailController.playedTime == null) {
@@ -630,17 +631,17 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       spacing: 2,
       mainAxisSize: .min,
       children: [
-        Icon(icon, color: colorScheme.primary),
+        Icon(icon, color: palette.primary),
         Text(
           '$playStat播放',
-          style: TextStyle(color: colorScheme.primary),
+          style: TextStyle(color: palette.primary),
         ),
       ],
     );
     return Opacity(
       opacity: videoDetailController.scrollRatio.value,
       child: Container(
-        color: colorScheme.surface,
+        color: palette.surface,
         alignment: .topCenter,
         child: SizedBox(
           height: kToolbarHeight,
@@ -660,7 +661,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                         icon: Icon(
                           FontAwesomeIcons.arrowLeft,
                           size: 15,
-                          color: colorScheme.onSurface,
+                          color: palette.text,
                         ),
                         onPressed: Get.back,
                       ),
@@ -673,7 +674,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                         icon: Icon(
                           FontAwesomeIcons.house,
                           size: 15,
-                          color: colorScheme.onSurface,
+                          color: palette.text,
                         ),
                         onPressed:
                             videoDetailController.plPlayerController.onCloseAll,
@@ -686,7 +687,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               Align(
                 alignment: .centerRight,
                 child: videoDetailController.playedTime == null
-                    ? _moreBtn(colorScheme.onSurface)
+                    ? _moreBtn(palette.text)
                     : SizedBox(
                         width: 42,
                         height: 34,
@@ -702,7 +703,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           icon: Icon(
                             Icons.more_vert_outlined,
                             size: 19,
-                            color: colorScheme.onSurface,
+                            color: palette.text,
                           ),
                         ),
                       ),
