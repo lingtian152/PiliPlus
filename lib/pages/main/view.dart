@@ -500,6 +500,7 @@ class _AppBottomNavigationBar extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
