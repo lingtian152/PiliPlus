@@ -13,6 +13,7 @@ import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:flutter/material.dart' show Colors, Icon, Icons;
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Tooltip;
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
