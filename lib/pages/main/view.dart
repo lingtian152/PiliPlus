@@ -457,56 +457,60 @@ class _AppBottomNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppTheme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
     return SafeArea(
       top: false,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          floating ? 16 : 0,
-          floating ? 0 : 6,
-          floating ? 16 : 0,
-          floating ? 8 : 0,
-        ),
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          child: Container(
-            width: floating ? (width - 32).clamp(0, 560).toDouble() : width,
-            padding: EdgeInsets.symmetric(
-              horizontal: floating ? 6 : 4,
-              vertical: floating ? 6 : 4,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Center within the layout slot supplied by MainLayout, not the
+          // physical screen width. This keeps alignment correct when the
+          // parent has insets, a sidebar, or a constrained desktop window.
+          final parentWidth = constraints.maxWidth;
+          final navWidth = (parentWidth - (floating ? 32.0 : 0.0))
+              .clamp(0.0, 560.0)
+              .toDouble();
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: floating ? 8 : 0,
             ),
-            decoration: BoxDecoration(
-              color: palette.surface,
-              borderRadius: floating
-                  ? BorderRadius.circular(22)
-                  : const BorderRadius.vertical(top: Radius.circular(14)),
-              border: Border.all(
-                color: palette.border.withValues(alpha: 0.10),
-              ),
-              boxShadow: floating
-                  ? [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.08),
-                        blurRadius: 22,
-                        offset: const Offset(0, 5),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Row(
-              children: [
-                for (var index = 0; index < destinations.length; index++)
-                  Expanded(
-                    child: _AppBottomNavigationItem(
-                      destination: destinations[index],
-                      selected: index == selectedIndex,
-                      onTap: () => onSelected(index),
-                    ),
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                width: navWidth,
+                padding: EdgeInsets.symmetric(
+                  horizontal: floating ? 6 : 4,
+                  vertical: floating ? 6 : 4,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  borderRadius: BorderRadius.circular(floating ? 22 : 18),
+                  border: Border.all(
+                    color: palette.border.withValues(alpha: 0.10),
                   ),
-            ],
-          ),
-        ),
-      ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 22,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.max,
+                  children: [
+                    for (var index = 0; index < destinations.length; index++)
+                      Expanded(
+                        child: _AppBottomNavigationItem(
+                          destination: destinations[index],
+                          selected: index == selectedIndex,
+                          onTap: () => onSelected(index),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
