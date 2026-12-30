@@ -1,6 +1,5 @@
 import 'dart:math' show max;
 
-import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/widgets/setting_alert_dialog.dart';
