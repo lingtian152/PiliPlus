@@ -289,7 +289,7 @@ class AuthorPanel extends StatelessWidget {
                       width: 32,
                       height: 3,
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.outline,
+                        color: palette.textSecondary,
                         borderRadius: const .all(.circular(1.5)),
                       ),
                     ),
@@ -561,7 +561,7 @@ class AuthorPanel extends StatelessWidget {
                               child: Text(
                                 '取消',
                                 style: TextStyle(
-                                  color: theme.colorScheme.outline,
+                                  color: palette.textSecondary,
                                 ),
                               ),
                             ),
@@ -579,13 +579,13 @@ class AuthorPanel extends StatelessWidget {
                     minLeadingWidth: 0,
                     leading: Icon(
                       Icons.delete_outline,
-                      color: theme.colorScheme.error,
+                      color: palette.error,
                       size: 19,
                     ),
                     title: Text(
                       '删除',
                       style: theme.textTheme.titleSmall!.copyWith(
-                        color: theme.colorScheme.error,
+                        color: palette.error,
                       ),
                     ),
                   ),
@@ -596,13 +596,13 @@ class AuthorPanel extends StatelessWidget {
                     '屏蔽',
                     style: TextStyle(
                       fontSize: 14,
-                      color: theme.colorScheme.error,
+                      color: palette.error,
                     ),
                   ),
                   leading: Icon(
                     Icons.error_outline_outlined,
                     size: 19,
-                    color: theme.colorScheme.error,
+                    color: palette.error,
                   ),
                   onTap: () {
                     Get.back();
@@ -616,13 +616,13 @@ class AuthorPanel extends StatelessWidget {
                   title: Text(
                     '举报',
                     style: theme.textTheme.titleSmall!.copyWith(
-                      color: theme.colorScheme.error,
+                      color: palette.error,
                     ),
                   ),
                   leading: Icon(
                     Icons.error_outline_outlined,
                     size: 19,
-                    color: theme.colorScheme.error,
+                    color: palette.error,
                   ),
                   onTap: () {
                     Get.back();
@@ -656,7 +656,7 @@ class AuthorPanel extends StatelessWidget {
                 dense: true,
                 title: Text(
                   '取消',
-                  style: TextStyle(color: theme.colorScheme.outline),
+                  style: TextStyle(color: palette.textSecondary),
                   textAlign: TextAlign.center,
                 ),
               ),
