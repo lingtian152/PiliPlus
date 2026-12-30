@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
@@ -60,6 +61,7 @@ class AuthorPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppTheme.of(context);
     final moduleAuthor = item.modules.moduleAuthor!;
     final pubTime = moduleAuthor.pubTs != null
         ? isSave
@@ -74,7 +76,7 @@ class AuthorPanel extends StatelessWidget {
       pubTs = Text(
         '$pubTime${moduleAuthor.pubAction != null ? ' ${moduleAuthor.pubAction}' : ''}',
         style: TextStyle(
-          color: theme.colorScheme.outline,
+          color: palette.textSecondary,
           fontSize: theme.textTheme.labelSmall!.fontSize,
         ),
       );
@@ -87,7 +89,7 @@ class AuthorPanel extends StatelessWidget {
             Text(
               badgeText,
               style: TextStyle(
-                color: theme.colorScheme.secondary,
+                color: palette.secondary,
                 fontSize: theme.textTheme.labelSmall!.fontSize,
               ),
             ),
@@ -115,7 +117,7 @@ class AuthorPanel extends StatelessWidget {
                         moduleAuthor.vip!.status > 0 &&
                         moduleAuthor.vip!.type == 2
                     ? theme.colorScheme.vipColor
-                    : theme.colorScheme.onSurface,
+                    : palette.text,
                 fontSize: theme.textTheme.titleSmall!.fontSize,
               ),
             ),
@@ -163,14 +165,14 @@ class AuthorPanel extends StatelessWidget {
             padding: const .symmetric(horizontal: 4, vertical: 2),
             decoration: BoxDecoration(
               borderRadius: const .all(.circular(4)),
-              border: .all(width: 1.25, color: theme.colorScheme.primary),
+              border: .all(width: 1.25, color: palette.primary),
             ),
             child: Text(
               moduleTagText,
               style: TextStyle(
                 height: 1,
                 fontSize: 12,
-                color: theme.colorScheme.primary,
+                color: palette.primary,
               ),
               strutStyle: const StrutStyle(height: 1, leading: 0, fontSize: 12),
             ),
