@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/gesture/immediate_tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/gesture/mouse_interactive_viewer.dart';
@@ -421,6 +422,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   late final TransformationController _transformationController;
 
   late ColorScheme colorScheme;
+  late AppPalette palette;
   late double maxWidth;
   late double maxHeight;
 
@@ -428,6 +430,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   void didChangeDependencies() {
     super.didChangeDependencies();
     colorScheme = ColorScheme.of(context);
+    palette = AppTheme.of(context);
   }
 
   @override
@@ -556,11 +559,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               padding: const .symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 borderRadius: const .all(.circular(6)),
-                color: colorScheme.secondaryContainer,
+                color: palette.primarySoft,
               ),
               child: Text(
                 '松开手指，取消进退',
-                style: TextStyle(color: colorScheme.onSecondaryContainer),
+                style: TextStyle(color: palette.onPrimarySoft),
               ),
             ),
           );
@@ -853,9 +856,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     maxWidth = widget.maxWidth;
     maxHeight = widget.maxHeight;
     final isFullScreen = this.isFullScreen;
-    final primary = isFullScreen && colorScheme.isLight
+    final primary = isFullScreen && !palette.isDark
         ? colorScheme.inversePrimary
-        : colorScheme.primary;
+        : palette.primary;
     late final thumbGlowColor = primary.withAlpha(80);
     late final bufferedBarColor = primary.withValues(alpha: 0.4);
     final isLive = plPlayerController.isLive;
@@ -1125,7 +1128,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 child: FilledButton.tonal(
                   style: FilledButton.styleFrom(
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    backgroundColor: colorScheme.secondaryContainer.withValues(
+                    backgroundColor: palette.primarySoft.withValues(
                       alpha: 0.8,
                     ),
                     visualDensity: VisualDensity.compact,
@@ -1385,7 +1388,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 child: Text(
                   '取消',
                   style: TextStyle(
-                    color: theme.colorScheme.outline,
+                    color: palette.textSecondary,
                   ),
                 ),
               ),
