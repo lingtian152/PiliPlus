@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
@@ -34,9 +35,9 @@ List<SettingsModel> get replySettings => [
     title: '评论折叠行数',
     subtitle: '0行为不折叠',
     leading: const Icon(Icons.compress),
-    getTrailing: (theme) => Text(
+    getTrailing: (palette) => Text(
       '${ReplyItemGrpc.replyLengthLimit}行',
-      style: theme.textTheme.titleSmall,
+      style: TextStyle(color: palette.textSecondary, fontSize: 13),
     ),
     onTap: _showReplyLengthDialog,
   ),
