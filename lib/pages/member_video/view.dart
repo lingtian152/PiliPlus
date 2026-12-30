@@ -290,7 +290,7 @@ class _MemberVideoState extends State<MemberVideo>
             episodicButton?.text ?? '播放全部',
             style: TextStyle(
               fontSize: 13,
-              color: theme.colorScheme.secondary,
+              color: AppTheme.of(context).secondary,
             ),
           ),
         ),
@@ -306,13 +306,13 @@ class _MemberVideoState extends State<MemberVideo>
       icon: Icon(
         Icons.sort,
         size: 16,
-        color: theme.colorScheme.secondary,
+        color: AppTheme.of(context).secondary,
       ),
       label: Text(
         _controller.isVideo ? _controller.order.label : _controller.sort.label,
         style: TextStyle(
           fontSize: 13,
-          color: theme.colorScheme.secondary,
+          color: AppTheme.of(context).secondary,
         ),
       ),
     );
