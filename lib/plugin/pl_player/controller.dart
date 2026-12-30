@@ -1060,11 +1060,7 @@ class PlPlayerController
         // Avoid sizing the surface using mpv's idle window between media loads.
         player.setProperty('force-window', 'no');
       }
-      player.setMediaHeader(
-        userAgent: RequestHeaders.media['user-agent']!,
-        referer: RequestHeaders.media['referer']!,
-        headers: RequestHeaders.mediaCachePolicy,
-      );
+      _configureMediaHeaders(player);
       _startListeners(player);
       return player;
     } catch (_) {
@@ -1247,6 +1243,22 @@ class PlPlayerController
     );
   }
 
+  /// Apply the shared CDN header policy to mpv.
+  ///
+  /// Some older native builds may reject runtime header changes; in that case
+  /// playback remains available with mpv's default request headers.
+  void _configureMediaHeaders(Player player) {
+    try {
+      player.setMediaHeader(
+        userAgent: RequestHeaders.media['user-agent']!,
+        referer: RequestHeaders.media['referer']!,
+        headers: RequestHeaders.mediaCachePolicy,
+      );
+    } on Object {
+      // Keep playback working on older mpv builds.
+    }
+  }
+
   /// mpv Media does not carry per-item HTTP headers in this media-kit fork.
   /// Set them on the player immediately before opening a network source instead.
   Future<void> _openMedia(
@@ -1254,21 +1266,13 @@ class PlPlayerController
     Media media, {
     required bool play,
   }) async {
-    try {
-      if (!media.uri.startsWith('http://') &&
-          !media.uri.startsWith('https://') &&
-          !media.uri.startsWith('edl://')) {
-        await player.open(media, play: play);
-        return;
-      }
-      player.setMediaHeader(
-        userAgent: RequestHeaders.media['user-agent']!,
-        referer: RequestHeaders.media['referer']!,
-        headers: RequestHeaders.mediaCachePolicy,
-      );
-    } on Object {
-      // Older mpv builds may reject runtime header updates; keep playback usable.
+    if (!media.uri.startsWith('http://') &&
+        !media.uri.startsWith('https://') &&
+        !media.uri.startsWith('edl://')) {
+      await player.open(media, play: play);
+      return;
     }
+    _configureMediaHeaders(player);
     await player.open(media, play: play);
   }
 
