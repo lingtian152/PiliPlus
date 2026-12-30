@@ -31,5 +31,5 @@ abstract final class Style {
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
   );
   static const topBarHeight = AppDesign.topBarHeight;
-  static const placeHolder = '\\uFFFC';
+  static const placeHolder = '\uFFFC';
 }
