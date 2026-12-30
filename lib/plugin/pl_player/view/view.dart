@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:PiliPlus/common/theme/app_theme.dart';
+import 'package:PiliPlus/common/widgets/dialog/app_dialog.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/gesture/immediate_tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/gesture/mouse_interactive_viewer.dart';
@@ -1330,9 +1331,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     WebpPreset preset = WebpPreset.def;
 
     final success =
-        await showDialog<bool>(
+        await showAppDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
+          builder: (context) => AppDialog(
             title: const Text('动态截图'),
             content: Column(
               spacing: 12,
@@ -1383,22 +1384,15 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               ],
             ),
             actions: [
-              TextButton(
-                onPressed: Get.back,
-                child: Text(
-                  '取消',
-                  style: TextStyle(
-                    color: palette.textSecondary,
-                  ),
-                ),
-              ),
-              TextButton(
+              AppDialogAction(label: '取消', onPressed: Get.back),
+              AppDialogAction(
+                label: '确定',
+                isPrimary: true,
                 onPressed: () {
                   if (segment.first < segment.second) {
                     Get.back(result: true);
                   }
                 },
-                child: const Text('确定'),
               ),
             ],
           ),
