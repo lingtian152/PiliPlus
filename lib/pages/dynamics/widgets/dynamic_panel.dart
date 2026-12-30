@@ -90,7 +90,7 @@ class DynamicPanel extends StatelessWidget {
               child: authorWidget,
             ),
             if (item.modules.moduleDispute case final moduleDispute?)
-              _buildDispute(theme, palette, moduleDispute),
+              _buildDispute(palette, moduleDispute),
             ...dynContent(
               context,
               theme: theme,
@@ -255,7 +255,7 @@ class DynamicPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildDispute(ThemeData theme, AppPalette palette, ModuleDispute moduleDispute) {
+  Widget _buildDispute(AppPalette palette, ModuleDispute moduleDispute) {
     final child = Container(
       width: .infinity,
       margin: const .fromLTRB(12, 2, 12, 6),
