@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -170,7 +171,7 @@ class _MediaPageState extends CommonPageState<MinePage>
               onPressed: () => Get.toNamed('/search'),
               icon: const Icon(Icons.search),
             ),
-            msgBadge(_mainController),
+            msgBadge(_mainController, AppTheme.of(context)),
           ],
           if (GStorage.reply != null)
             IconButton(
