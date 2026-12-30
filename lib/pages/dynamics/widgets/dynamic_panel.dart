@@ -286,7 +286,7 @@ class DynamicPanel extends StatelessWidget {
                 child: Icon(
                   size: 15,
                   Icons.warning_rounded,
-                  color: theme.colorScheme.onSecondaryContainer,
+                  color: palette.onPrimarySoft,
                 ),
               ),
             ),
