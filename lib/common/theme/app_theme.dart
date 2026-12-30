@@ -80,6 +80,7 @@ class AppPalette {
 
 /// Shared spacing, shape and motion values for the custom PiliPlus UI.
 abstract final class AppDesign {
+  static const double space1 = 2;
   static const double space2 = 4;
   static const double space3 = 8;
   static const double space4 = 12;
@@ -96,6 +97,14 @@ abstract final class AppDesign {
   static const double settingsRowHorizontalPadding = 16;
   static const double settingsRowVerticalPadding = 12;
   static const double dialogMaxWidth = 440;
+  static const double dialogWidth = 420;
+  static const double topBarHeight = 52;
+  static const double cardGap = space4;
+  static const double pageGutter = space5;
+  static const double imageAspectRatio = 16 / 10;
+  static const double videoAspectRatio = 16 / 9;
+  static const double portraitAspectRatio = 3 / 4;
+  static const double imageMaxAspectRatio = 2.6;
   static const double dialogMaxHeightFactor = 0.82;
 
   static const double textCaption = 11;
