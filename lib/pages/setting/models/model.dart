@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/dialog/app_dialog.dart';
 import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/pages/setting/widgets/normal_item.dart';
@@ -226,10 +227,9 @@ SettingsModel getBanWordModel({
     },
     onTap: (context, setState) {
       String editValue = banWord;
-      showDialog(
+      showAppDialog(
         context: context,
-        builder: (context) => AlertDialog(
-          constraints: Style.dialogFixedConstraints,
+        builder: (context) => AppDialog(
           title: Text(title),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -247,15 +247,10 @@ SettingsModel getBanWordModel({
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: Get.back,
-              child: Text(
-                '取消',
-                style: TextStyle(color: ColorScheme.of(context).outline),
-              ),
-            ),
-            TextButton(
-              child: const Text('保存'),
+            AppDialogAction(label: '取消', onPressed: Get.back),
+            AppDialogAction(
+              label: '保存',
+              isPrimary: true,
               onPressed: () {
                 Get.back();
                 banWord = editValue;
@@ -319,9 +314,9 @@ SettingsModel getVideoFilterSelectModel({
       if (result != null) {
         if (result == -1 && context.mounted) {
           String valueStr = '';
-          await showDialog(
+          await showAppDialog(
             context: context,
-            builder: (context) => AlertDialog(
+            builder: (context) => AppDialog(
               title: Text('自定义$title'),
               content: TextField(
                 autofocus: true,
@@ -331,14 +326,10 @@ SettingsModel getVideoFilterSelectModel({
                 decoration: InputDecoration(suffixText: suffix),
               ),
               actions: [
-                TextButton(
-                  onPressed: Get.back,
-                  child: Text(
-                    '取消',
-                    style: TextStyle(color: ColorScheme.of(context).outline),
-                  ),
-                ),
-                TextButton(
+                AppDialogAction(label: '取消', onPressed: Get.back),
+                AppDialogAction(
+                  label: '确定',
+                  isPrimary: true,
                   onPressed: () {
                     try {
                       result = int.parse(valueStr);
@@ -347,7 +338,6 @@ SettingsModel getVideoFilterSelectModel({
                       SmartDialog.showToast(e.toString());
                     }
                   },
-                  child: const Text('确定'),
                 ),
               ],
             ),
