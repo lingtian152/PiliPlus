@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:PiliPlus/common/motion/app_motion.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -34,6 +35,7 @@ class _MainAppState extends PopScopeState<MainApp>
   final _mainController = Get.put(MainController());
   late EdgeInsets _padding;
   late ColorScheme _colorScheme;
+  late AppPalette _palette;
   Brightness? _brightness;
 
   @override
@@ -59,6 +61,7 @@ class _MainAppState extends PopScopeState<MainApp>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _padding = MediaQuery.viewPaddingOf(context);
+    _palette = AppTheme.of(context);
     _colorScheme = ColorScheme.of(context);
     final brightness = _colorScheme.brightness;
     NetworkImgLayer.reduce =
@@ -241,22 +244,23 @@ class _MainAppState extends PopScopeState<MainApp>
                       padding: const EdgeInsets.symmetric(vertical: 3),
                       child: Tooltip(
                         message: compact ? item.label : '',
-                        child: Material(
-                          color: selected
-                              ? _colorScheme.primary.withValues(alpha: 0.12)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(12),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => _mainController.setIndex(index),
-                            child: AnimatedContainer(
-                              duration: AppMotion.fast,
-                              curve: AppMotion.enter,
-                              height: 46,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: compact ? 0 : 14,
-                              ),
-                              child: Row(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _mainController.setIndex(index),
+                          child: AnimatedContainer(
+                            duration: AppMotion.fast,
+                            curve: AppMotion.enter,
+                            height: 46,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: compact ? 0 : 14,
+                            ),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? _palette.primary.withValues(alpha: 0.10)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
                                 mainAxisAlignment: compact
                                     ? MainAxisAlignment.center
                                     : MainAxisAlignment.start,
@@ -444,7 +448,7 @@ class _AppBottomNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
+    final palette = AppTheme.of(context);
     final width = MediaQuery.sizeOf(context).width;
     return SafeArea(
       top: false,
@@ -464,12 +468,12 @@ class _AppBottomNavigationBar extends StatelessWidget {
               vertical: floating ? 6 : 4,
             ),
             decoration: BoxDecoration(
-              color: colorScheme.surface,
+              color: palette.surface,
               borderRadius: floating
                   ? BorderRadius.circular(22)
                   : const BorderRadius.vertical(top: Radius.circular(14)),
               border: Border.all(
-                color: colorScheme.outline.withValues(alpha: 0.10),
+                color: palette.border.withValues(alpha: 0.10),
               ),
               boxShadow: floating
                   ? [
@@ -513,27 +517,23 @@ class _AppBottomNavigationItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
-    final foreground = selected
-        ? colorScheme.primary
-        : colorScheme.onSurfaceVariant;
+    final palette = AppTheme.of(context);
+    final foreground = selected ? palette.primary : palette.textSecondary;
     return Semantics(
       button: true,
       selected: selected,
       label: destination.label,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: AnimatedContainer(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
             duration: AppMotion.standard,
             curve: AppMotion.enter,
             constraints: const BoxConstraints(minHeight: 52),
             padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
             decoration: BoxDecoration(
               color: selected
-                  ? colorScheme.primary.withValues(alpha: 0.10)
+                  ? palette.primary.withValues(alpha: 0.10)
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(16),
             ),
