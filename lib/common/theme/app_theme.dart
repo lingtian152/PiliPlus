@@ -97,6 +97,13 @@ abstract final class AppDesign {
   static const double settingsRowVerticalPadding = 12;
   static const double dialogMaxWidth = 440;
   static const double dialogMaxHeightFactor = 0.82;
+
+  static const double textCaption = 11;
+  static const double textSmall = 12;
+  static const double textBody = 14;
+  static const double textBodyEmphasis = 15;
+  static const double textTitle = 18;
+  static const double textHeadline = 22;
   static const Duration motionFast = Duration(milliseconds: 140);
   static const Duration motionStandard = Duration(milliseconds: 220);
   static const Curve motionCurve = Curves.easeOutCubic;
