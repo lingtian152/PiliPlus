@@ -262,25 +262,52 @@ class _MainAppState extends PopScopeState<MainApp>
                             ),
                             decoration: BoxDecoration(
                               color: selected
-                                  ? _palette.primary.withValues(alpha: 0.10)
+                                  ? _palette.surface
                                   : Colors.transparent,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(14),
+                              border: selected
+                                  ? Border.all(
+                                      color: _palette.primary.withValues(alpha: 0.18),
+                                    )
+                                  : null,
+                              boxShadow: selected
+                                  ? [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: 0.055),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ]
+                                  : null,
                             ),
                             child: Row(
                                 mainAxisAlignment: compact
                                     ? MainAxisAlignment.center
                                     : MainAxisAlignment.start,
                                 children: [
-                                  IconTheme(
-                                    data: IconThemeData(
+                                  AnimatedContainer(
+                                    duration: AppMotion.fast,
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(
                                       color: selected
-                                          ? _palette.primary
-                                          : _palette.textSecondary,
-                                      size: 21,
+                                          ? _palette.primary.withValues(alpha: 0.13)
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(11),
                                     ),
-                                    child: _buildIcon(
-                                      type: item,
-                                      selected: selected,
+                                    child: Center(
+                                      child: IconTheme(
+                                        data: IconThemeData(
+                                          color: selected
+                                              ? _palette.primary
+                                              : _palette.textSecondary,
+                                          size: 21,
+                                        ),
+                                        child: _buildIcon(
+                                          type: item,
+                                          selected: selected,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                   if (!compact) ...[
@@ -461,29 +488,36 @@ class _AppBottomNavigationBar extends StatelessWidget {
       top: false,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final parentWidth = constraints.maxWidth;
-          final navWidth = (parentWidth - (floating ? 32.0 : 0.0))
-              .clamp(0.0, 560.0)
+          // The dock is centered in its MainLayout slot, never against the screen.
+          final width = (constraints.maxWidth - (floating ? 36.0 : 0.0))
+              .clamp(0.0, 600.0)
               .toDouble();
           return Padding(
-            padding: EdgeInsets.only(bottom: floating ? 10 : 0),
+            padding: EdgeInsets.only(bottom: floating ? 12 : 0),
             child: Align(
               alignment: Alignment.bottomCenter,
               child: Container(
-                width: navWidth,
-                padding: EdgeInsets.all(floating ? 7 : 5),
+                width: width,
+                padding: EdgeInsets.all(floating ? 9 : 7),
                 decoration: BoxDecoration(
                   color: palette.surface,
-                  borderRadius: BorderRadius.circular(floating ? 24 : 20),
+                  borderRadius: BorderRadius.circular(floating ? 28 : 22),
                   border: Border.all(
-                    color: palette.border.withValues(alpha: 0.14),
+                    color: palette.border.withValues(alpha: 0.22),
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.10),
-                      blurRadius: 28,
-                      spreadRadius: -8,
-                      offset: const Offset(0, 8),
+                      color: Colors.black.withValues(alpha: 0.13),
+                      blurRadius: 30,
+                      spreadRadius: -7,
+                      offset: const Offset(0, 12),
+                    ),
+                    BoxShadow(
+                      color: Colors.white.withValues(
+                        alpha: palette.isDark ? 0.025 : 0.72,
+                      ),
+                      blurRadius: 1,
+                      offset: const Offset(0, 1),
                     ),
                   ],
                 ),
@@ -533,46 +567,72 @@ class _AppBottomNavigationItem extends StatelessWidget {
         child: AnimatedContainer(
           duration: AppMotion.standard,
           curve: AppMotion.enter,
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          constraints: const BoxConstraints(minHeight: 66),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
           decoration: BoxDecoration(
             color: selected
-                ? palette.primary.withValues(alpha: 0.12)
+                ? palette.primary.withValues(alpha: 0.075)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
+            border: selected
+                ? Border.all(
+                    color: palette.primary.withValues(alpha: 0.12),
+                  )
+                : null,
           ),
-          child: Row(
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              AnimatedSwitcher(
-                duration: AppMotion.fast,
-                switchInCurve: AppMotion.enter,
-                switchOutCurve: AppMotion.exit,
-                child: IconTheme(
-                  key: ValueKey(selected),
-                  data: IconThemeData(color: foreground, size: 20),
-                  child: selected
-                      ? destination.selectedIcon
-                      : destination.icon,
+              AnimatedContainer(
+                duration: AppMotion.standard,
+                curve: AppMotion.enter,
+                width: selected ? 42 : 38,
+                height: selected ? 36 : 32,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? palette.primary.withValues(alpha: 0.17)
+                      : palette.textSecondary.withValues(alpha: 0.055),
+                  borderRadius: BorderRadius.circular(selected ? 13 : 11),
+                  boxShadow: selected
+                      ? [
+                          BoxShadow(
+                            color: palette.primary.withValues(alpha: 0.16),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Center(
+                  child: AnimatedSwitcher(
+                    duration: AppMotion.fast,
+                    switchInCurve: AppMotion.enter,
+                    switchOutCurve: AppMotion.exit,
+                    child: IconTheme(
+                      key: ValueKey(selected),
+                      data: IconThemeData(color: foreground, size: 21),
+                      child: selected
+                          ? destination.selectedIcon
+                          : destination.icon,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 7),
-              Flexible(
-                child: AnimatedDefaultTextStyle(
-                  duration: AppMotion.fast,
-                  curve: AppMotion.enter,
-                  style: TextStyle(
-                    fontSize: AppDesign.textCaption,
-                    height: 1.1,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: foreground,
-                  ),
-                  child: Text(
-                    destination.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+              const SizedBox(height: 5),
+              AnimatedDefaultTextStyle(
+                duration: AppMotion.fast,
+                curve: AppMotion.enter,
+                style: TextStyle(
+                  fontSize: AppDesign.textCaption,
+                  height: 1.1,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: foreground,
+                ),
+                child: Text(
+                  destination.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
