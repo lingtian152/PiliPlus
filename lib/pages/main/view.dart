@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
-import 'package:PiliPlus/common/widgets/floating_navigation_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/main_layout.dart';
@@ -150,168 +149,162 @@ class _MainAppState extends PopScopeState<MainApp>
   }
 
   Widget? get _bottomNav {
-    Widget? bottomNav;
-    if (_mainController.navigationBars.length > 1) {
-      if (_mainController.floatingNavBar) {
-        bottomNav = Obx(
-          () => FloatingNavigationBar(
-            onDestinationSelected: _mainController.setIndex,
-            selectedIndex: _mainController.selectedIndex.value,
-            destinations: _mainController.navigationBars
-                .map(
-                  (e) => FloatingNavigationDestination(
-                    label: e.label,
-                    icon: _buildIcon(type: e),
-                    selectedIcon: _buildIcon(type: e, selected: true),
-                  ),
-                )
-                .toList(),
-          ),
-        );
-      } else if (_mainController.enableMYBar) {
-        bottomNav = Obx(
-          () => NavigationBar(
-            maintainBottomViewPadding: true,
-            onDestinationSelected: _mainController.setIndex,
-            selectedIndex: _mainController.selectedIndex.value,
-            destinations: _mainController.navigationBars
-                .map(
-                  (e) => NavigationDestination(
-                    label: e.label,
-                    icon: _buildIcon(type: e),
-                    selectedIcon: _buildIcon(type: e, selected: true),
-                  ),
-                )
-                .toList(),
-          ),
-        );
-      } else {
-        bottomNav = Obx(
-          () => BottomNavigationBar(
-            currentIndex: _mainController.selectedIndex.value,
-            onTap: _mainController.setIndex,
-            iconSize: 16,
-            selectedFontSize: 12,
-            unselectedFontSize: 12,
-            type: .fixed,
-            items: _mainController.navigationBars
-                .map(
-                  (e) => BottomNavigationBarItem(
-                    label: e.label,
-                    icon: _buildIcon(type: e),
-                    activeIcon: _buildIcon(type: e, selected: true),
-                  ),
-                )
-                .toList(),
+    if (_mainController.navigationBars.length <= 1) return null;
+
+    Widget bottomNav = Obx(
+      () => _AppBottomNavigationBar(
+        selectedIndex: _mainController.selectedIndex.value,
+        floating: _mainController.floatingNavBar,
+        destinations: _mainController.navigationBars
+            .map(
+              (item) => _AppNavigationDestination(
+                label: item.label,
+                icon: _buildIcon(type: item),
+                selectedIcon: _buildIcon(type: item, selected: true),
+              ),
+            )
+            .toList(),
+        onSelected: _mainController.setIndex,
+      ),
+    );
+
+    if (_mainController.hideBottomBar) {
+      if (_mainController.barOffset case final barOffset?) {
+        return Obx(
+          () => FractionalTranslation(
+            translation: Offset(0, barOffset.value / Style.topBarHeight),
+            child: bottomNav,
           ),
         );
       }
-
-      if (_mainController.hideBottomBar) {
-        if (_mainController.barOffset case final barOffset?) {
-          return Obx(
-            () => FractionalTranslation(
-              translation: Offset(
-                0.0,
-                barOffset.value / Style.topBarHeight,
-              ),
-              child: bottomNav,
-            ),
-          );
-        }
-        if (_mainController.showBottomBar case final showBottomBar?) {
-          return Obx(
-            () => AnimatedSlide(
-              curve: AppMotion.enter,
-              duration: AppMotion.emphasized,
-              offset: Offset(0, showBottomBar.value ? 0 : 1),
-              child: bottomNav,
-            ),
-          );
-        }
+      if (_mainController.showBottomBar case final showBottomBar?) {
+        return Obx(
+          () => AnimatedSlide(
+            curve: AppMotion.enter,
+            duration: AppMotion.emphasized,
+            offset: Offset(0, showBottomBar.value ? 0 : 1),
+            child: bottomNav,
+          ),
+        );
       }
     }
-
     return bottomNav;
   }
 
   Widget _sideBar() {
-    if (_mainController.navigationBars.length > 1) {
-      if (MediaQuery.isTabletOf(context) && _mainController.optTabletNav) {
-        return Padding(
-          padding: const .only(top: 25),
-          child: MediaQuery.removePadding(
-            context: context,
-            removeRight: true,
-            child: Obx(
-              () => DrawerTheme(
-                data: DrawerThemeData(
-                  width:
-                      (_mainController.hideSideBarLabel ? 80 : 130) +
-                      _padding.left,
+    final compact = _mainController.hideSideBarLabel;
+    final width = (compact ? 76.0 : 184.0) + _padding.left;
+    return SizedBox(
+      width: width,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: _padding.left,
+          top: _padding.top + 12,
+          bottom: _padding.bottom + 12,
+          right: 8,
+        ),
+        child: Column(
+          children: [
+            if (!compact)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: userAndSearchVertical(),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: Column(
+                  children: [
+                    userAvatar(
+                      colorScheme: _colorScheme,
+                      mainController: _mainController,
+                    ),
+                    const SizedBox(height: 8),
+                    IconButton(
+                      tooltip: '搜索',
+                      icon: const Icon(Icons.search_outlined),
+                      onPressed: () => Get.toNamed('/search'),
+                    ),
+                  ],
                 ),
-                child: NavigationDrawer(
-                  /// apply `lib/scripts/navigation_drawer.patch`
-                  flex: 5,
-                  backgroundColor: Colors.transparent,
-                  onDestinationSelected: _mainController.setIndex,
-                  selectedIndex: _mainController.selectedIndex.value,
-                  header: Expanded(flex: 4, child: userAndSearchVertical()),
-                  tilePadding: const .symmetric(vertical: 5, horizontal: 12),
-                  indicatorShape: _mainController.hideSideBarLabel
-                      ? const RoundedRectangleBorder(
-                          borderRadius: .all(.circular(12)),
-                        )
-                      : const RoundedRectangleBorder(
-                          borderRadius: .all(.circular(16)),
-                        ),
-                  children: _mainController.navigationBars
-                      .map(
-                        (e) => NavigationDrawerDestination(
-                          label: _mainController.hideSideBarLabel
-                              ? Semantics(
-                                  label: e.label,
-                                  child: const SizedBox.shrink(),
-                                )
-                              : Text(e.label),
-                          icon: _buildIcon(type: e),
-                          selectedIcon: _buildIcon(
-                            type: e,
-                            selected: true,
+              ),
+            Expanded(
+              child: Obx(
+                () => ListView.builder(
+                  padding: EdgeInsets.zero,
+                  itemCount: _mainController.navigationBars.length,
+                  itemBuilder: (context, index) {
+                    final item = _mainController.navigationBars[index];
+                    final selected =
+                        index == _mainController.selectedIndex.value;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Tooltip(
+                        message: compact ? item.label : '',
+                        child: Material(
+                          color: selected
+                              ? _colorScheme.primary.withValues(alpha: 0.12)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => _mainController.setIndex(index),
+                            child: AnimatedContainer(
+                              duration: AppMotion.fast,
+                              curve: AppMotion.enter,
+                              height: 46,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: compact ? 0 : 14,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: compact
+                                    ? MainAxisAlignment.center
+                                    : MainAxisAlignment.start,
+                                children: [
+                                  IconTheme(
+                                    data: IconThemeData(
+                                      color: selected
+                                          ? _colorScheme.primary
+                                          : _colorScheme.onSurfaceVariant,
+                                      size: 21,
+                                    ),
+                                    child: _buildIcon(
+                                      type: item,
+                                      selected: selected,
+                                    ),
+                                  ),
+                                  if (!compact) ...[
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Text(
+                                        item.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: selected
+                                              ? _colorScheme.primary
+                                              : _colorScheme.onSurface,
+                                          fontWeight: selected
+                                              ? FontWeight.w600
+                                              : FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                      )
-                      .toList(),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
-          ),
-        );
-      }
-      return Obx(
-        () => NavigationRail(
-          groupAlignment: 0.5,
-          labelType: _mainController.hideSideBarLabel ? .none : .selected,
-          leading: userAndSearchVertical(),
-          backgroundColor: Colors.transparent,
-          onDestinationSelected: _mainController.setIndex,
-          selectedIndex: _mainController.selectedIndex.value,
-          destinations: _mainController.navigationBars
-              .map(
-                (e) => NavigationRailDestination(
-                  label: Text(e.label),
-                  icon: _buildIcon(type: e),
-                  selectedIcon: _buildIcon(type: e, selected: true),
-                ),
-              )
-              .toList(),
+          ],
         ),
-      );
-    }
-    return Container(
-      width: 80,
-      margin: .only(top: 12 + _padding.top, left: _padding.left),
-      child: userAndSearchVertical(),
+      ),
     );
   }
 
@@ -419,6 +412,167 @@ class _MainAppState extends PopScopeState<MainApp>
           onPressed: () => Get.toNamed('/search'),
         ),
       ],
+    );
+  }
+}
+
+
+class _AppNavigationDestination {
+  const _AppNavigationDestination({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+  });
+
+  final String label;
+  final Widget icon;
+  final Widget selectedIcon;
+}
+
+class _AppBottomNavigationBar extends StatelessWidget {
+  const _AppBottomNavigationBar({
+    required this.destinations,
+    required this.selectedIndex,
+    required this.onSelected,
+    required this.floating,
+  });
+
+  final List<_AppNavigationDestination> destinations;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final bool floating;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = ColorScheme.of(context);
+    final width = MediaQuery.sizeOf(context).width;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          floating ? 16 : 0,
+          floating ? 0 : 6,
+          floating ? 16 : 0,
+          floating ? 8 : 0,
+        ),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Container(
+            width: floating ? (width - 32).clamp(0, 560).toDouble() : width,
+            padding: EdgeInsets.symmetric(
+              horizontal: floating ? 6 : 4,
+              vertical: floating ? 6 : 4,
+            ),
+            decoration: BoxDecoration(
+              color: colorScheme.surface,
+              borderRadius: floating
+                  ? BorderRadius.circular(22)
+                  : const BorderRadius.vertical(top: Radius.circular(14)),
+              border: Border.all(
+                color: colorScheme.outline.withValues(alpha: 0.10),
+              ),
+              boxShadow: floating
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 22,
+                        offset: const Offset(0, 5),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              children: [
+                for (var index = 0; index < destinations.length; index++)
+                  Expanded(
+                    child: _AppBottomNavigationItem(
+                      destination: destinations[index],
+                      selected: index == selectedIndex,
+                      onTap: () => onSelected(index),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AppBottomNavigationItem extends StatelessWidget {
+  const _AppBottomNavigationItem({
+    required this.destination,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _AppNavigationDestination destination;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = ColorScheme.of(context);
+    final foreground = selected
+        ? colorScheme.primary
+        : colorScheme.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: destination.label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: AppMotion.standard,
+            curve: AppMotion.enter,
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
+            decoration: BoxDecoration(
+              color: selected
+                  ? colorScheme.primary.withValues(alpha: 0.10)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedSwitcher(
+                  duration: AppMotion.fast,
+                  switchInCurve: AppMotion.enter,
+                  switchOutCurve: AppMotion.exit,
+                  child: IconTheme(
+                    key: ValueKey(selected),
+                    data: IconThemeData(color: foreground, size: 21),
+                    child: selected
+                        ? destination.selectedIcon
+                        : destination.icon,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                AnimatedDefaultTextStyle(
+                  duration: AppMotion.fast,
+                  curve: AppMotion.enter,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    height: 1.1,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: foreground,
+                  ),
+                  child: Text(
+                    destination.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
