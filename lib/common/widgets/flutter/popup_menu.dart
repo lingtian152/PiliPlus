@@ -1,6 +1,6 @@
 import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter/material.dart' show PopupMenuEntry;
+import 'package:material_ui/material_ui.dart' show PopupMenuEntry;
 
 /// Custom menu entry that uses PiliPlus typography and spacing tokens.
 class CustomPopupMenuItem<T> extends PopupMenuEntry<T> {
