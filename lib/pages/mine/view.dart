@@ -134,7 +134,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                         Icon(e.icon, color: palette.primary),
                         Text(
                           e.title,
-                          style: TextStyle(fontSize: 13, color: palette.textSecondary),
+                          style: TextStyle(fontSize: AppDesign.textSmall, color: palette.textSecondary),
                         ),
                       ],
                     ),
@@ -562,7 +562,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                 children: [
                   TextSpan(
                     text: '${tab.label}  ',
-                    style: TextStyle(fontSize: 16, fontWeight: .bold, color: palette.text),
+                    style: TextStyle(fontSize: AppDesign.textTitle, fontWeight: .bold, color: palette.text),
                   ),
                   if (tabCtr.count != null)
                     TextSpan(
