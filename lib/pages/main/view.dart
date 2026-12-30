@@ -20,7 +20,8 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart'
+    show ColorScheme, Icon, Icons, IconTheme, IconThemeData;
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 
 class MainApp extends StatefulWidget {
@@ -316,10 +317,14 @@ class _MainAppState extends PopScopeState<MainApp>
   Widget build(BuildContext context) {
     Widget child;
     if (_mainController.mainTabBarView) {
-      child = TabBarView(
+      child = PageView(
         controller: _mainController.controller,
         physics: const NeverScrollableScrollPhysics(),
-        scrollDirection: _mainController.useBottomNav ? .horizontal : .vertical,
+        scrollDirection: _mainController.mainTabBarView &&
+                !_mainController.useBottomNav
+            ? Axis.vertical
+            : Axis.horizontal,
+        onPageChanged: _mainController.syncPageIndex,
         children: _mainController.navigationBars.map((i) => i.page).toList(),
       );
     } else {
@@ -348,7 +353,7 @@ class _MainAppState extends PopScopeState<MainApp>
         decoration: BoxDecoration(
           border: Border(
             right: BorderSide(
-              color: _colorScheme.outline.withValues(alpha: 0.06),
+              color: _palette.border.withValues(alpha: 0.10),
             ),
           ),
         ),
@@ -357,7 +362,8 @@ class _MainAppState extends PopScopeState<MainApp>
       padding = .only(top: _padding.top, right: _padding.right);
     }
 
-    child = Material(
+    child = ColoredBox(
+      color: _palette.background,
       child: MainLayout(
         sideBar: sideBar,
         bottomNav: bottomNav,
@@ -388,12 +394,9 @@ class _MainAppState extends PopScopeState<MainApp>
         ? Obx(
             () {
               final dynCount = _mainController.dynCount.value;
-              return Badge(
-                isLabelVisible: dynCount > 0,
-                label: _mainController.dynamicBadgeMode == .number
-                    ? Text(dynCount.toString())
-                    : null,
-                padding: const .symmetric(horizontal: 6),
+              return _AppCountBadge(
+                count: dynCount,
+                showNumber: _mainController.dynamicBadgeMode == .number,
                 child: icon,
               );
             },
@@ -610,6 +613,58 @@ class _AppIconAction extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+class _AppCountBadge extends StatelessWidget {
+  const _AppCountBadge({
+    required this.count,
+    required this.showNumber,
+    required this.child,
+  });
+
+  final int count;
+  final bool showNumber;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (count <= 0) return child;
+    final palette = AppTheme.of(context);
+    final label = count > 99 ? '99+' : count.toString();
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        Positioned(
+          top: -5,
+          right: -7,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
+            padding: showNumber
+                ? const EdgeInsets.symmetric(horizontal: 4, vertical: 1)
+                : EdgeInsets.zero,
+            decoration: BoxDecoration(
+              color: palette.error,
+              border: Border.all(color: palette.surface, width: 1.5),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: showNumber
+                ? Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 9,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  )
+                : const SizedBox(width: 6, height: 6),
+          ),
+        ),
+      ],
     );
   }
 }
