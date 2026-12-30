@@ -268,8 +268,8 @@ class _MainAppState extends PopScopeState<MainApp>
                                   IconTheme(
                                     data: IconThemeData(
                                       color: selected
-                                          ? _colorScheme.primary
-                                          : _colorScheme.onSurfaceVariant,
+                                          ? _palette.primary
+                                          : _palette.textSecondary,
                                       size: 21,
                                     ),
                                     child: _buildIcon(
@@ -286,8 +286,8 @@ class _MainAppState extends PopScopeState<MainApp>
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           color: selected
-                                              ? _colorScheme.primary
-                                              : _colorScheme.onSurface,
+                                              ? _palette.primary
+                                              : _palette.text,
                                           fontWeight: selected
                                               ? FontWeight.w600
                                               : FontWeight.w500,
@@ -495,8 +495,7 @@ class _AppBottomNavigationBar extends StatelessWidget {
                       onTap: () => onSelected(index),
                     ),
                   ),
-              ],
-            ),
+            ],
           ),
         ),
       ),
@@ -527,19 +526,19 @@ class _AppBottomNavigationItem extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: AnimatedContainer(
-            duration: AppMotion.standard,
-            curve: AppMotion.enter,
-            constraints: const BoxConstraints(minHeight: 52),
-            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
-            decoration: BoxDecoration(
-              color: selected
-                  ? palette.primary.withValues(alpha: 0.10)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+          duration: AppMotion.standard,
+          curve: AppMotion.enter,
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
+          decoration: BoxDecoration(
+            color: selected
+                ? palette.primary.withValues(alpha: 0.10)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
                 AnimatedSwitcher(
                   duration: AppMotion.fast,
                   switchInCurve: AppMotion.enter,
