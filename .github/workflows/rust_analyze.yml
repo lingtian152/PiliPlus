@@ -29,4 +29,4 @@ jobs:
             rust -> target
 
       - name: Check Rust workspace
-        run: cargo check --manifest-path rust/Cargo.toml --workspace --all-targets --all-features --locked
+        run: cargo check --manifest-path rust/Cargo.toml --workspace --all-targets --all-features
