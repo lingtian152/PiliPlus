@@ -64,7 +64,7 @@ class _MultiSelectDialogState<T> extends State<MultiSelectDialog<T>> {
                       ),
                       alignment: Alignment.center,
                       child: checked
-                          ? const Icon(Icons.check, size: 14, color: Color(0xFFFFFFFF))
+                          ? const Text('✓', style: TextStyle(fontSize: 13, color: Color(0xFFFFFFFF), height: 1))
                           : null,
                     ),
                     const SizedBox(width: 12),
