@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:PiliPlus/common/theme/app_theme.dart';
+import 'package:PiliPlus/common/widgets/dialog/app_dialog.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/video.dart';
@@ -11,7 +13,6 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:material_ui/material_ui.dart';
 
 class SelectDialog<T> extends StatelessWidget {
   final T? value;
@@ -32,37 +33,61 @@ class SelectDialog<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titleMedium = TextTheme.of(context).titleMedium!;
-    return AlertDialog(
-      clipBehavior: Clip.hardEdge,
+    final palette = AppTheme.of(context);
+    return AppDialog(
+      width: subtitleBuilder != null ? 320 : 440,
       title: Text(title),
-      constraints: subtitleBuilder != null
-          ? const BoxConstraints.tightFor(width: 320)
-          : null,
-      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-      content: Material(
-        type: .transparency,
-        child: SingleChildScrollView(
-          child: RadioGroup<T>(
-            onChanged: (v) => Navigator.of(context).pop(v ?? value),
-            groupValue: value,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: List.generate(
-                values.length,
-                (index) {
-                  final item = values[index];
-                  return RadioListTile<T>(
-                    toggleable: toggleable,
-                    dense: true,
-                    value: item.$1,
-                    title: Text(item.$2, style: titleMedium),
-                    subtitle: subtitleBuilder?.call(context, index, item.$1),
-                  );
-                },
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(values.length, (index) {
+            final item = values[index];
+            final selected = item.$1 == value;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.of(context).pop(item.$1),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selected ? palette.primary : palette.border,
+                          width: selected ? 6 : 1.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.$2,
+                            style: TextStyle(
+                              color: palette.text,
+                              fontSize: 14,
+                              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                            ),
+                          ),
+                          if (subtitleBuilder?.call(context, index, item.$1)
+                              case final subtitle?)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: subtitle,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
+            );
+          }),
         ),
       ),
     );
