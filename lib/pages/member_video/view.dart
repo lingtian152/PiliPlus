@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -136,7 +137,7 @@ class _MemberVideoState extends State<MemberVideo>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final theme = Theme.of(context);
+    final palette = AppTheme.of(context);
     final padding = MediaQuery.viewPaddingOf(context);
     Widget child = CustomScrollView(
       physics: ReloadScrollPhysics(controller: _controller),
@@ -144,7 +145,7 @@ class _MemberVideoState extends State<MemberVideo>
         SliverPadding(
           padding: EdgeInsets.only(bottom: padding.bottom + 100),
           sliver: Obx(
-            () => _buildBody(theme, _controller.loadingState.value),
+            () => _buildBody(Theme.of(context), _controller.loadingState.value),
           ),
         ),
       ],
@@ -245,7 +246,7 @@ class _MemberVideoState extends State<MemberVideo>
 
   Widget _buildHeader(ThemeData theme) {
     return SliverFloatingHeaderWidget(
-      backgroundColor: theme.colorScheme.surface,
+      backgroundColor: AppTheme.of(context).surface,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 2.5, 8, 2.5),
         child: Row(
@@ -284,7 +285,7 @@ class _MemberVideoState extends State<MemberVideo>
           icon: Icon(
             Icons.play_circle_outline_rounded,
             size: 16,
-            color: theme.colorScheme.secondary,
+            color: AppTheme.of(context).secondary,
           ),
           label: Text(
             episodicButton?.text ?? '播放全部',
