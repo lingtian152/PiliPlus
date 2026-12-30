@@ -526,6 +526,7 @@ void _showUiScaleDialog(
           ],
         ),
       ),
+      ),
       actions: [
         AppDialogAction(
           label: '重置',
