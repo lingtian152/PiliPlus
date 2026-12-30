@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -74,7 +75,7 @@ class _DynamicsTabPageState extends State<DynamicsTabPage>
         response != null && response.isNotEmpty
             ? GlobalData().dynamicsWaterfallFlow
                   ? SliverMasonryGrid(
-                      crossAxisSpacing: 4,
+                      crossAxisSpacing: AppDesign.space2,
                       gridDelegate: dynGridDelegate,
                       delegate: SliverChildBuilderDelegate(
                         (context, index) => _itemBuilder(response, index),
