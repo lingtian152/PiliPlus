@@ -22,7 +22,7 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:collection/collection.dart';
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:get/get.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart' show Curves, PageController;
 
 class MainController extends GetxController
     with GetSingleTickerProviderStateMixin, AccountMixin {
@@ -73,13 +73,7 @@ class MainController extends GetxController
     super.onInit();
     setNavBarConfig();
 
-    controller = mainTabBarView
-        ? (TabController(
-            vsync: this,
-            initialIndex: selectedIndex.value,
-            length: navigationBars.length,
-          )..addListener(_syncTabIndex))
-        : PageController(initialPage: selectedIndex.value);
+    controller = PageController(initialPage: selectedIndex.value);
 
     hideBottomBar =
         !useSideBar && navigationBars.length > 1 && Pref.hideBottomBar;
@@ -273,7 +267,8 @@ class MainController extends GetxController
       setIndex(_mineIndex!);
     } else {
       Get.to(
-        const Material(
+        const DecoratedBox(
+          decoration: BoxDecoration(),
           child: ViewSafeArea(
             top: true,
             child: MinePage(showBackBtn: true),
@@ -283,8 +278,7 @@ class MainController extends GetxController
     }
   }
 
-  void _syncTabIndex() {
-    final index = (controller as TabController).index;
+  void syncPageIndex(int index) {
     if (selectedIndex.value != index) {
       selectedIndex.value = index;
     }
@@ -296,19 +290,11 @@ class MainController extends GetxController
     final currentNav = navigationBars[value];
     if (value != selectedIndex.value) {
       selectedIndex.value = value;
-      if (mainTabBarView) {
-        controller.animateTo(
-          value,
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOutCubic,
-        );
-      } else {
-        controller.animateToPage(
-          value,
-          duration: const Duration(milliseconds: 320),
-          curve: Curves.easeInOutCubicEmphasized,
-        );
-      }
+      controller.animateToPage(
+        value,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
       if (currentNav == NavigationBarType.home) {
         checkDefaultSearch();
         checkUnread();
