@@ -1,7 +1,8 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/models/common/setting_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 class CommonSetting extends StatefulWidget {
   const CommonSetting({
@@ -49,7 +50,21 @@ class _CommonSettingState extends State<CommonSetting> {
   Widget build(BuildContext context) {
     final showAppBar = widget.showAppBar;
     return SimpleScaffold(
-      appBar: showAppBar ? AppBar(title: Text(widget.settingType.title)) : null,
+      appBar: showAppBar
+          ? Container(
+              height: 56,
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              decoration: BoxDecoration(
+                color: AppTheme.of(context).surface,
+                border: Border(bottom: BorderSide(color: AppTheme.of(context).divider)),
+              ),
+              child: Text(
+                widget.settingType.title,
+                style: TextStyle(color: AppTheme.of(context).text, fontSize: 18, fontWeight: FontWeight.w600),
+              ),
+            )
+          : null,
       body: ListView.builder(
         key: ValueKey(widget.settingType),
         padding: EdgeInsets.only(
