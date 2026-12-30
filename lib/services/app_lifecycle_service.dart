@@ -19,9 +19,12 @@ class ApplicationLifecycleService with WidgetsBindingObserver {
   static final instance = ApplicationLifecycleService._();
 
   bool _shutdownStarted = false;
+  bool _registered = false;
 
   /// Register once after the app has initialized its platform bindings.
   void register() {
+    if (_registered) return;
+    _registered = true;
     WidgetsBinding.instance.addObserver(this);
   }
 
