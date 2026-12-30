@@ -5,8 +5,6 @@ import 'dart:math' show max, min;
 import 'dart:ui' as ui;
 
 import 'package:PiliPlus/common/assets.dart';
-import 'package:PiliPlus/http/browser_ua.dart';
-import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/rust_http_engine.dart';
 import 'package:PiliPlus/http/request_headers.dart';
@@ -1063,8 +1061,9 @@ class PlPlayerController
         player.setProperty('force-window', 'no');
       }
       player.setMediaHeader(
-        userAgent: BrowserUa.pc,
-        referer: HttpString.baseUrl,
+        userAgent: RequestHeaders.media['user-agent']!,
+        referer: RequestHeaders.media['referer']!,
+        headers: RequestHeaders.mediaCachePolicy,
       );
       _startListeners(player);
       return player;
