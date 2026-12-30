@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:PiliPlus/common/widgets/app_switch.dart';
+import 'package:PiliPlus/common/widgets/dialog/app_dialog.dart';
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
@@ -208,9 +209,9 @@ Future<void> _showLiveCDNDialog(
   VoidCallback setState,
 ) async {
   String host = Pref.liveCdnUrl ?? '';
-  String? res = await showDialog<String>(
+  String? res = await showAppDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
       title: const Text('输入CDN host'),
       content: TextFormField(
         initialValue: host,
@@ -218,16 +219,11 @@ Future<void> _showLiveCDNDialog(
         onChanged: (value) => host = value,
       ),
       actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
+        AppDialogAction(label: '取消', onPressed: Get.back),
+        AppDialogAction(
+          label: '确定',
+          isPrimary: true,
           onPressed: () => Get.back(result: host),
-          child: const Text('确定'),
         ),
       ],
     ),
@@ -479,9 +475,9 @@ Future<void> _showHwDecDialog(
 
 void _showAutoSyncDialog(BuildContext context, VoidCallback setState) {
   String autosync = Pref.autosync.toString();
-  showDialog(
+  showAppDialog(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
       title: const Text('自动同步'),
       content: TextFormField(
         autofocus: true,
@@ -491,17 +487,12 @@ void _showAutoSyncDialog(BuildContext context, VoidCallback setState) {
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       ),
       actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
+        AppDialogAction(label: '取消', onPressed: Get.back),
+        AppDialogAction(
+          label: '确定',
+          isPrimary: true,
           onPressed: () async {
             try {
-              // validate
               int.parse(autosync);
               Get.back();
               await GStorage.setting.put(SettingBoxKey.autosync, autosync);
@@ -510,7 +501,6 @@ void _showAutoSyncDialog(BuildContext context, VoidCallback setState) {
               SmartDialog.showToast(e.toString());
             }
           },
-          child: const Text('确定'),
         ),
       ],
     ),
@@ -539,14 +529,10 @@ void _showDecimalDialog(
         decoration: suffix == null ? null : InputDecoration(suffixText: suffix),
       ),
       actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
+        AppDialogAction(label: '取消', onPressed: Get.back),
+        AppDialogAction(
+          label: '确定',
+          isPrimary: true,
           onPressed: () async {
             try {
               final val = double.parse(value);
@@ -557,7 +543,6 @@ void _showDecimalDialog(
               SmartDialog.showToast(e.toString());
             }
           },
-          child: const Text('确定'),
         ),
       ],
     ),
