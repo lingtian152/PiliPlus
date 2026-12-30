@@ -1,4 +1,5 @@
-//! Reusable asynchronous networking core shared by native integrations.
+//! 可被播放器、下载器及其他原生模块复用的异步网络核心。
+//! 统一导出 HTTP 客户端、进程级 runtime、请求/响应结构和账号上下文。
 
 mod client;
 mod client_pool;
