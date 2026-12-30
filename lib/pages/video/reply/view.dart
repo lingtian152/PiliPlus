@@ -42,6 +42,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
         FabMixin,
         ReplyFooterMixin<VideoReplyPanel, MainListReply> {
   @override
+  late ColorScheme colorScheme;
   late AppPalette palette;
   @override
   late VideoReplyController controller;
@@ -64,6 +65,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
   void didChangeDependencies() {
     super.didChangeDependencies();
     controller.didChangeDependencies(context);
+    colorScheme = ColorScheme.of(context);
     palette = AppTheme.of(context);
   }
 
