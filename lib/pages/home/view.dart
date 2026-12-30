@@ -11,7 +11,7 @@ import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
-import 'package:flutter/material.dart' show Icon, Icons;
+import 'package:flutter/material.dart' show Colors, Icon, Icons;
 import 'package:flutter/widgets.dart';
 
 class HomePage extends StatefulWidget {
@@ -123,7 +123,7 @@ class _HomePageState extends CommonPageState<HomePage>
       children: [
         searchBar(),
         const SizedBox(width: 4),
-        msgBadge(_mainController),
+        msgBadge(_mainController, _palette),
         const SizedBox(width: 8),
         userAvatar(palette: _palette, mainController: _mainController),
       ],
@@ -289,7 +289,7 @@ Widget userAvatar({
   );
 }
 
-Widget msgBadge(MainController mainController) {
+Widget msgBadge(MainController mainController, AppPalette palette) {
   return Obx(
     () {
       if (mainController.accountService.isLogin.value) {
@@ -312,7 +312,7 @@ Widget msgBadge(MainController mainController) {
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Icon(Icons.notifications_none, color: AppTheme.of(Get.context!).palette.textSecondary),
+                    Icon(Icons.notifications_none, color: palette.textSecondary),
                     if (mainController.msgBadgeMode != .hidden && count != null)
                       Positioned(
                         right: -8,
@@ -323,7 +323,7 @@ Widget msgBadge(MainController mainController) {
                               ? const EdgeInsets.symmetric(horizontal: 4, vertical: 1)
                               : EdgeInsets.zero,
                           decoration: BoxDecoration(
-                            color: AppTheme.of(Get.context!).palette.error,
+                            color: palette.error,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: isNumBadge
