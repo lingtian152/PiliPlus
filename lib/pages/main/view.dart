@@ -500,17 +500,38 @@ class _AppBottomNavigationBar extends StatelessWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: palette.surfaceRaised,
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        palette.surfaceRaised,
+                        palette.surfaceSunken,
+                      ],
+                      stops: const [0.0, 1.0],
+                    ),
                     borderRadius: BorderRadius.circular(floating ? 20 : 16),
-                    border: Border.all(
-                      color: palette.divider.withValues(alpha: 0.82),
+                    border: Border(
+                      top: BorderSide(
+                        color: Colors.white.withValues(
+                          alpha: palette.isDark ? 0.10 : 0.72,
+                        ),
+                      ),
+                      left: BorderSide(
+                        color: palette.divider.withValues(alpha: 0.68),
+                      ),
+                      right: BorderSide(
+                        color: palette.divider.withValues(alpha: 0.68),
+                      ),
+                      bottom: BorderSide(
+                        color: palette.divider.withValues(alpha: 0.92),
+                      ),
                     ),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(
-                          alpha: palette.isDark ? 0.18 : 0.06,
+                          alpha: palette.isDark ? 0.20 : 0.07,
                         ),
-                        blurRadius: floating ? 16 : 10,
+                        blurRadius: floating ? 15 : 9,
                         spreadRadius: -7,
                         offset: Offset(0, floating ? 5 : 2),
                       ),
@@ -651,14 +672,45 @@ class _NavigationGlyph extends StatelessWidget {
       width: 28,
       height: 26,
       decoration: BoxDecoration(
-        color: selected
-            ? palette.primary.withValues(alpha: palette.isDark ? 0.20 : 0.09)
-            : Colors.transparent,
+        gradient: selected
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  palette.primary.withValues(
+                    alpha: palette.isDark ? 0.25 : 0.15,
+                  ),
+                  palette.primary.withValues(
+                    alpha: palette.isDark ? 0.13 : 0.07,
+                  ),
+                ],
+              )
+            : null,
+        color: selected ? null : Colors.transparent,
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(
-          color: selected
-              ? palette.primary.withValues(alpha: 0.14)
-              : Colors.transparent,
+        border: Border(
+          top: BorderSide(
+            color: selected
+                ? Colors.white.withValues(
+                    alpha: palette.isDark ? 0.12 : 0.52,
+                  )
+                : Colors.transparent,
+          ),
+          left: BorderSide(
+            color: selected
+                ? palette.primary.withValues(alpha: 0.12)
+                : Colors.transparent,
+          ),
+          right: BorderSide(
+            color: selected
+                ? palette.primary.withValues(alpha: 0.12)
+                : Colors.transparent,
+          ),
+          bottom: BorderSide(
+            color: selected
+                ? palette.primary.withValues(alpha: 0.20)
+                : Colors.transparent,
+          ),
         ),
       ),
       child: Center(child: icon),
