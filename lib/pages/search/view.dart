@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/disabled_icon.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -29,6 +30,7 @@ class _SearchPageState extends State<SearchPage> {
   final _tag = Utils.generateRandomString(6);
   late final SSearchController _searchController;
   late ThemeData theme;
+  late AppPalette palette;
   late bool isPortrait;
   late EdgeInsets padding;
 
@@ -42,6 +44,7 @@ class _SearchPageState extends State<SearchPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     theme = Theme.of(context);
+    palette = AppTheme.of(context);
     padding = MediaQuery.viewPaddingOf(context);
     isPortrait = MediaQuery.isPortraitOf(context);
   }
@@ -87,7 +90,7 @@ class _SearchPageState extends State<SearchPage> {
   PreferredSizeWidget get _buildAppBar => AppBar(
     shape: Border(
       bottom: BorderSide(
-        color: theme.dividerColor.withValues(alpha: 0.08),
+        color: palette.divider,
         width: 1,
       ),
     ),
@@ -156,7 +159,7 @@ class _SearchPageState extends State<SearchPage> {
                                     style: e.isEm
                                         ? TextStyle(
                                             fontWeight: .bold,
-                                            color: theme.colorScheme.primary,
+                                            color: palette.primary,
                                           )
                                         : null,
                                   ),
@@ -184,8 +187,8 @@ class _SearchPageState extends State<SearchPage> {
         fontWeight: .bold,
       ),
     );
-    final outline = theme.colorScheme.outline;
-    final secondary = theme.colorScheme.secondary;
+    final outline = palette.textSecondary;
+    final secondary = palette.secondary;
     final style = TextStyle(
       height: 1,
       fontSize: 13,
@@ -291,7 +294,7 @@ class _SearchPageState extends State<SearchPage> {
         if (list.isEmpty) {
           return const SliverToBoxAdapter();
         }
-        final secondary = theme.colorScheme.secondary;
+        final secondary = palette.secondary;
         return SliverPadding(
           padding: .fromLTRB(
             10,
@@ -382,7 +385,7 @@ class _SearchPageState extends State<SearchPage> {
           disable: !enable,
           child: Icon(
             Icons.history,
-            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+            color: palette.textSecondary.withValues(alpha: 0.8),
           ),
         ),
         style: const ButtonStyle(
@@ -407,7 +410,7 @@ class _SearchPageState extends State<SearchPage> {
     tooltip: '导入/导出历史记录',
     icon: Icon(
       Icons.import_export_outlined,
-      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+      color: palette.textSecondary.withValues(alpha: 0.8),
     ),
     style: const ButtonStyle(
       visualDensity: .comfortable,
