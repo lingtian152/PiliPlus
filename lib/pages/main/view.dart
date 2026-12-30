@@ -220,7 +220,7 @@ class _MainAppState extends PopScopeState<MainApp>
                 child: Column(
                   children: [
                     userAvatar(
-                      colorScheme: _colorScheme,
+                      palette: _palette,
                       mainController: _mainController,
                     ),
                     const SizedBox(height: 8),
@@ -407,7 +407,7 @@ class _MainAppState extends PopScopeState<MainApp>
   Widget userAndSearchVertical() {
     return Column(
       children: [
-        userAvatar(colorScheme: _colorScheme, mainController: _mainController),
+        userAvatar(palette: _palette, mainController: _mainController),
         const SizedBox(height: 8),
         msgBadge(_mainController),
         _AppIconAction(
