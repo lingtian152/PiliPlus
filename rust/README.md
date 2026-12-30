@@ -25,9 +25,37 @@ Rust unit tests can be run with:
 cargo test --workspace
 ```
 
-PiliPlus is migrating its HTTP transport in stages. The existing Dart/Dio stack
-remains the production transport; the FFI adapter added in this milestone is a
-low-level integration point and is not enabled for application requests yet.
+PiliPlus migrates its HTTP transport in stages. General application API calls
+still use Dart/Dio. The play URL request and media streaming proxy can use the
+Rust FFI path when the native library is available; Dio/direct mpv paths remain
+compatibility fallbacks.
+
+## Source layout and module ownership
+
+The repository keeps feature code close to its responsibility instead of
+collecting unrelated helpers in one large folder:
+
+- `lib/http/`: API endpoint modules, shared request configuration and the
+  Rust transport facade. Reusable HTTP policies live in
+  `request_headers.dart`; Rust response DTOs live in `rust/models.dart`.
+- `lib/services/`: application services and lifecycle coordination.
+  Download orchestration stays under `services/download/`; app shutdown is
+  coordinated by `app_lifecycle_service.dart`.
+- `lib/plugin/pl_player/`: player feature code. UI widgets, view models,
+  playback utilities and data models are separated into their respective
+  subdirectories; the controller remains the Flutter/platform integration
+  point.
+- `rust/http_engine/src/`: native playback, proxy, cache and file-resource
+  modules. `ffi.rs` is the shared C-ABI JSON boundary; it normalizes pointer
+  validation, UTF-8 decoding, panic handling and JSON error responses.
+- `rust/pili_network/src/`: reusable networking primitives shared by native
+  components, including the process-wide runtime, client pool, requests,
+  responses and account request context.
+
+When adding code, extend the closest existing feature module. Create a new
+shared module only when at least two call sites genuinely share the same
+policy or behavior; avoid moving platform-specific Flutter adapters into Rust
+just to make the directory tree look uniform.
 
 ## HTTP engine
 
@@ -99,8 +127,7 @@ final response = await RustHttpEngine.request(
 ```
 
 `RustHttpEngine.isAvailable` can be used to check whether the native library
-exports the request, string-free and streaming-proxy symbols. The adapter is
-not wired into the general `Request`/Dio API layer in this milestone.
+exports the request, string-free and streaming-proxy symbols. The adapter is not a replacement for the general `Request`/Dio API layer yet.
 
 ## Build and test the core
 
@@ -147,8 +174,9 @@ The Rust proxy:
 
 - Binds only to `127.0.0.1` on an ephemeral port and uses a per-process token.
 - Streams upstream response chunks instead of buffering complete media files.
-- Forwards HTTP `Range`, `If-Range`, conditional request headers and configured
-  User-Agent/Referer headers.
+- Forwards HTTP `Range`, `If-Range` and configured User-Agent/Referer headers.
+  Conditional validators are intentionally not forwarded because proxy media
+  responses use a no-store policy.
 - Preserves status codes and media headers such as `Content-Range`,
   `Accept-Ranges`, `Content-Length`, `ETag` and `Last-Modified`.
 - Restricts upstream URLs to HTTP(S) and blocks obvious localhost/private IP
