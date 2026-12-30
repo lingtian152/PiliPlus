@@ -447,11 +447,6 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
     final palette = AppTheme.of(context);
     final primary = palette.primary;
     final outline = palette.textSecondary;
-    late final btnStyle = TextButton.styleFrom(
-      tapTargetSize: .padded,
-      padding: const .symmetric(horizontal: 15),
-      foregroundColor: outline,
-    );
 
     return Padding(
       padding: .only(left: padding.left, right: padding.right),
@@ -489,11 +484,37 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
             count = text;
           }
           final color = status ? primary : outline;
-          return TextButton.icon(
-            style: btnStyle,
-            onPressed: onPressed,
-            label: Text(count, style: TextStyle(color: color)),
-            icon: Icon(status ? activatedIcon : icon, size: 16, color: color),
+          return Expanded(
+            child: Semantics(
+              button: true,
+              label: '$text，$count',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onPressed,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        status ? activatedIcon : icon,
+                        size: 16,
+                        color: color,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          count,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: color, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           );
         }
 
@@ -514,9 +535,8 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
               padding: .only(bottom: padding.bottom),
               child: Row(
                 children: [
-                  Expanded(
-                    child: Builder(
-                      builder: (btnContext) {
+                  Builder(
+                    builder: (btnContext) {
                         final forward = stats.forward;
                         return textIconButton(
                           text: '转发',
@@ -560,8 +580,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                             );
                           },
                         );
-                      },
-                    ),
+                    },
                   ),
                   // Expanded(
                   //   child: textIconButton(
@@ -571,31 +590,25 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                   //     onPressed: () => ShareUtils.shareText(controller.url),
                   //   ),
                   // ),
-                  Expanded(
-                    child: textIconButton(
+                  textIconButton(
                       icon: FontAwesomeIcons.star,
                       activatedIcon: FontAwesomeIcons.solidStar,
                       text: '收藏',
                       stat: stats.favorite,
                       onPressed: controller.onFav,
-                    ),
                   ),
-                  Expanded(
-                    child: textIconButton(
+                  textIconButton(
                       icon: FontAwesomeIcons.comment,
                       text: '评论',
                       stat: stats.comment,
                       onPressed: _jumpToComment,
-                    ),
                   ),
-                  Expanded(
-                    child: textIconButton(
+                  textIconButton(
                       icon: FontAwesomeIcons.thumbsUp,
                       activatedIcon: FontAwesomeIcons.solidThumbsUp,
                       text: '点赞',
                       stat: stats.like,
                       onPressed: controller.onLike,
-                    ),
                   ),
                 ],
               ),
