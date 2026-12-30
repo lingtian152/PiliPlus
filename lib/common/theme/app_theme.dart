@@ -89,6 +89,14 @@ abstract final class AppDesign {
   static const double radiusSmall = 8;
   static const double radiusMedium = 12;
   static const double radiusLarge = 18;
+  static const double navigationItemHeight = 46;
+  static const double navigationRailWidth = 184;
+  static const double navigationRailCompactWidth = 76;
+  static const double searchFieldHeight = 44;
+  static const double settingsRowHorizontalPadding = 16;
+  static const double settingsRowVerticalPadding = 12;
+  static const double dialogMaxWidth = 440;
+  static const double dialogMaxHeightFactor = 0.82;
   static const Duration motionFast = Duration(milliseconds: 140);
   static const Duration motionStandard = Duration(milliseconds: 220);
   static const Curve motionCurve = Curves.easeOutCubic;
