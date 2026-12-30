@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -1299,6 +1300,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     bool showIntro = true,
     VoidCallback? onTap,
   }) {
+    final palette = AppTheme.of(context);
     final tabs = [
       if (showIntro)
         videoDetailController.isFileSource ? '离线视频' : introText ?? '简介',
@@ -1339,9 +1341,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           animation: videoDetailController.tabCtr,
           builder: (context, _) => ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: AppDesign.space5),
             itemCount: tabs.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 22),
+            separatorBuilder: (_, _) => const SizedBox(width: AppDesign.space6),
             itemBuilder: (context, index) {
               final selected = videoDetailController.tabCtr.index == index;
               final text = tabs[index];
@@ -1370,7 +1372,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                     border: Border(
                       bottom: BorderSide(
                         color: selected && !flag
-                            ? colorScheme.primary
+                            ? palette.primary
                             : Colors.transparent,
                         width: 2,
                       ),
@@ -1380,7 +1382,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: selected ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
+                      color: selected ? palette.text : palette.textSecondary,
                     ),
                     child: label,
                   ),
@@ -1396,7 +1398,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            color: theme.dividerColor.withValues(alpha: 0.1),
+            color: palette.divider,
           ),
         ),
       ),
@@ -1455,8 +1457,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           ? CustomIcons.dm_on
                           : CustomIcons.dm_off,
                       color: enableShowDanmaku
-                          ? colorScheme.secondary
-                          : colorScheme.outline,
+                          ? palette.secondary
+                          : palette.textTertiary,
                     ),
                   );
                 },
