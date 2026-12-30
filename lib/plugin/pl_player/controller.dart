@@ -1217,7 +1217,7 @@ class PlPlayerController
       if (!request.onlyPlayAudio || !hasAudio) {
         final proxiedVideo = RustHttpEngine.proxyUrl(
           video,
-          headers: _mediaHeaders,
+          headers: RequestHeaders.media,
         );
         if (proxiedVideo == null) {
           throw StateError('Rust streaming proxy is unavailable');
@@ -1227,7 +1227,7 @@ class PlPlayerController
       if (hasAudio) {
         final proxiedAudio = RustHttpEngine.proxyUrl(
           audio,
-          headers: _mediaHeaders,
+          headers: RequestHeaders.media,
         );
         if (proxiedAudio == null) {
           throw StateError('Rust streaming proxy is unavailable');
