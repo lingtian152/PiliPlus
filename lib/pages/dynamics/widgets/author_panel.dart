@@ -266,6 +266,12 @@ class AuthorPanel extends StatelessWidget {
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
+      backgroundColor: AppTheme.of(context).surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDesign.radiusLarge),
+        ),
+      ),
       constraints: BoxConstraints(
         maxWidth: min(640, MediaQuery.shortestSideOf(context)),
       ),
