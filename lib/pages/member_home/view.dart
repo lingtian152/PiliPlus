@@ -169,7 +169,7 @@ class _MemberHomeState extends State<MemberHome>
                     ],
                   ),
                   textAlign: .center,
-                  style: TextStyle(color: colorScheme.onSurfaceVariant),
+                  style: TextStyle(color: palette.textSecondary),
                 ),
               ),
             ),
