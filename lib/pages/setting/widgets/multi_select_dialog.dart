@@ -1,5 +1,7 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
+import 'package:PiliPlus/common/widgets/dialog/app_dialog.dart';
 import 'package:get/get.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 class MultiSelectDialog<T> extends StatefulWidget {
   final Iterable<T> initValues;
@@ -28,54 +30,63 @@ class _MultiSelectDialogState<T> extends State<MultiSelectDialog<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return AlertDialog(
-      clipBehavior: Clip.hardEdge,
+    final palette = AppTheme.of(context);
+    return AppDialog(
       title: Text(widget.title),
-      contentPadding: const EdgeInsets.only(top: 12),
-      content: Material(
-        type: .transparency,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: widget.values.entries.map((i) {
-              return Builder(
-                builder: (context) {
-                  bool isChecked = _tempValues.contains(i.key);
-                  return CheckboxListTile(
-                    dense: true,
-                    value: isChecked,
-                    title: Text(
-                      i.value,
-                      style: theme.textTheme.titleMedium!,
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: widget.values.entries.map((entry) {
+            final checked = _tempValues.contains(entry.key);
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() {
+                if (checked) {
+                  _tempValues.remove(entry.key);
+                } else {
+                  _tempValues.add(entry.key);
+                }
+              }),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: checked ? palette.primary : null,
+                        border: Border.all(
+                          color: checked ? palette.primary : palette.border,
+                          width: 1.5,
+                        ),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      alignment: Alignment.center,
+                      child: checked
+                          ? const Icon(Icons.check, size: 14, color: Color(0xFFFFFFFF))
+                          : null,
                     ),
-                    onChanged: (value) {
-                      isChecked
-                          ? _tempValues.remove(i.key)
-                          : _tempValues.add(i.key);
-                      (context as Element).markNeedsBuild();
-                    },
-                  );
-                },
-              );
-            }).toList(),
-          ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        entry.value,
+                        style: TextStyle(color: palette.text, fontSize: 14),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
         ),
       ),
-      actionsPadding: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
       actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(
-              color: theme.colorScheme.outline,
-            ),
-          ),
-        ),
-        TextButton(
+        AppDialogAction(label: '取消', onPressed: Get.back),
+        AppDialogAction(
+          label: '确定',
+          isPrimary: true,
           onPressed: () => Get.back(result: _tempValues),
-          child: const Text('确定'),
         ),
       ],
     );
