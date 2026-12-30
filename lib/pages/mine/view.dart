@@ -77,11 +77,11 @@ class _MediaPageState extends CommonPageState<MinePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final secondary = theme.colorScheme.secondary;
+    final palette = AppTheme.of(context);
     return Column(
       children: [
         Padding(
-          padding: const .symmetric(vertical: 10),
+          padding: const .symmetric(vertical: AppDesign.space3),
           child: _buildHeaderActions,
         ),
         Expanded(
@@ -94,8 +94,8 @@ class _MediaPageState extends CommonPageState<MinePage>
                   padding: const .only(bottom: 150),
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
-                    _buildUserInfo(theme, secondary),
-                    _buildActions(secondary),
+                    _buildUserInfo(theme, palette),
+                    _buildActions(palette),
                     for (final tab in controller.mineTabs)
                       switch (tab) {
                         .favorite => Obx(_buildFav),
@@ -113,7 +113,7 @@ class _MediaPageState extends CommonPageState<MinePage>
     );
   }
 
-  Widget _buildActions(Color primary) {
+  Widget _buildActions(AppPalette palette) {
     return Row(
       mainAxisAlignment: .spaceEvenly,
       children: controller.list
@@ -131,10 +131,10 @@ class _MediaPageState extends CommonPageState<MinePage>
                       mainAxisSize: .min,
                       mainAxisAlignment: .center,
                       children: [
-                        Icon(e.icon, color: primary),
+                        Icon(e.icon, color: palette.primary),
                         Text(
                           e.title,
-                          style: const TextStyle(fontSize: 13),
+                          style: TextStyle(fontSize: 13, color: palette.textSecondary),
                         ),
                       ],
                     ),
@@ -229,13 +229,13 @@ class _MediaPageState extends CommonPageState<MinePage>
     );
   }
 
-  Widget _buildUserInfo(ThemeData theme, Color secondary) {
+  Widget _buildUserInfo(ThemeData theme, AppPalette palette) {
     final style = TextStyle(
       fontSize: theme.textTheme.titleMedium!.fontSize,
       fontWeight: FontWeight.bold,
     );
     final labelStyle = theme.textTheme.labelMedium!.copyWith(
-      color: theme.colorScheme.outline,
+      color: palette.textSecondary,
     );
     final coinLabelStyle = TextStyle(
       fontSize: theme.textTheme.labelMedium!.fontSize,
@@ -244,7 +244,7 @@ class _MediaPageState extends CommonPageState<MinePage>
     final coinValStyle = TextStyle(
       fontSize: theme.textTheme.labelMedium!.fontSize,
       fontWeight: FontWeight.bold,
-      color: secondary,
+      color: palette.primary,
     );
     return Obx(() {
       final userInfo = controller.userInfo.value;
@@ -365,10 +365,8 @@ class _MediaPageState extends CommonPageState<MinePage>
                           value: hasLevel
                               ? levelInfo.currentExp! / levelInfo.nextExp!
                               : 0,
-                          backgroundColor: theme.colorScheme.outline.withValues(
-                            alpha: 0.4,
-                          ),
-                          valueColor: AlwaysStoppedAnimation<Color>(secondary),
+                          backgroundColor: palette.border.withValues(alpha: 0.4),
+                          valueColor: AlwaysStoppedAnimation<Color>(palette.primary),
                           stopIndicatorColor: Colors.transparent,
                         ),
                       ),
