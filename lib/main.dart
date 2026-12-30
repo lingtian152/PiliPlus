@@ -164,10 +164,10 @@ Future<void> main() async {
   // getTemporaryDirectory is app-private on mobile. Desktop temp roots may be
   // shared by unrelated applications, so never recursively clean them here.
   if (rustReady && !PlatformUtils.isDesktop) {
-    RustHttpEngine.startCacheJanitor(
-      tmpDirPath,
-      exclude: CacheManager.manager.cacheDir,
-    );
+    // Keep janitor-owned scratch files separate from the image cache directory.
+    final janitorDirectory = Directory(path.join(tmpDirPath, 'piliplus_tmp'));
+    await janitorDirectory.create(recursive: true);
+    RustHttpEngine.startCacheJanitor(janitorDirectory.path);
   }
   if (kDebugMode) {
     debugPrint('Rust HTTP engine initialized: $rustReady');
