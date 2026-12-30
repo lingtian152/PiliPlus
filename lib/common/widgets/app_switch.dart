@@ -25,9 +25,14 @@ class AppSwitch extends StatelessWidget {
         : active
             ? palette.primary
             : palette.surfaceSunken;
-    return GestureDetector(
+    final callback = enabled && onChanged != null ? () => onChanged!(!value) : null;
+    return Semantics(
+      toggled: value,
+      enabled: callback != null,
+      onTap: callback,
+      child: GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: enabled && onChanged != null ? () => onChanged!(!value) : null,
+      onTap: callback,
       child: SizedBox(
         width: 48,
         height: 32,
@@ -71,6 +76,7 @@ class AppSwitch extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }
