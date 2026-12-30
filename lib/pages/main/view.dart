@@ -547,7 +547,7 @@ class _AppBottomNavigationItem extends StatelessWidget {
       style: TextStyle(
         fontSize: AppDesign.textCaption,
         height: 1.1,
-        fontWeight: selected ? FontWeight.w650 : FontWeight.w500,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
         color: foreground,
       ),
       child: Text(
