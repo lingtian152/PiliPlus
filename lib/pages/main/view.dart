@@ -234,13 +234,18 @@ class _MainAppState extends PopScopeState<MainApp>
               ),
             Expanded(
               child: Obx(
-                () => ListView.builder(
+                () {
+                  // Read Rx values synchronously inside the Obx builder.
+                  // ListView.builder's itemBuilder runs later, outside GetX's
+                  // dependency-tracking scope.
+                  final selectedIndex = _mainController.selectedIndex.value;
+                  final navigationBars = _mainController.navigationBars;
+                  return ListView.builder(
                   padding: EdgeInsets.zero,
-                  itemCount: _mainController.navigationBars.length,
+                  itemCount: navigationBars.length,
                   itemBuilder: (context, index) {
-                    final item = _mainController.navigationBars[index];
-                    final selected =
-                        index == _mainController.selectedIndex.value;
+                    final item = navigationBars[index];
+                    final selected = index == selectedIndex;
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 3),
                       child: Tooltip(
@@ -303,7 +308,8 @@ class _MainAppState extends PopScopeState<MainApp>
                         ),
                       );
                   },
-                ),
+                );
+                },
               ),
             ),
           ],
