@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/skeleton/whisper_item.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -125,7 +126,7 @@ class _WhisperPageState extends State<WhisperPage> {
             indent: 72,
             endIndent: 20,
             height: 0,
-            color: Colors.grey.withValues(alpha: 0.1),
+            color: AppTheme.of(context).divider,
           );
           return SliverList.separated(
             itemCount: response.length,
