@@ -35,12 +35,12 @@ Future<bool> showConfirmDialog({
       false;
 }
 
-Widget _statusItem({
+Widget _statusItem(BuildContext context, {
   required bool enabled,
   required String text,
   required VoidCallback onTap,
 }) {
-  final palette = AppTheme.of(Get.context!);
+  final palette = AppTheme.of(context);
   return GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: enabled ? onTap : null,
@@ -57,7 +57,7 @@ Widget _statusItem({
               ),
             ),
           ),
-          if (!enabled) Icon(Icons.check, size: 20, color: palette.primary),
+          if (!enabled) Text('✓', style: TextStyle(fontSize: 18, color: palette.primary)),
         ],
       ),
     ),
@@ -82,6 +82,7 @@ void showPgcFollowDialog({
             (followStatus: 1, title: '想看'),
           ].map(
             (item) => _statusItem(
+              context,
               enabled: followStatus != item.followStatus,
               text: item.title,
               onTap: () {
