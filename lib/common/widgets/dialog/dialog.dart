@@ -1,12 +1,7 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
+import 'package:PiliPlus/common/widgets/dialog/app_dialog.dart';
 import 'package:get/get.dart';
-import 'package:material_ui/material_ui.dart';
-
-const _dialogAnimationStyle = AnimationStyle(
-  duration: Duration(milliseconds: 240),
-  reverseDuration: Duration(milliseconds: 180),
-  curve: Curves.easeOutCubic,
-  reverseCurve: Curves.easeInCubic,
-);
+import 'package:flutter/widgets.dart';
 
 Future<bool> showConfirmDialog({
   required BuildContext context,
@@ -15,26 +10,24 @@ Future<bool> showConfirmDialog({
   // @Deprecated('use `bool result = await showConfirmDialog()` instead')
   VoidCallback? onConfirm,
 }) async {
-  return await showDialog<bool>(
+  return await showAppDialog<bool>(
         context: context,
-        animationStyle: _dialogAnimationStyle,
-        builder: (context) => AlertDialog(
+        builder: (context) => AppDialog(
           title: title,
           content: content,
           actions: [
-            TextButton(
+            AppDialogAction(
+              label: '取消',
               onPressed: Get.back,
-              child: Text(
-                '取消',
-                style: TextStyle(color: ColorScheme.of(context).outline),
-              ),
+              color: AppTheme.of(context).textSecondary,
             ),
-            TextButton(
+            AppDialogAction(
+              label: '确认',
+              isPrimary: true,
               onPressed: () {
                 Get.back(result: true);
                 onConfirm?.call();
               },
-              child: const Text('确认'),
             ),
           ],
         ),
@@ -47,18 +40,27 @@ Widget _statusItem({
   required String text,
   required VoidCallback onTap,
 }) {
-  return ListTile(
-    dense: true,
-    enabled: enabled,
-    title: Padding(
-      padding: const EdgeInsets.only(left: 10),
-      child: Text(
-        '标记为 $text',
-        style: const TextStyle(fontSize: 14),
+  final palette = AppTheme.of(Get.context!);
+  return GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: enabled ? onTap : null,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '标记为 $text',
+              style: TextStyle(
+                color: enabled ? palette.text : palette.textTertiary,
+                fontSize: 14,
+              ),
+            ),
+          ),
+          if (!enabled) Icon(Icons.check, size: 20, color: palette.primary),
+        ],
       ),
     ),
-    trailing: !enabled ? const Icon(size: 22, Icons.check) : null,
-    onTap: onTap,
   );
 }
 
@@ -68,42 +70,42 @@ void showPgcFollowDialog({
   required int followStatus,
   required ValueChanged<int> onUpdateStatus,
 }) {
-  showDialog(
+  showAppDialog<void>(
     context: context,
-    animationStyle: _dialogAnimationStyle,
-    builder: (context) => SimpleDialog(
-      clipBehavior: Clip.hardEdge,
-      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-      children: [
-        ...const [
-          (followStatus: 3, title: '看过'),
-          (followStatus: 2, title: '在看'),
-          (followStatus: 1, title: '想看'),
-        ].map(
-          (item) => _statusItem(
-            enabled: followStatus != item.followStatus,
-            text: item.title,
-            onTap: () {
-              Get.back();
-              onUpdateStatus(item.followStatus);
-            },
-          ),
-        ),
-        ListTile(
-          dense: true,
-          title: Padding(
-            padding: const EdgeInsets.only(left: 10),
-            child: Text(
-              '取消$type',
-              style: const TextStyle(fontSize: 14),
+    builder: (context) => AppDialog(
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ...const [
+            (followStatus: 3, title: '看过'),
+            (followStatus: 2, title: '在看'),
+            (followStatus: 1, title: '想看'),
+          ].map(
+            (item) => _statusItem(
+              enabled: followStatus != item.followStatus,
+              text: item.title,
+              onTap: () {
+                Get.back();
+                onUpdateStatus(item.followStatus);
+              },
             ),
           ),
-          onTap: () {
-            Get.back();
-            onUpdateStatus(-1);
-          },
-        ),
-      ],
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              Get.back();
+              onUpdateStatus(-1);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('取消$type', style: TextStyle(color: AppTheme.of(context).text)),
+              ),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
