@@ -296,32 +296,71 @@ class _SettingPageState extends State<SettingPage> {
     bool selected = false,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        color: selected ? palette.primary.withValues(alpha: 0.10) : null,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            IconTheme(
-              data: IconThemeData(color: selected ? palette.primary : palette.textSecondary, size: 22),
-              child: icon,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: TextStyle(color: palette.text, fontSize: 15, fontWeight: FontWeight.w500)),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 3),
-                    Text(subtitle, style: TextStyle(color: palette.textSecondary, fontSize: 12, height: 1.4)),
-                  ],
-                ],
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: subtitle == null ? title : '$title，$subtitle',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: selected ? palette.primary.withValues(alpha: 0.08) : null,
+            border: Border(
+              left: BorderSide(
+                color: selected ? palette.primary : const Color(0x00000000),
+                width: 3,
               ),
+              bottom: BorderSide(color: palette.divider, width: 0.6),
             ),
-          ],
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDesign.space5,
+            vertical: AppDesign.space4,
+          ),
+          child: Row(
+            children: [
+              IconTheme(
+                data: IconThemeData(
+                  color: selected ? palette.primary : palette.textSecondary,
+                  size: 21,
+                ),
+                child: icon,
+              ),
+              const SizedBox(width: AppDesign.space5),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: palette.text,
+                        fontSize: 14,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: AppDesign.space2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          color: palette.textSecondary,
+                          fontSize: 12,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: palette.textTertiary,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -339,10 +378,11 @@ class _SettingPageState extends State<SettingPage> {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: palette.surfaceSunken,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppDesign.radiusSmall),
+          border: Border.all(color: palette.border),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: AppDesign.space3),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
