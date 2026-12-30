@@ -223,7 +223,7 @@ class _MainAppState extends PopScopeState<MainApp>
                       mainController: _mainController,
                     ),
                     const SizedBox(height: 8),
-                    IconButton(
+                    _AppIconAction(
                       tooltip: '搜索',
                       icon: const Icon(Icons.search_outlined),
                       onPressed: () => Get.toNamed('/search'),
@@ -407,7 +407,7 @@ class _MainAppState extends PopScopeState<MainApp>
         userAvatar(colorScheme: _colorScheme, mainController: _mainController),
         const SizedBox(height: 8),
         msgBadge(_mainController),
-        IconButton(
+        _AppIconAction(
           tooltip: '搜索',
           icon: const Icon(
             Icons.search_outlined,
@@ -539,35 +539,73 @@ class _AppBottomNavigationItem extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-                AnimatedSwitcher(
-                  duration: AppMotion.fast,
-                  switchInCurve: AppMotion.enter,
-                  switchOutCurve: AppMotion.exit,
-                  child: IconTheme(
-                    key: ValueKey(selected),
-                    data: IconThemeData(color: foreground, size: 21),
-                    child: selected
-                        ? destination.selectedIcon
-                        : destination.icon,
-                  ),
+              AnimatedSwitcher(
+                duration: AppMotion.fast,
+                switchInCurve: AppMotion.enter,
+                switchOutCurve: AppMotion.exit,
+                child: IconTheme(
+                  key: ValueKey(selected),
+                  data: IconThemeData(color: foreground, size: 21),
+                  child: selected
+                      ? destination.selectedIcon
+                      : destination.icon,
                 ),
-                const SizedBox(height: 3),
-                AnimatedDefaultTextStyle(
-                  duration: AppMotion.fast,
-                  curve: AppMotion.enter,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    height: 1.1,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: foreground,
-                  ),
-                  child: Text(
-                    destination.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+              ),
+              const SizedBox(height: 3),
+              AnimatedDefaultTextStyle(
+                duration: AppMotion.fast,
+                curve: AppMotion.enter,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  height: 1.1,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: foreground,
                 ),
-              ],
+                child: Text(
+                  destination.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _AppIconAction extends StatelessWidget {
+  const _AppIconAction({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final Widget icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppTheme.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onPressed,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: IconTheme(
+                data: IconThemeData(color: palette.textSecondary, size: 22),
+                child: icon,
+              ),
             ),
           ),
         ),
