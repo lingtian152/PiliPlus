@@ -132,7 +132,7 @@ class _SettingPageState extends State<SettingPage> {
                 children: [
                   Expanded(
                     flex: 4,
-                    child: _buildList(theme),
+                    child: _buildList(palette),
                   ),
                   Container(width: 1, color: palette.divider),
                   Expanded(
@@ -172,18 +172,8 @@ class _SettingPageState extends State<SettingPage> {
     }
   }
 
-  Color? _getTileColor(AppPalette palette, SettingType type) {
-    if (_isPortrait) {
-      return null;
-    } else {
-      return type == _type ? palette.primary.withValues(alpha: 0.10) : null;
-    }
-  }
-
   Widget _buildList(AppPalette palette) {
     final padding = MediaQuery.viewPaddingOf(context);
-    final titleStyle = TextStyle(color: palette.text, fontSize: 15, fontWeight: FontWeight.w500);
-    final subTitleStyle = TextStyle(color: palette.textSecondary, fontSize: 12, height: 1.4);
     return ListView(
       padding: EdgeInsets.only(bottom: padding.bottom + 100),
       children: [
