@@ -124,7 +124,7 @@ class _HistoryPageState extends State<HistoryPage>
                           itemBuilder: (context, index) {
                             final selected =
                                 _historyController.tabController!.index == index;
-                            final label = index == 0 ? '全部' : tabs[index - 1].name;
+                            final label = index == 0 ? '全部' : tabs[index - 1].name ?? '';
                             return GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onTap: () {
