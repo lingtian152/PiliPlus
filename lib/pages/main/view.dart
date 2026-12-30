@@ -301,7 +301,7 @@ class _MainAppState extends PopScopeState<MainApp>
                             ),
                           ),
                         ),
-                      ),
+                      );
                   },
                 ),
               ),
