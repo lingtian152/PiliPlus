@@ -21,7 +21,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:flutter/material.dart'
-    show ColorScheme, Icon, Icons, IconTheme, IconThemeData;
+    show Brightness, Icon, Icons, IconTheme, IconThemeData;
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 
 class MainApp extends StatefulWidget {
@@ -35,7 +35,6 @@ class _MainAppState extends PopScopeState<MainApp>
     with RouteAware, RouteAwareMixin, WidgetsBindingObserver {
   final _mainController = Get.put(MainController());
   late EdgeInsets _padding;
-  late ColorScheme _colorScheme;
   late AppPalette _palette;
   Brightness? _brightness;
 
@@ -63,8 +62,7 @@ class _MainAppState extends PopScopeState<MainApp>
     super.didChangeDependencies();
     _padding = MediaQuery.viewPaddingOf(context);
     _palette = AppTheme.of(context);
-    _colorScheme = ColorScheme.of(context);
-    final brightness = _colorScheme.brightness;
+    final brightness = _palette.isDark ? Brightness.dark : Brightness.light;
     NetworkImgLayer.reduce =
         NetworkImgLayer.reduceLuxColor != null && brightness.isDark;
     if (PlatformUtils.isDesktop) {
@@ -375,7 +373,7 @@ class _MainAppState extends PopScopeState<MainApp>
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
-          statusBarBrightness: _colorScheme.brightness,
+          statusBarBrightness: (_palette.isDark ? Brightness.dark : Brightness.light),
           statusBarIconBrightness: _colorScheme.brightness.reverse,
           systemStatusBarContrastEnforced: false,
           systemNavigationBarColor: Colors.transparent,
@@ -409,7 +407,7 @@ class _MainAppState extends PopScopeState<MainApp>
       children: [
         userAvatar(palette: _palette, mainController: _mainController),
         const SizedBox(height: 8),
-        msgBadge(_mainController),
+        msgBadge(_mainController, _palette),
         _AppIconAction(
           tooltip: '搜索',
           icon: const Icon(
