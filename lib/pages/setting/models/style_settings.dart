@@ -317,9 +317,9 @@ List<SettingsModel> get styleSettings => [
     title: '查看大图质量',
     subtitle: '选择合适的图片清晰度，上限100%',
     leading: const Icon(Icons.image_outlined),
-    getTrailing: (theme) => Text(
+    getTrailing: (palette) => Text(
       '${Pref.previewQ}%',
-      style: theme.textTheme.titleSmall,
+      style: TextStyle(color: palette.textSecondary, fontSize: 13),
     ),
   ),
   NormalModel(
@@ -327,7 +327,7 @@ List<SettingsModel> get styleSettings => [
     title: '深色下图片颜色叠加',
     subtitle: '显示颜色=图片原色x所选颜色，大图查看不受影响',
     leading: const Icon(Icons.format_color_fill_outlined),
-    getTrailing: (theme) => Container(
+    getTrailing: (palette) => Container(
       width: 20,
       height: 20,
       decoration: BoxDecoration(
@@ -340,9 +340,9 @@ List<SettingsModel> get styleSettings => [
     leading: const Icon(Icons.opacity_outlined),
     title: '气泡提示不透明度',
     subtitle: '自定义气泡提示(Toast)不透明度',
-    getTrailing: (theme) => Text(
+    getTrailing: (palette) => Text(
       CustomToast.toastOpacity.toStringAsFixed(1),
-      style: theme.textTheme.titleSmall,
+      style: TextStyle(color: palette.textSecondary, fontSize: 13),
     ),
     onTap: _showToastDialog,
   ),
