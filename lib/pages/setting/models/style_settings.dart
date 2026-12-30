@@ -479,8 +479,9 @@ void _showUiScaleDialog(
     context: context,
     builder: (context) => AppDialog(
       title: const Text('界面缩放'),
-      contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-      content: StatefulBuilder(
+      content: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+        child: StatefulBuilder(
         onDispose: textController.dispose,
         builder: (context, setDialogState) => Column(
           spacing: 20,
