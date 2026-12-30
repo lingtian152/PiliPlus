@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:PiliPlus/common/widgets/slotted_layout_helper.dart';
 import 'package:flutter/rendering.dart' show ChildLayoutHelper;
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 class SimpleScaffold extends StatelessWidget {
   const SimpleScaffold({
@@ -20,8 +20,8 @@ class SimpleScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: backgroundColor,
+    return ColoredBox(
+      color: backgroundColor ?? const Color(0x00000000),
       child: ScaffoldLayout(
         fab: fab,
         appBar: appBar,
