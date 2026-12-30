@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
@@ -10,7 +11,9 @@ import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart' show Colors, Icon, Icons;
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Tooltip;
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -21,7 +24,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends CommonPageState<HomePage>
     with AutomaticKeepAliveClientMixin {
-  late ColorScheme _colorScheme;
+  late AppPalette _palette;
   final _homeController = Get.putOrFind(HomeController.new);
   final _mainController = Get.find<MainController>();
 
@@ -31,15 +34,11 @@ class _HomePageState extends CommonPageState<HomePage>
   @override
   bool get wantKeepAlive => true;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _colorScheme = ColorScheme.of(context);
-  }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    _palette = AppTheme.of(context);
     Widget tabBar;
     if (_homeController.tabs.length > 1) {
       tabBar = Padding(
@@ -47,27 +46,58 @@ class _HomePageState extends CommonPageState<HomePage>
         child: SizedBox(
           height: 44,
           width: double.infinity,
-          child: TabBar(
-            controller: _homeController.tabController,
-            tabs: _homeController.tabs.map((e) => Tab(text: e.label)).toList(),
-            isScrollable: true,
-            dividerColor: Colors.transparent,
-            dividerHeight: 0,
-            splashBorderRadius: Style.mdRadius,
-            tabAlignment: TabAlignment.center,
-            onTap: (_) {
-              feedBack();
-              if (!_homeController.tabController.indexIsChanging) {
-                _homeController.animateToTop();
-              }
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            itemCount: _homeController.tabs.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 20),
+            itemBuilder: (context, index) {
+              final tab = _homeController.tabs[index];
+              return AnimatedBuilder(
+                animation: _homeController.tabController,
+                builder: (context, child) {
+                  final selected = _homeController.tabController.index == index;
+                  return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    feedBack();
+                    if (!selected) {
+                      _homeController.tabController.animateTo(index);
+                    } else {
+                      _homeController.animateToTop();
+                    }
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: selected ? _palette.primary : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    child: Text(
+                      tab.label,
+                      style: TextStyle(
+                        color: selected ? _palette.text : _palette.textSecondary,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                );
+                },
+              );
             },
           ),
         ),
       );
       if (_homeController.hideTopBar &&
           _mainController.barHideType == .instant) {
-        tabBar = Material(
-          color: _colorScheme.surface,
+        tabBar = ColoredBox(
+          color: _palette.surface,
           child: tabBar,
         );
       }
@@ -97,9 +127,9 @@ class _HomePageState extends CommonPageState<HomePage>
       children: [
         searchBar(),
         const SizedBox(width: 4),
-        msgBadge(_mainController),
+        msgBadge(_mainController, _palette),
         const SizedBox(width: 8),
-        userAvatar(colorScheme: _colorScheme, mainController: _mainController),
+        userAvatar(palette: _palette, mainController: _mainController),
       ],
     );
     if (_homeController.hideTopBar) {
@@ -143,28 +173,28 @@ class _HomePageState extends CommonPageState<HomePage>
   }
 
   Widget searchBar() {
-    const shape = StadiumBorder();
     return Expanded(
       child: SizedBox(
         height: 44,
-        child: Material(
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          color: _colorScheme.surfaceContainerHigh,
-          child: InkWell(
-            customBorder: shape,
-            onTap: () => Get.toNamed(
-              '/search',
-              parameters: _homeController.enableSearchWord
-                  ? {'hintText': _homeController.defaultSearch.value}
-                  : null,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Get.toNamed(
+            '/search',
+            parameters: _homeController.enableSearchWord
+                ? {'hintText': _homeController.defaultSearch.value}
+                : null,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: _palette.surfaceSunken,
+              borderRadius: BorderRadius.circular(24),
             ),
             child: Row(
               children: [
                 const SizedBox(width: 16),
                 Icon(
                   Icons.search_outlined,
-                  color: _colorScheme.onSurfaceVariant,
+                  color: _palette.textSecondary,
                   semanticLabel: '搜索',
                 ),
                 const SizedBox(width: 10),
@@ -174,7 +204,7 @@ class _HomePageState extends CommonPageState<HomePage>
                       _homeController.defaultSearch.value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: _colorScheme.onSurfaceVariant),
+                      style: TextStyle(color: _palette.textSecondary),
                     ),
                   ),
                 ),
@@ -189,7 +219,7 @@ class _HomePageState extends CommonPageState<HomePage>
 }
 
 Widget userAvatar({
-  required ColorScheme colorScheme,
+  required AppPalette palette,
   required MainController mainController,
 }) {
   return Semantics(
@@ -207,15 +237,9 @@ Widget userAvatar({
                 src: mainController.accountService.face.value,
               ),
               Positioned.fill(
-                child: Material(
-                  type: .transparency,
-                  child: InkWell(
-                    onTap: mainController.toMinePage,
-                    splashColor: colorScheme.primaryContainer.withValues(
-                      alpha: 0.3,
-                    ),
-                    customBorder: const CircleBorder(),
-                  ),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: mainController.toMinePage,
                 ),
               ),
               Positioned(
@@ -228,12 +252,12 @@ Widget userAvatar({
                             padding: const .all(2),
                             decoration: BoxDecoration(
                               shape: .circle,
-                              color: colorScheme.secondaryContainer,
+                              color: palette.secondary.withValues(alpha: 0.16),
                             ),
                             child: Icon(
                               size: 14,
                               MdiIcons.incognito,
-                              color: colorScheme.onSecondaryContainer,
+                              color: palette.secondary,
                             ),
                           ),
                         )
@@ -243,20 +267,24 @@ Widget userAvatar({
             ],
           );
         }
-        return SizedBox(
-          width: 38,
-          height: 38,
-          child: IconButton(
-            tooltip: '点击登录',
-            style: IconButton.styleFrom(
-              padding: .zero,
-              backgroundColor: colorScheme.onInverseSurface,
-            ),
-            onPressed: mainController.toMinePage,
-            icon: Icon(
-              Icons.person_rounded,
-              size: 22,
-              color: colorScheme.primary,
+        return Tooltip(
+          message: '点击登录',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: mainController.toMinePage,
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: palette.surfaceSunken,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.person_rounded,
+                size: 22,
+                color: palette.primary,
+              ),
             ),
           ),
         );
@@ -265,28 +293,52 @@ Widget userAvatar({
   );
 }
 
-Widget msgBadge(MainController mainController) {
+Widget msgBadge(MainController mainController, AppPalette palette) {
   return Obx(
     () {
       if (mainController.accountService.isLogin.value) {
         final count = mainController.msgUnReadCount.value;
         final isNumBadge = mainController.msgBadgeMode == .number;
-        return IconButton(
-          tooltip: '消息',
-          onPressed: () {
-            mainController
-              ..clearUnreadMsg()
-              ..lastCheckUnreadAt = DateTime.now().millisecondsSinceEpoch;
-            Get.toNamed('/whisper');
-          },
-          icon: Badge(
-            isLabelVisible:
-                mainController.msgBadgeMode != .hidden && count != null,
-            alignment: isNumBadge
-                ? const Alignment(0.0, -0.85)
-                : const Alignment(1.0, -0.85),
-            label: isNumBadge && count != null ? Text(count) : null,
-            child: const Icon(Icons.notifications_none),
+        return Tooltip(
+          message: '消息',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              mainController
+                ..clearUnreadMsg()
+                ..lastCheckUnreadAt = DateTime.now().millisecondsSinceEpoch;
+              Get.toNamed('/whisper');
+            },
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(Icons.notifications_none, color: palette.textSecondary),
+                    if (mainController.msgBadgeMode != .hidden && count != null)
+                      Positioned(
+                        right: -8,
+                        top: -6,
+                        child: Container(
+                          constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
+                          padding: isNumBadge
+                              ? const EdgeInsets.symmetric(horizontal: 4, vertical: 1)
+                              : EdgeInsets.zero,
+                          decoration: BoxDecoration(
+                            color: palette.error,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: isNumBadge
+                              ? Text(count, style: const TextStyle(color: Colors.white, fontSize: 9, height: 1.2))
+                              : const SizedBox(width: 6, height: 6),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
           ),
         );
       }

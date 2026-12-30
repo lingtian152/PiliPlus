@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/animated_height.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
@@ -72,6 +73,7 @@ class UgcIntroPanel extends StatefulWidget {
 
 class _UgcIntroPanelState extends State<UgcIntroPanel> {
   late ColorScheme colorScheme;
+  late AppPalette palette;
   late final UgcIntroController introController;
   late final VideoDetailController videoDetailCtr =
       Get.find<VideoDetailController>(tag: widget.heroTag);
@@ -89,6 +91,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     colorScheme = ColorScheme.of(context);
+    palette = AppTheme.of(context);
   }
 
   @override
@@ -224,14 +227,14 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               child: Icon(
                 size: 13,
                 Icons.error_outline,
-                color: colorScheme.outline,
+                color: palette.textSecondary,
               ),
             ),
           ),
           TextSpan(text: argueMsg),
         ],
       ),
-      style: TextStyle(fontSize: 12, color: colorScheme.outline),
+      style: TextStyle(fontSize: 12, color: palette.textSecondary),
     );
   }
 
@@ -277,14 +280,14 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           onTap: () => Utils.copyText(introController.bvid),
           child: Text(
             introController.bvid,
-            style: TextStyle(fontSize: 14, color: colorScheme.secondary),
+            style: TextStyle(fontSize: 14, color: palette.secondary),
           ),
         ),
         GestureDetector(
           onTap: () => Utils.copyText('av${introController.aid}'),
           child: Text(
             'av${introController.aid}',
-            style: TextStyle(fontSize: 14, color: colorScheme.secondary),
+            style: TextStyle(fontSize: 14, color: palette.secondary),
           ),
         ),
       ],
@@ -350,7 +353,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               child: Container(
                 padding: const .symmetric(horizontal: 4, vertical: 2),
                 decoration: BoxDecoration(
-                  color: colorScheme.secondaryContainer,
+                  color: palette.primarySoft,
                   borderRadius: const BorderRadius.all(Radius.circular(4)),
                 ),
                 child: Row(
@@ -363,12 +366,12 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                         Icon(
                           Icons.shield_outlined,
                           size: 16,
-                          color: colorScheme.onSecondaryContainer,
+                          color: palette.onPrimarySoft,
                         ),
                         Icon(
                           Icons.play_arrow_rounded,
                           size: 12,
-                          color: colorScheme.onSecondaryContainer,
+                          color: palette.onPrimarySoft,
                         ),
                       ],
                     ),
@@ -383,7 +386,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                       style: TextStyle(
                         height: 1,
                         fontSize: 13,
-                        color: colorScheme.onSecondaryContainer,
+                        color: palette.onPrimarySoft,
                       ),
                     ),
                   ],
@@ -406,8 +409,8 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           ] else if (videoDetail.rights?.isSteinGate == 1) ...[
             _labelWidget(
               '互动视频',
-              colorScheme.secondaryContainer,
-              colorScheme.onSecondaryContainer,
+              palette.primarySoft,
+              palette.onPrimarySoft,
             ),
             const TextSpan(text: ' '),
           ],
@@ -444,11 +447,11 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
             tapTargetSize: .shrinkWrap,
             visualDensity: const VisualDensity(vertical: -2.8),
             foregroundColor: attr != 0
-                ? colorScheme.outline
-                : colorScheme.onSecondaryContainer,
+                ? palette.textSecondary
+                : palette.onPrimarySoft,
             backgroundColor: attr != 0
                 ? colorScheme.onInverseSurface
-                : colorScheme.secondaryContainer,
+                : palette.primarySoft,
           ),
           child: Text(
             switch (attr) {
@@ -583,7 +586,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                 spanChildren.add(
                   TextSpan(
                     text: matchStr,
-                    style: TextStyle(color: colorScheme.primary),
+                    style: TextStyle(color: palette.primary),
                     recognizer: NoDeadlineTapGestureRecognizer()
                       ..onTap = () async {
                         if (videoDetailCtr
@@ -645,7 +648,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                   spanChildren.add(
                     TextSpan(
                       text: matchStr,
-                      style: TextStyle(color: colorScheme.primary),
+                      style: TextStyle(color: palette.primary),
                       recognizer: NoDeadlineTapGestureRecognizer()
                         ..onTap = () => PiliScheme.videoPush(aid, null),
                     ),
@@ -659,7 +662,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                   spanChildren.add(
                     TextSpan(
                       text: matchStr,
-                      style: TextStyle(color: colorScheme.primary),
+                      style: TextStyle(color: palette.primary),
                       recognizer: NoDeadlineTapGestureRecognizer()
                         ..onTap = () => PiliScheme.videoPush(null, matchStr),
                     ),
@@ -671,7 +674,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                 spanChildren.add(
                   TextSpan(
                     text: matchStr,
-                    style: TextStyle(color: colorScheme.primary),
+                    style: TextStyle(color: palette.primary),
                     recognizer: NoDeadlineTapGestureRecognizer()
                       ..onTap = () {
                         try {
@@ -696,7 +699,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           );
           return TextSpan(children: spanChildren);
         case 2:
-          final Color colorSchemePrimary = colorScheme.primary;
+          final Color colorSchemePrimary = palette.primary;
           return TextSpan(
             text: '@${currentDesc.rawText}',
             style: TextStyle(color: colorSchemePrimary),
@@ -813,7 +816,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       shape: .circle,
-                      color: colorScheme.surface,
+                      color: palette.surface,
                     ),
                     child: item.official?.type == 0
                         ? const Icon(
@@ -837,7 +840,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                         introController.staffRelations['${item.mid}'] == null) {
                       return Material(
                         type: .circle,
-                        color: colorScheme.secondaryContainer,
+                        color: palette.primarySoft,
                         child: InkWell(
                           customBorder: const CircleBorder(),
                           onTap: () => RequestUtils.actionRelationMod(
@@ -853,7 +856,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                             child: Icon(
                               MdiIcons.plus,
                               size: 16,
-                              color: colorScheme.onSecondaryContainer,
+                              color: palette.onPrimarySoft,
                             ),
                           ),
                         ),
@@ -883,7 +886,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               ),
               Text(
                 item.title!,
-                style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                style: TextStyle(fontSize: 12, color: palette.textSecondary),
               ),
             ],
           ),
@@ -934,7 +937,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                 ),
                 Text(
                   '${NumUtils.numFormat(userStat.follower)}粉丝    ${'${NumUtils.numFormat(userStat.archiveCount)}视频'}',
-                  style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                  style: TextStyle(fontSize: 12, color: palette.textSecondary),
                 ),
               ],
             ),
@@ -951,32 +954,32 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
         StatWidget(
           type: .play,
           value: stat?.view,
-          color: colorScheme.outline,
+          color: palette.textSecondary,
         ),
         StatWidget(
           type: .danmaku,
           value: stat?.danmaku,
-          color: colorScheme.outline,
+          color: palette.textSecondary,
         ),
         Text(
           DateFormatUtils.format(pubdate),
           style: TextStyle(
             fontSize: 12,
-            color: colorScheme.outline,
+            color: palette.textSecondary,
           ),
         ),
         if (MineController.anonymity.value)
           Icon(
             MdiIcons.incognito,
             size: 15,
-            color: colorScheme.outline,
+            color: palette.textSecondary,
             semanticLabel: '无痕',
           ),
         if (introController.isShowOnlineTotal)
           Obx(
             () => Text(
               '${introController.total.value}人在看',
-              style: TextStyle(fontSize: 12, color: colorScheme.outline),
+              style: TextStyle(fontSize: 12, color: palette.textSecondary),
             ),
           ),
       ],

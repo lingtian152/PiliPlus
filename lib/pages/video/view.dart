@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -613,6 +614,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   }
 
   Widget _buildOverlayToolBar(double scrollRatio) {
+    final palette = AppTheme.of(context);
     final IconData icon;
     final String playStat;
     if (videoDetailController.playedTime == null) {
@@ -629,17 +631,17 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       spacing: 2,
       mainAxisSize: .min,
       children: [
-        Icon(icon, color: colorScheme.primary),
+        Icon(icon, color: palette.primary),
         Text(
           '$playStat播放',
-          style: TextStyle(color: colorScheme.primary),
+          style: TextStyle(color: palette.primary),
         ),
       ],
     );
     return Opacity(
       opacity: videoDetailController.scrollRatio.value,
       child: Container(
-        color: colorScheme.surface,
+        color: palette.surface,
         alignment: .topCenter,
         child: SizedBox(
           height: kToolbarHeight,
@@ -659,7 +661,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                         icon: Icon(
                           FontAwesomeIcons.arrowLeft,
                           size: 15,
-                          color: colorScheme.onSurface,
+                          color: palette.text,
                         ),
                         onPressed: Get.back,
                       ),
@@ -672,7 +674,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                         icon: Icon(
                           FontAwesomeIcons.house,
                           size: 15,
-                          color: colorScheme.onSurface,
+                          color: palette.text,
                         ),
                         onPressed:
                             videoDetailController.plPlayerController.onCloseAll,
@@ -685,7 +687,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               Align(
                 alignment: .centerRight,
                 child: videoDetailController.playedTime == null
-                    ? _moreBtn(colorScheme.onSurface)
+                    ? _moreBtn(palette.text)
                     : SizedBox(
                         width: 42,
                         height: 34,
@@ -701,7 +703,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           icon: Icon(
                             Icons.more_vert_outlined,
                             size: 19,
-                            color: colorScheme.onSurface,
+                            color: palette.text,
                           ),
                         ),
                       ),
@@ -1299,6 +1301,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     bool showIntro = true,
     VoidCallback? onTap,
   }) {
+    final palette = AppTheme.of(context);
     final tabs = [
       if (showIntro)
         videoDetailController.isFileSource ? '离线视频' : introText ?? '简介',
@@ -1316,59 +1319,82 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       );
     }
 
+    void handleTabTap(int value) {
+      if (onTap != null) {
+        onTap();
+        return;
+      }
+      final text = tabs[value];
+      if (videoDetailController.isFileSource ||
+          text == '简介' ||
+          text == '相关视频') {
+        videoDetailController.introScrollCtr?.animToTop();
+      } else if (text.startsWith('评论')) {
+        _videoReplyController.animateToTop();
+      }
+    }
+
     Widget tabBar() {
       final flag = !needIndicator || tabs.length == 1;
-      return TabBar(
-        padding: .zero,
-        dividerHeight: 0,
-        labelPadding: .zero,
-        dividerColor: Colors.transparent,
-        controller: videoDetailController.tabCtr,
-        indicator: flag ? const BoxDecoration() : null,
-        labelColor: flag ? colorScheme.onSurface : null,
-        labelStyle:
-            TabBarTheme.of(context).labelStyle?.copyWith(fontSize: 13) ??
-            const TextStyle(fontSize: 13),
-        onTap: (value) {
-          void animToTop() {
-            if (onTap != null) {
-              onTap();
-              return;
-            }
-            String text = tabs[value];
-            if (videoDetailController.isFileSource ||
-                text == '简介' ||
-                text == '相关视频') {
-              videoDetailController.introScrollCtr?.animToTop();
-            } else if (text.startsWith('评论')) {
-              _videoReplyController.animateToTop();
-            }
-          }
-
-          if (flag) {
-            animToTop();
-          } else if (!videoDetailController.tabCtr.indexIsChanging) {
-            animToTop();
-          }
-        },
-        tabs: tabs.map((text) {
-          if (text == '评论') {
-            return Obx(() {
-              final count = _videoReplyController.count.value;
-              return Tab(
-                child: Text(
-                  '评论${count == -1 ? '' : ' ${NumUtils.numFormat(count)}'}',
-                  softWrap: false,
-                  overflow: .visible,
+      return SizedBox(
+        height: 45,
+        child: AnimatedBuilder(
+          animation: videoDetailController.tabCtr,
+          builder: (context, _) => ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppDesign.space5),
+            itemCount: tabs.length,
+            separatorBuilder: (_, _) => const SizedBox(width: AppDesign.space6),
+            itemBuilder: (context, index) {
+              final selected = videoDetailController.tabCtr.index == index;
+              final text = tabs[index];
+              Widget label = Text(text, softWrap: false);
+              if (text == '评论') {
+                label = Obx(() {
+                  final count = _videoReplyController.count.value;
+                  return Text(
+                    '评论${count == -1 ? '' : ' ${NumUtils.numFormat(count)}'}',
+                    softWrap: false,
+                  );
+                });
+              }
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  final previousIndex = videoDetailController.tabCtr.index;
+                  if (previousIndex != index) {
+                    videoDetailController.tabCtr.animateTo(index);
+                  }
+                  if (flag || previousIndex == index) {
+                    handleTabTap(index);
+                  }
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: selected && !flag
+                            ? palette.primary
+                            : Colors.transparent,
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                  child: DefaultTextStyle(
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: selected ? palette.text : palette.textSecondary,
+                    ),
+                    child: label,
+                  ),
                 ),
               );
-            });
-          } else {
-            return Tab(
-              child: Text(text, softWrap: false, overflow: .visible),
-            );
-          }
-        }).toList(),
+            },
+          ),
+        ),
       );
     }
 
@@ -1376,7 +1402,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            color: theme.dividerColor.withValues(alpha: 0.1),
+            color: palette.divider,
           ),
         ),
       ),
@@ -1435,8 +1461,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           ? CustomIcons.dm_on
                           : CustomIcons.dm_off,
                       color: enableShowDanmaku
-                          ? colorScheme.secondary
-                          : colorScheme.outline,
+                          ? palette.secondary
+                          : palette.textTertiary,
                     ),
                   );
                 },

@@ -25,9 +25,37 @@ Rust unit tests can be run with:
 cargo test --workspace
 ```
 
-PiliPlus is migrating its HTTP transport in stages. The existing Dart/Dio stack
-remains the production transport; the FFI adapter added in this milestone is a
-low-level integration point and is not enabled for application requests yet.
+PiliPlus migrates its HTTP transport in stages. General application API calls
+still use Dart/Dio. The play URL request and media streaming proxy can use the
+Rust FFI path when the native library is available; Dio/direct mpv paths remain
+compatibility fallbacks.
+
+## Source layout and module ownership
+
+The repository keeps feature code close to its responsibility instead of
+collecting unrelated helpers in one large folder:
+
+- `lib/http/`: API endpoint modules, shared request configuration and the
+  Rust transport facade. Reusable HTTP policies live in
+  `request_headers.dart`; Rust response DTOs live in `rust/models.dart`.
+- `lib/services/`: application services and lifecycle coordination.
+  Download orchestration stays under `services/download/`; app shutdown is
+  coordinated by `app_lifecycle_service.dart`.
+- `lib/plugin/pl_player/`: player feature code. UI widgets, view models,
+  playback utilities and data models are separated into their respective
+  subdirectories; the controller remains the Flutter/platform integration
+  point.
+- `rust/http_engine/src/`: native playback, proxy, cache and file-resource
+  modules. `ffi.rs` is the shared C-ABI JSON boundary; it normalizes pointer
+  validation, UTF-8 decoding, panic handling and JSON error responses.
+- `rust/pili_network/src/`: reusable networking primitives shared by native
+  components, including the process-wide runtime, client pool, requests,
+  responses and account request context.
+
+When adding code, extend the closest existing feature module. Create a new
+shared module only when at least two call sites genuinely share the same
+policy or behavior; avoid moving platform-specific Flutter adapters into Rust
+just to make the directory tree look uniform.
 
 ## HTTP engine
 
@@ -50,6 +78,8 @@ The C ABI is:
 - `pili_danmaku_select_track(const char *layout_json) -> int`
 - `pili_cache_measure(const char *request_json) -> char *`
 - `pili_cache_clear(const char *request_json) -> char *`
+- `pili_cache_janitor_start(const char *config_json) -> char *`
+- `pili_cache_janitor_stop()`
 - `pili_file_writer_open(const char *path, int append) -> void *`
 - `pili_file_writer_write(void *writer, const unsigned char *data, size_t len) -> int`
 - `pili_file_writer_close(void *writer) -> int`
@@ -97,8 +127,7 @@ final response = await RustHttpEngine.request(
 ```
 
 `RustHttpEngine.isAvailable` can be used to check whether the native library
-exports the request, string-free and streaming-proxy symbols. The adapter is
-not wired into the general `Request`/Dio API layer in this milestone.
+exports the request, string-free and streaming-proxy symbols. The adapter is not a replacement for the general `Request`/Dio API layer yet.
 
 ## Build and test the core
 
@@ -145,8 +174,9 @@ The Rust proxy:
 
 - Binds only to `127.0.0.1` on an ephemeral port and uses a per-process token.
 - Streams upstream response chunks instead of buffering complete media files.
-- Forwards HTTP `Range`, `If-Range`, conditional request headers and configured
-  User-Agent/Referer headers.
+- Forwards HTTP `Range`, `If-Range` and configured User-Agent/Referer headers.
+  Conditional validators are intentionally not forwarded because proxy media
+  responses use a no-store policy.
 - Preserves status codes and media headers such as `Content-Range`,
   `Accept-Ranges`, `Content-Length`, `ETag` and `Last-Modified`.
 - Restricts upstream URLs to HTTP(S) and blocks obvious localhost/private IP
@@ -189,6 +219,44 @@ fallback on real Bilibili DASH URLs, verify redirects and DNS/private-address
 handling, and test PiP/background playback and all supported platforms. Direct
 mpv playback remains the primary path; the Rust proxy is only a fallback for
 open failures.
+
+## Native lifecycle and cache policy
+
+The Rust cache janitor is started after Flutter has resolved the app-private
+temporary directory. It scans a dedicated `piliplus_tmp` subdirectory every 24
+hours and removes only files older than seven days. It never scans the image
+cache directory. Desktop is intentionally excluded because its temporary root
+may be shared with unrelated applications. The janitor runs on the process-wide Tokio runtime
+and is stopped during orderly application shutdown.
+
+The streaming proxy sends no-cache/no-store request directives upstream and
+returns no-store responses to mpv. Conditional validators are not forwarded,
+while Range and If-Range are retained for seeking and segmented playback.
+This prevents client-side reuse of stale proxy responses; a CDN may still apply
+its own edge policy and cannot be forcibly purged by request headers.
+
+The player asks for a fresh play URL after recognized expired-CDN responses
+(HTTP 403/404/410). The page's hot-reload callback owns the API request and
+replaces the media source; Rust only classifies the error and chooses the
+refresh policy. Direct media requests also receive no-cache headers.
+
+## Manager ownership
+
+- Rust owns pure playback policy, shared player reference-count decisions,
+  streaming proxy state, file writer handles, cache measurement/cleanup,
+  periodic stale-temp pruning, and the shared HTTP runtime/client.
+- Dart retains Flutter widget state, platform audio focus/audio_service,
+  permission and window APIs, GetX page orchestration, and image-cache package
+  integration. These are platform/plugin adapters rather than portable Rust
+  managers.
+- Download queue orchestration and account/cookie interception are still Dart
+  implementations. The current Rust file writer is only the storage primitive;
+  it does not yet replace Dio streaming, cancellation, CookieJar persistence,
+  or download queue state.
+- Do not delete Dart fallback paths until the Rust library is packaged and
+  integration-tested on every target. In particular, Apple static-library
+  packaging is still required before the native path can be considered
+  universally available.
 
 ## Migration boundary
 

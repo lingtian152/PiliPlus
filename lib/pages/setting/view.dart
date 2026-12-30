@@ -1,5 +1,6 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
-import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/dialog/app_dialog.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/login.dart';
@@ -15,7 +16,8 @@ import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
-import 'package:material_ui/material_ui.dart' hide ListTile;
+import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart' show Icon, Icons;
 
 class _SettingsModel {
   final SettingType type;
@@ -40,7 +42,7 @@ class _SettingPageState extends State<SettingPage> {
   late SettingType _type = .privacySetting;
   final RxBool _noAccount = Accounts.account.isEmpty.obs;
   late bool _isPortrait;
-  late ThemeData theme;
+  late AppPalette palette;
 
   static const List<_SettingsModel> _items = [
     _SettingsModel(
@@ -101,30 +103,37 @@ class _SettingPageState extends State<SettingPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    theme = Theme.of(context);
+    palette = AppTheme.of(context);
     _isPortrait = MediaQuery.isPortraitOf(context);
   }
 
   @override
   Widget build(BuildContext context) {
     return SimpleScaffold(
-      appBar: AppBar(
-        title: _isPortrait ? const Text('设置') : Text(_type.title),
+      appBar: Container(
+        height: 56,
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          color: palette.surface,
+          border: Border(bottom: BorderSide(color: palette.divider)),
+        ),
+        child: Text(
+          _isPortrait ? '设置' : _type.title,
+          style: TextStyle(color: palette.text, fontSize: 18, fontWeight: FontWeight.w600),
+        ),
       ),
       body: ViewSafeArea(
         child: _isPortrait
-            ? _buildList(theme)
+            ? _buildList(palette)
             : Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     flex: 4,
-                    child: _buildList(theme),
+                    child: _buildList(palette),
                   ),
-                  VerticalDivider(
-                    width: 1,
-                    color: theme.colorScheme.outline.withValues(alpha: 0.1),
-                  ),
+                  Container(width: 1, color: palette.divider),
                   Expanded(
                     flex: 6,
                     child: switch (_type) {
@@ -162,56 +171,46 @@ class _SettingPageState extends State<SettingPage> {
     }
   }
 
-  Color? _getTileColor(ThemeData theme, SettingType type) {
-    if (_isPortrait) {
-      return null;
-    } else {
-      return type == _type ? theme.colorScheme.onInverseSurface : null;
-    }
-  }
-
-  Widget _buildList(ThemeData theme) {
+  Widget _buildList(AppPalette palette) {
     final padding = MediaQuery.viewPaddingOf(context);
-    TextStyle titleStyle = theme.textTheme.titleMedium!;
-    TextStyle subTitleStyle = theme.textTheme.labelMedium!.copyWith(
-      color: theme.colorScheme.outline,
-    );
     return ListView(
       padding: EdgeInsets.only(bottom: padding.bottom + 100),
       children: [
-        _buildSearchItem(theme),
+        _buildSearchItem(palette),
         ..._items
             .take(_items.length - 1)
             .map(
-              (item) => ListTile(
-                tileColor: _getTileColor(theme, item.type),
+              (item) => _settingRow(
+                palette: palette,
+                icon: item.icon,
+                title: item.type.title,
+                subtitle: item.subtitle,
+                selected: item.type == _type && !_isPortrait,
                 onTap: () => _toPage(item.type),
-                leading: item.icon,
-                title: Text(item.type.title, style: titleStyle),
-                subtitle: item.subtitle == null
-                    ? null
-                    : Text(item.subtitle!, style: subTitleStyle),
               ),
             ),
-        ListTile(
+        _settingRow(
+          palette: palette,
+          icon: const Icon(Icons.switch_account_outlined),
+          title: '切换账号',
           onTap: () => LoginPageController.switchAccountDialog(context),
-          leading: const Icon(Icons.switch_account_outlined),
-          title: Text('切换账号', style: titleStyle),
         ),
         Obx(
           () => _noAccount.value
               ? const SizedBox.shrink()
-              : ListTile(
-                  leading: const Icon(Icons.logout_outlined),
+              : _settingRow(
+                  palette: palette,
+                  icon: const Icon(Icons.logout_outlined),
+                  title: '退出登录',
                   onTap: () => _logoutDialog(context),
-                  title: Text('退出登录', style: titleStyle),
                 ),
         ),
-        ListTile(
-          tileColor: _getTileColor(theme, _items.last.type),
+        _settingRow(
+          palette: palette,
+          icon: _items.last.icon,
+          title: _items.last.type.title,
+          selected: _items.last.type == _type && !_isPortrait,
           onTap: () => _toPage(_items.last.type),
-          leading: _items.last.icon,
-          title: Text(_items.last.type.title, style: titleStyle),
         ),
       ],
     );
@@ -233,7 +232,7 @@ class _SettingPageState extends State<SettingPage> {
   }
 
   Future<void> _logoutDialog(BuildContext context) async {
-    final result = await showDialog<Set<LoginAccount>>(
+    final result = await showAppDialog<Set<LoginAccount>>(
       context: context,
       builder: (context) => MultiSelectDialog<LoginAccount>(
         title: '选择要登出的账号uid',
@@ -245,89 +244,151 @@ class _SettingPageState extends State<SettingPage> {
     );
     if (!context.mounted || result == null || result.isEmpty) return;
 
-    showDialog(
+    showAppDialog<void>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('提示'),
-          content: Text(
-            "确认要退出以下账号登录吗\n\n${result.map((i) => i.mid).join('\n')}",
+      builder: (context) => AppDialog(
+        title: const Text('提示'),
+        content: Text(
+          "确认要退出以下账号登录吗\n\n${result.map((i) => i.mid).join('\n')}",
+        ),
+        actions: [
+          AppDialogAction(label: '点错了', onPressed: Get.back),
+          AppDialogAction(
+            label: '仅登出',
+            color: palette.error,
+            onPressed: () {
+              Get.back();
+              _removeAccounts(result);
+            },
           ),
-          actions: [
-            TextButton(
-              onPressed: Get.back,
-              child: Text(
-                '点错了',
-                style: TextStyle(color: theme.colorScheme.outline),
-              ),
-            ),
-            TextButton(
-              onPressed: () {
+          AppDialogAction(
+            label: '确认',
+            isPrimary: true,
+            onPressed: () async {
+              SmartDialog.showLoading();
+              final res = await Future.wait(result.map(_logoutWrapper));
+              SmartDialog.dismiss();
+              final logoutAccounts = res.nonNulls.toSet();
+              if (logoutAccounts.isEmpty) {
+                SmartDialog.showToast('所选账号均退出登录失败');
+              } else {
                 Get.back();
-                _removeAccounts(result);
-              },
-              child: Text(
-                '仅登出',
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
-            ),
-            TextButton(
-              onPressed: () async {
-                SmartDialog.showLoading();
-                final res = await Future.wait(result.map(_logoutWrapper));
-                SmartDialog.dismiss();
-                final logoutAccounts = res.nonNulls.toSet();
-                if (logoutAccounts.isEmpty) {
-                  SmartDialog.showToast('所选账号均退出登录失败');
-                } else {
-                  Get.back();
-                  _removeAccounts(logoutAccounts);
-                  if (logoutAccounts.length != result.length) {
-                    result.removeWhere(logoutAccounts.contains);
-                    SmartDialog.showToast(
-                      '账号 ${result.map((i) => i.mid).join(",")} 退出登录失败',
-                    );
-                  }
+                _removeAccounts(logoutAccounts);
+                if (logoutAccounts.length != result.length) {
+                  result.removeWhere(logoutAccounts.contains);
+                  SmartDialog.showToast(
+                    '账号 ${result.map((i) => i.mid).join(",")} 退出登录失败',
+                  );
                 }
-              },
-              child: const Text('确认'),
-            ),
-          ],
-        );
-      },
+              }
+            },
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildSearchItem(ThemeData theme) => Padding(
+  Widget _settingRow({
+    required AppPalette palette,
+    required Widget icon,
+    required String title,
+    String? subtitle,
+    bool selected = false,
+    required VoidCallback onTap,
+  }) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: subtitle == null ? title : '$title，$subtitle',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: selected ? palette.primary.withValues(alpha: 0.08) : null,
+            border: Border(
+              left: BorderSide(
+                color: selected ? palette.primary : const Color(0x00000000),
+                width: 3,
+              ),
+              bottom: BorderSide(color: palette.divider, width: 0.6),
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDesign.space5,
+            vertical: AppDesign.space4,
+          ),
+          child: Row(
+            children: [
+              IconTheme(
+                data: IconThemeData(
+                  color: selected ? palette.primary : palette.textSecondary,
+                  size: 21,
+                ),
+                child: icon,
+              ),
+              const SizedBox(width: AppDesign.space5),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: palette.text,
+                        fontSize: AppDesign.textBody,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: AppDesign.space2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          color: palette.textSecondary,
+                          fontSize: AppDesign.textSmall,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: palette.textTertiary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchItem(AppPalette palette) => Padding(
     padding: const EdgeInsets.only(
       left: 16,
       right: 16,
       bottom: 8,
     ),
-    child: Material(
-      color: theme.colorScheme.onInverseSurface,
-      borderRadius: const BorderRadius.all(Radius.circular(50)),
-      child: InkWell(
-        onTap: () => Get.toNamed('/settingsSearch'),
-        borderRadius: const BorderRadius.all(Radius.circular(50)),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  size: 18,
-                  applyTextScaling: true,
-                  Icons.search,
-                ),
-                Text(
-                  ' 搜索',
-                  style: TextStyle(height: 1),
-                  strutStyle: StrutStyle(height: 1, leading: 0),
-                ),
-              ],
-            ),
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => Get.toNamed('/settingsSearch'),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: palette.surfaceSunken,
+          borderRadius: BorderRadius.circular(AppDesign.radiusSmall),
+          border: Border.all(color: palette.border),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppDesign.space3),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.search, size: 18, color: palette.textSecondary),
+              Text(' 搜索', style: TextStyle(color: palette.textSecondary, height: 1)),
+            ],
           ),
         ),
       ),

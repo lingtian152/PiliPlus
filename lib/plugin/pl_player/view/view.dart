@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:PiliPlus/common/theme/app_theme.dart';
+import 'package:PiliPlus/common/widgets/dialog/app_dialog.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/gesture/immediate_tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/gesture/mouse_interactive_viewer.dart';
@@ -46,11 +48,8 @@ import 'package:PiliPlus/plugin/pl_player/widgets/seek_preview.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
-import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
-import 'package:PiliPlus/utils/ios/pip_helper.dart';
-import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -109,7 +108,7 @@ class PLVideoPlayer extends StatefulWidget {
 }
 
 class _PLVideoPlayerState extends State<PLVideoPlayer>
-    with WidgetsBindingObserver, TickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late AnimationController _animationController;
   late VideoController videoController;
   late final CommonIntroController introController = widget.introController!;
@@ -131,7 +130,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   GestureType? _gestureType;
   Offset? _initialFocalPoint;
 
-  bool _pauseDueToPauseUponEnteringBackgroundMode = false;
 
   StreamSubscription? _brightnessListener;
   Timer? _brightnessThrottleTimer;
@@ -256,8 +254,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   @override
   void initState() {
     super.initState();
-    addObserverMobile(this);
-
     _controlsListener = plPlayerController.showControls.listen(
       _onControlChanged,
     );
@@ -337,26 +333,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     );
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Keep playing in the PiP window.
-    if (Platform.isIOS && IOSPipHelper.isActive) return;
-    if (!plPlayerController.continuePlayInBackground.value) {
-      if (const <AppLifecycleState>[.paused, .detached].contains(state)) {
-        final player = plPlayerController.videoPlayerController;
-        if (player != null && player.state.playing) {
-          _pauseDueToPauseUponEnteringBackgroundMode = true;
-          plPlayerController.pause();
-        }
-      } else {
-        if (_pauseDueToPauseUponEnteringBackgroundMode) {
-          _pauseDueToPauseUponEnteringBackgroundMode = false;
-          plPlayerController.play();
-        }
-      }
-    }
-  }
-
   Future<void> setBrightness(double value) async {
     _brightnessValue.value = value;
     try {
@@ -382,7 +358,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
   @override
   void dispose() {
-    removeObserverMobile(this);
     _brightnessTimer?.cancel();
     _brightnessThrottleTimer?.cancel();
     _pendingBrightness = null;
@@ -445,6 +420,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   late final TransformationController _transformationController;
 
   late ColorScheme colorScheme;
+  late AppPalette palette;
   late double maxWidth;
   late double maxHeight;
 
@@ -452,6 +428,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   void didChangeDependencies() {
     super.didChangeDependencies();
     colorScheme = ColorScheme.of(context);
+    palette = AppTheme.of(context);
   }
 
   @override
@@ -580,11 +557,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               padding: const .symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 borderRadius: const .all(.circular(6)),
-                color: colorScheme.secondaryContainer,
+                color: palette.primarySoft,
               ),
               child: Text(
                 '松开手指，取消进退',
-                style: TextStyle(color: colorScheme.onSecondaryContainer),
+                style: TextStyle(color: palette.onPrimarySoft),
               ),
             ),
           );
@@ -877,9 +854,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     maxWidth = widget.maxWidth;
     maxHeight = widget.maxHeight;
     final isFullScreen = this.isFullScreen;
-    final primary = isFullScreen && colorScheme.isLight
+    final primary = isFullScreen && !palette.isDark
         ? colorScheme.inversePrimary
-        : colorScheme.primary;
+        : palette.primary;
     late final thumbGlowColor = primary.withAlpha(80);
     late final bufferedBarColor = primary.withValues(alpha: 0.4);
     final isLive = plPlayerController.isLive;
@@ -888,24 +865,37 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       fit: StackFit.passthrough,
       key: _playerKey,
       children: <Widget>[
-        _videoWidget,
+        Obx(
+          () => plPlayerController.isInBackground.value &&
+                  !plPlayerController.isPipMode
+              ? const SizedBox.expand()
+              : _videoWidget,
+        ),
 
-        if (widget.danmuWidget case final danmaku?)
-          Positioned.fill(top: 4, child: danmaku),
+        if (widget.danmuWidget != null)
+          Obx(
+            () => plPlayerController.isInBackground.value &&
+                    !plPlayerController.isPipMode
+                ? const SizedBox.shrink()
+                : Positioned.fill(top: 4, child: widget.danmuWidget!),
+          ),
 
         if (!isLive)
-          Positioned.fill(
-            child: IgnorePointer(
-              ignoring: !plPlayerController.enableDragSubtitle,
-              child: Obx(
-                () => SubtitleView(
-                  controller: videoController,
-                  configuration: plPlayerController.subtitleConfig.value,
-                  enableDragSubtitle: plPlayerController.enableDragSubtitle,
-                  onUpdatePadding: plPlayerController.onUpdatePadding,
-                ),
-              ),
-            ),
+          Obx(
+            () => plPlayerController.isInBackground.value &&
+                    !plPlayerController.isPipMode
+                ? const SizedBox.shrink()
+                : Positioned.fill(
+                    child: IgnorePointer(
+                      ignoring: !plPlayerController.enableDragSubtitle,
+                      child: SubtitleView(
+                        controller: videoController,
+                        configuration: plPlayerController.subtitleConfig.value,
+                        enableDragSubtitle: plPlayerController.enableDragSubtitle,
+                        onUpdatePadding: plPlayerController.onUpdatePadding,
+                      ),
+                    ),
+                  ),
           ),
 
         if (plPlayerController.enableTapDm)
@@ -1136,7 +1126,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 child: FilledButton.tonal(
                   style: FilledButton.styleFrom(
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    backgroundColor: colorScheme.secondaryContainer.withValues(
+                    backgroundColor: palette.primarySoft.withValues(
                       alpha: 0.8,
                     ),
                     visualDensity: VisualDensity.compact,
@@ -1338,9 +1328,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     WebpPreset preset = WebpPreset.def;
 
     final success =
-        await showDialog<bool>(
+        await showAppDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
+          builder: (context) => AppDialog(
             title: const Text('动态截图'),
             content: Column(
               spacing: 12,
@@ -1391,22 +1381,15 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               ],
             ),
             actions: [
-              TextButton(
-                onPressed: Get.back,
-                child: Text(
-                  '取消',
-                  style: TextStyle(
-                    color: theme.colorScheme.outline,
-                  ),
-                ),
-              ),
-              TextButton(
+              AppDialogAction(label: '取消', onPressed: Get.back),
+              AppDialogAction(
+                label: '确定',
+                isPrimary: true,
                 onPressed: () {
                   if (segment.first < segment.second) {
                     Get.back(result: true);
                   }
                 },
-                child: const Text('确定'),
               ),
             ],
           ),

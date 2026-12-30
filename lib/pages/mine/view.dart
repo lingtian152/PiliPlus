@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -76,11 +77,11 @@ class _MediaPageState extends CommonPageState<MinePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final secondary = theme.colorScheme.secondary;
+    final palette = AppTheme.of(context);
     return Column(
       children: [
         Padding(
-          padding: const .symmetric(vertical: 10),
+          padding: const .symmetric(vertical: AppDesign.space3),
           child: _buildHeaderActions,
         ),
         Expanded(
@@ -93,8 +94,8 @@ class _MediaPageState extends CommonPageState<MinePage>
                   padding: const .only(bottom: 150),
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
-                    _buildUserInfo(theme, secondary),
-                    _buildActions(secondary),
+                    _buildUserInfo(theme, palette),
+                    _buildActions(palette),
                     for (final tab in controller.mineTabs)
                       switch (tab) {
                         .favorite => Obx(_buildFav),
@@ -112,7 +113,7 @@ class _MediaPageState extends CommonPageState<MinePage>
     );
   }
 
-  Widget _buildActions(Color primary) {
+  Widget _buildActions(AppPalette palette) {
     return Row(
       mainAxisAlignment: .spaceEvenly,
       children: controller.list
@@ -120,7 +121,7 @@ class _MediaPageState extends CommonPageState<MinePage>
             (e) => Flexible(
               child: InkWell(
                 onTap: e.onTap,
-                borderRadius: Style.mdRadius,
+                borderRadius: BorderRadius.circular(AppDesign.radiusMedium),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 80),
                   child: AspectRatio(
@@ -130,10 +131,10 @@ class _MediaPageState extends CommonPageState<MinePage>
                       mainAxisSize: .min,
                       mainAxisAlignment: .center,
                       children: [
-                        Icon(e.icon, color: primary),
+                        Icon(e.icon, color: palette.primary),
                         Text(
                           e.title,
-                          style: const TextStyle(fontSize: 13),
+                          style: TextStyle(fontSize: AppDesign.textSmall, color: palette.textSecondary),
                         ),
                       ],
                     ),
@@ -170,7 +171,7 @@ class _MediaPageState extends CommonPageState<MinePage>
               onPressed: () => Get.toNamed('/search'),
               icon: const Icon(Icons.search),
             ),
-            msgBadge(_mainController),
+            msgBadge(_mainController, AppTheme.of(context)),
           ],
           if (GStorage.reply != null)
             IconButton(
@@ -228,22 +229,22 @@ class _MediaPageState extends CommonPageState<MinePage>
     );
   }
 
-  Widget _buildUserInfo(ThemeData theme, Color secondary) {
+  Widget _buildUserInfo(ThemeData theme, AppPalette palette) {
     final style = TextStyle(
       fontSize: theme.textTheme.titleMedium!.fontSize,
       fontWeight: FontWeight.bold,
     );
     final labelStyle = theme.textTheme.labelMedium!.copyWith(
-      color: theme.colorScheme.outline,
+      color: palette.textSecondary,
     );
     final coinLabelStyle = TextStyle(
       fontSize: theme.textTheme.labelMedium!.fontSize,
-      color: theme.colorScheme.outline,
+      color: palette.textSecondary,
     );
     final coinValStyle = TextStyle(
       fontSize: theme.textTheme.labelMedium!.fontSize,
       fontWeight: FontWeight.bold,
-      color: secondary,
+      color: palette.primary,
     );
     return Obx(() {
       final userInfo = controller.userInfo.value;
@@ -364,10 +365,8 @@ class _MediaPageState extends CommonPageState<MinePage>
                           value: hasLevel
                               ? levelInfo.currentExp! / levelInfo.nextExp!
                               : 0,
-                          backgroundColor: theme.colorScheme.outline.withValues(
-                            alpha: 0.4,
-                          ),
-                          valueColor: AlwaysStoppedAnimation<Color>(secondary),
+                          backgroundColor: palette.border.withValues(alpha: 0.4),
+                          valueColor: AlwaysStoppedAnimation<Color>(palette.primary),
                           stopIndicatorColor: Colors.transparent,
                         ),
                       ),
@@ -527,7 +526,7 @@ class _MediaPageState extends CommonPageState<MinePage>
             itemCount: response.length,
             controller: tabCtr.scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const .only(left: 20, top: 10, right: 20),
+            padding: const .only(left: AppDesign.space6, top: AppDesign.space3, right: AppDesign.space6),
             itemBuilder: (context, index) {
               if (index == response.length - 1) {
                 tabCtr.onLoadMore();
@@ -535,7 +534,7 @@ class _MediaPageState extends CommonPageState<MinePage>
               return SizedBox(width: 180, child: itemBuilder(response[index]));
             },
             scrollDirection: .horizontal,
-            separatorBuilder: (_, _) => const SizedBox(width: 14),
+            separatorBuilder: (_, _) => const SizedBox(width: AppDesign.space4),
           ),
         );
       case Error(:final errMsg):
@@ -545,12 +544,13 @@ class _MediaPageState extends CommonPageState<MinePage>
           child: Center(child: Text(errMsg, textAlign: .center)),
         );
     }
-    final secondary = theme.colorScheme.secondary;
+    final palette = AppTheme.of(context);
+    final secondary = palette.secondary;
     return Column(
       children: [
         Divider(
           height: 20,
-          color: theme.colorScheme.outline.withValues(alpha: 0.1),
+          color: palette.divider,
         ),
         ListTile(
           dense: true,
@@ -562,7 +562,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                 children: [
                   TextSpan(
                     text: '${tab.label}  ',
-                    style: const TextStyle(fontSize: 16, fontWeight: .bold),
+                    style: TextStyle(fontSize: AppDesign.textTitle, fontWeight: .bold, color: palette.text),
                   ),
                   if (tabCtr.count != null)
                     TextSpan(

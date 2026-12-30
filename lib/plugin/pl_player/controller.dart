@@ -5,10 +5,9 @@ import 'dart:math' show max, min;
 import 'dart:ui' as ui;
 
 import 'package:PiliPlus/common/assets.dart';
-import 'package:PiliPlus/http/browser_ua.dart';
-import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/rust_http_engine.dart';
+import 'package:PiliPlus/http/request_headers.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/audio_effect/audio_effect.dart';
@@ -56,6 +55,8 @@ import 'package:archive/archive.dart' show getCrc32;
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/widgets.dart'
+    show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter/services.dart'
     show DeviceOrientation, HapticFeedback, KeyDownEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -84,7 +85,8 @@ enum _PlayerControllerLifecycle { active, disposing, disposed }
 /// The controller is a singleton that keeps reactive UI state ([dataStatus],
 /// [isBuffering], [showControls], ...), serializes source changes and exposes
 /// small command methods so widgets never touch the media_kit player directly.
-class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
+class PlPlayerController
+    with BlockConfigMixin, AudioEffectMixin, WidgetsBindingObserver {
   Player? _videoPlayerController;
   VideoController? _videoController;
 
@@ -94,6 +96,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   int _lifecycleGeneration = 0;
   int _sourceGeneration = 0;
   Future<void> _sourceLoadQueue = Future<void>.value();
+  Future<void>? _nativeDisposeFuture;
 
   bool get _isActive =>
       _lifecycle == _PlayerControllerLifecycle.active && _playerCount > 0;
@@ -169,6 +172,11 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
   late final RxBool continuePlayInBackground =
       Pref.continuePlayInBackground.obs;
+
+  /// Centralized application lifecycle state shared by every player surface.
+  final RxBool isInBackground = false.obs;
+  bool _pausedByLifecycle = false;
+  bool _detachedShutdownStarted = false;
 
   bool _autoPlay = false;
 
@@ -687,6 +695,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
 
   // 添加一个私有构造函数
   PlPlayerController._() {
+    WidgetsBinding.instance.addObserver(this);
     if (PlatformUtils.isMobile && !DeviceUtils.isChromeOS) {
       _orientationListener = NativeDeviceOrientationPlatform.instance
           .onOrientationChanged(
@@ -717,6 +726,109 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     if (playerStatus.isPlaying && _isCurrVideoPage) {
       enterPip();
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // "inactive" also occurs for transient system UI (for example, the
+    // notification shade). Do not restore video until the app is resumed.
+    if (state == .inactive) return;
+    final enteringBackground = state != .resumed;
+
+    // PiP owns its rendering lifecycle independently from the app window.
+    if (isPipMode || (Platform.isIOS && IOSPipHelper.isActive)) {
+      isInBackground.value = false;
+      return;
+    }
+
+    if (state == .detached && !continuePlayInBackground.value) {
+      isInBackground.value = true;
+      unawaited(_shutdownAfterDetach());
+      return;
+    }
+
+    if (isInBackground.value == enteringBackground) return;
+    isInBackground.value = enteringBackground;
+
+    final player = _videoPlayerController;
+    if (enteringBackground) {
+      unawaited(WakelockPlus.disable());
+      _timer?.cancel();
+      _timer = null;
+      volumeTimer?.cancel();
+      volumeTimer = null;
+      volumeIndicator.value = false;
+      cancelLongPressTimer();
+      if (player == null || !player.state.playing) {
+        if (state == .detached && !continuePlayInBackground.value) {
+          unawaited(_shutdownAfterDetach());
+        }
+        return;
+      }
+
+      if (!continuePlayInBackground.value) {
+        _pausedByLifecycle = true;
+        unawaited(pause(fromLifecycle: true));
+      } else if (!onlyPlayAudio.value) {
+        // mpv's vid=no disables video decoding while preserving the audio
+        // stream and current playback position.
+        try {
+          player.setProperty('vid', 'no');
+        } on Object {
+          // Keep audio playback working on backends without runtime track
+          // switching support.
+        }
+      }
+      return;
+    }
+
+    if (player != null && !onlyPlayAudio.value) {
+      try {
+        player.setProperty('vid', 'auto');
+      } on Object {
+        // A backend may not support runtime track switching.
+      }
+    }
+    if (_pausedByLifecycle) {
+      _pausedByLifecycle = false;
+      if (player != null && !player.state.playing) {
+        play();
+      }
+    } else if (player?.state.playing == true) {
+      unawaited(WakelockPlus.enable());
+    }
+  }
+
+  /// Public entry used by the application shutdown coordinator.
+  /// Background audio owns the player lifetime and must not be torn down here.
+  Future<void> shutdownForAppExit() {
+    if (continuePlayInBackground.value) return Future<void>.value();
+    return _shutdownAfterDetach();
+  }
+
+  Future<void> _shutdownAfterDetach() async {
+    if (_detachedShutdownStarted ||
+        _lifecycle != _PlayerControllerLifecycle.active) {
+      return;
+    }
+    _detachedShutdownStarted = true;
+    final player = _videoPlayerController;
+    if (player?.state.playing == true) {
+      await pause();
+    }
+
+    // A detached app with background playback disabled is an explicit
+    // shutdown, not a normal page release. Bypass the page reference count so
+    // every playback owner and native resource is torn down exactly once.
+    _isCloseAll = true;
+    dispose();
+
+    // Wait for in-flight source operations and the native player to finish
+    // releasing before tearing down the app-level audio-session listener.
+    await _nativeDisposeFuture;
+    await disposeAudioSessionHandler();
+    // Stop Rust-owned background services only after playback resources settle.
+    RustHttpEngine.shutdown();
   }
 
   // 获取实例 传参
@@ -948,10 +1060,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         // Avoid sizing the surface using mpv's idle window between media loads.
         player.setProperty('force-window', 'no');
       }
-      player.setMediaHeader(
-        userAgent: BrowserUa.pc,
-        referer: HttpString.baseUrl,
-      );
+      _configureMediaHeaders(player);
       _startListeners(player);
       return player;
     } catch (_) {
@@ -1062,7 +1171,8 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     assert(!isLive || seekTo == null);
     if (!_isCurrentSource(generation)) return;
     try {
-      await player.open(
+      await _openMedia(
+        player,
         _buildMedia(request, useProxy: false, start: seekTo),
         play: false,
       );
@@ -1070,11 +1180,6 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       await _retryWithProxy(generation: generation, inSourceQueue: true);
     }
   }
-
-  static const _mediaHeaders = {
-    'user-agent': BrowserUa.pc,
-    'referer': HttpString.baseUrl,
-  };
 
   /// Builds the media played by mpv. Network sources start with their direct
   /// CDN URL; [useProxy] is only used for the one-shot proxy fallback.
@@ -1091,7 +1196,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       onlyPlayAudio: request.onlyPlayAudio,
       useProxy: useProxy,
       isLive: request.isLive,
-      headers: _mediaHeaders,
+      headers: RequestHeaders.media,
     );
     final plannedUri = rustPlan?['uri'];
     if (plannedUri is String) {
@@ -1108,7 +1213,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       if (!request.onlyPlayAudio || !hasAudio) {
         final proxiedVideo = RustHttpEngine.proxyUrl(
           video,
-          headers: _mediaHeaders,
+          headers: RequestHeaders.media,
         );
         if (proxiedVideo == null) {
           throw StateError('Rust streaming proxy is unavailable');
@@ -1118,7 +1223,7 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       if (hasAudio) {
         final proxiedAudio = RustHttpEngine.proxyUrl(
           audio,
-          headers: _mediaHeaders,
+          headers: RequestHeaders.media,
         );
         if (proxiedAudio == null) {
           throw StateError('Rust streaming proxy is unavailable');
@@ -1136,6 +1241,39 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       start: start,
       extras: request.extras.isEmpty ? null : request.extras,
     );
+  }
+
+  /// Apply the shared CDN header policy to mpv.
+  ///
+  /// Some older native builds may reject runtime header changes; in that case
+  /// playback remains available with mpv's default request headers.
+  void _configureMediaHeaders(Player player) {
+    try {
+      player.setMediaHeader(
+        userAgent: RequestHeaders.media['user-agent']!,
+        referer: RequestHeaders.media['referer']!,
+        headers: RequestHeaders.mediaCachePolicy,
+      );
+    } on Object {
+      // Keep playback working on older mpv builds.
+    }
+  }
+
+  /// mpv Media does not carry per-item HTTP headers in this media-kit fork.
+  /// Set them on the player immediately before opening a network source instead.
+  Future<void> _openMedia(
+    Player player,
+    Media media, {
+    required bool play,
+  }) async {
+    if (!media.uri.startsWith('http://') &&
+        !media.uri.startsWith('https://') &&
+        !media.uri.startsWith('edl://')) {
+      await player.open(media, play: play);
+      return;
+    }
+    _configureMediaHeaders(player);
+    await player.open(media, play: play);
   }
 
   Map<String, Object?>? _playerErrorPolicy(String event) {
@@ -1206,7 +1344,8 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         return;
       }
       final start = position > Duration.zero ? position : request.seekTo;
-      await player.open(
+      await _openMedia(
+        player,
         _buildMedia(request, useProxy: true, start: start),
         play: true,
       );
@@ -1259,7 +1398,8 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
         if (request != null) {
           _proxyFallback = false;
           final start = isLive ? null : currentPlayer.state.position;
-          await currentPlayer.open(
+          await _openMedia(
+            currentPlayer,
             _buildMedia(request, useProxy: false, start: start),
             play: true,
           );
@@ -1697,7 +1837,12 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
   }
 
   /// 暂停播放
-  Future<void> pause({bool notify = true, bool isInterrupt = false}) async {
+  Future<void> pause({
+    bool notify = true,
+    bool isInterrupt = false,
+    bool fromLifecycle = false,
+  }) async {
+    if (!fromLifecycle) _pausedByLifecycle = false;
     try {
       await _videoPlayerController?.pause();
     } catch (error) {
@@ -2169,6 +2314,9 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
     }
 
     _lifecycle = _PlayerControllerLifecycle.disposing;
+    WidgetsBinding.instance.removeObserver(this);
+    isInBackground.value = false;
+    _pausedByLifecycle = false;
     _lifecycleGeneration++;
     _sourceGeneration++;
     _processing = false;
@@ -2223,15 +2371,54 @@ class PlPlayerController with BlockConfigMixin, AudioEffectMixin {
       debugPrint('dispose player');
     }
     final player = _videoPlayerController;
+    final pendingSourceLoads = _sourceLoadQueue;
     _videoPlayerController = null;
     _videoController = null;
-    if (player != null) unawaited(player.dispose());
     _playbackRequest = null;
     _playbackRequestGeneration = -1;
     _sourceLoadQueue = Future<void>.value();
     _lifecycle = _PlayerControllerLifecycle.disposed;
     if (identical(_instance, this)) _instance = null;
-    videoPlayerServiceHandler?.clear();
+    // Keep the media session metadata alive when the native player is
+    // intentionally continuing in the background. Otherwise clear stale
+    // notification/session state as part of the final player teardown.
+    final keepBackgroundPlayback =
+        continuePlayInBackground.value && player?.state.playing == true;
+    if (!keepBackgroundPlayback) {
+      videoPlayerServiceHandler?.clear();
+    }
+
+    // Release the native player only after an in-flight open/replace operation
+    // has observed the invalidated lifecycle generation and settled.
+    if (player != null) {
+      _nativeDisposeFuture = _disposePlayerAfterPendingLoads(
+        player,
+        pendingSourceLoads,
+      );
+      unawaited(_nativeDisposeFuture);
+    } else {
+      _nativeDisposeFuture = Future<void>.value();
+    }
+    if (!continuePlayInBackground.value || player?.state.playing != true) {
+      final deactivate = audioSessionHandler?.setActive(false);
+      if (deactivate != null) unawaited(deactivate);
+    }
+  }
+
+  Future<void> _disposePlayerAfterPendingLoads(
+    Player player,
+    Future<void> pendingSourceLoads,
+  ) async {
+    try {
+      await pendingSourceLoads;
+    } catch (_) {
+      // A failed source open must not prevent native resource cleanup.
+    }
+    try {
+      await player.dispose();
+    } catch (error) {
+      if (kDebugMode) debugPrint('dispose player failed: $error');
+    }
   }
 
   static void updatePlayCount() {

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -34,7 +35,7 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final palette = AppTheme.of(context);
     final padding = MediaQuery.viewPaddingOf(context);
     final size = MediaQuery.sizeOf(context);
     final maxWidth = size.width - padding.horizontal;
@@ -70,7 +71,7 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
                         padding: .only(bottom: padding.bottom + 100),
                         sliver: Obx(
                           () =>
-                              _buildBody(theme, _controller.loadingState.value),
+                              _buildBody(palette, _controller.loadingState.value),
                         ),
                       ),
                     ],
@@ -97,7 +98,7 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
                       ),
                     ),
                   ),
-                  backgroundColor: theme.colorScheme.surface.withValues(
+                  backgroundColor: palette.surface.withValues(
                     alpha: scrollRatio,
                   ),
                   foregroundColor: flag ? null : Colors.white,
@@ -110,7 +111,7 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
                   shape: scrollRatio == 1
                       ? Border(
                           bottom: BorderSide(
-                            color: theme.colorScheme.outline.withValues(
+                            color: palette.textSecondary.withValues(
                               alpha: 0.1,
                             ),
                           ),
@@ -126,7 +127,7 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
   }
 
   Widget _buildBody(
-    ThemeData theme,
+    AppPalette palette,
     LoadingState<List<SearchTrendingItemModel>?> loadingState,
   ) {
     switch (loadingState) {
@@ -137,7 +138,7 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
           final divider = Divider(
             height: 1,
             indent: 48,
-            color: theme.colorScheme.outline.withValues(alpha: 0.1),
+            color: palette.textSecondary.withValues(alpha: 0.1),
           );
           return SliverList.separated(
             itemCount: response.length,
@@ -161,7 +162,7 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
                           fontWeight: .bold,
                           color: ColourUtils.index2Color(
                             index - _controller.topCount,
-                            theme.colorScheme.outline,
+                            palette.textSecondary,
                           ),
                           fontSize: 17,
                           fontStyle: FontStyle.italic,

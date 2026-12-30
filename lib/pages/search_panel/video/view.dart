@@ -56,7 +56,7 @@ mixin SearchVideoPanelMixin<S extends SearchVideoPanel>
   @override
   Widget buildHeader() {
     return SliverFloatingHeaderWidget(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: palette.surface,
       child: Padding(
         padding: const .fromLTRB(12, 0, 12, 4),
         child: Row(
@@ -73,8 +73,8 @@ mixin SearchVideoPanelMixin<S extends SearchVideoPanel>
                           text: e.desc,
                           bgColor: Colors.transparent,
                           textColor: controller.selectedType.value == e
-                              ? colorScheme.primary
-                              : colorScheme.outline,
+                              ? palette.primary
+                              : palette.textSecondary,
                           onTap: (_) => controller
                             ..order = e == .totalrank ? '' : e.name
                             ..selectedType.value = e
@@ -99,7 +99,7 @@ mixin SearchVideoPanelMixin<S extends SearchVideoPanel>
                 icon: Icon(
                   Icons.filter_list_outlined,
                   size: 18,
-                  color: colorScheme.primary,
+                  color: palette.primary,
                 ),
               ),
             ),

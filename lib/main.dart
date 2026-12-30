@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/back_detector.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
@@ -13,6 +14,7 @@ import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/router/app_pages.dart';
 import 'package:PiliPlus/services/account_service.dart';
+import 'package:PiliPlus/services/app_lifecycle_service.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/services/service_locator.dart';
@@ -39,6 +41,7 @@ import 'package:collection/collection.dart';
 import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -119,6 +122,14 @@ Future<void> main() async {
   // The Rust engine is optional. Initialize it eagerly when packaged, while
   // preserving the existing Dart/Dio fallback on unsupported platforms.
   final rustReady = RustHttpEngine.initialize();
+  // getTemporaryDirectory is app-private on mobile. Desktop temp roots may be
+  // shared by unrelated applications, so never recursively clean them here.
+  if (rustReady && !PlatformUtils.isDesktop) {
+    // Keep janitor-owned scratch files separate from the image cache directory.
+    final janitorDirectory = Directory(path.join(tmpDirPath, 'piliplus_tmp'));
+    await janitorDirectory.create(recursive: true);
+    RustHttpEngine.startCacheJanitor(janitorDirectory.path);
+  }
   if (kDebugMode) {
     debugPrint('Rust HTTP engine initialized: $rustReady');
   }
@@ -148,6 +159,7 @@ Future<void> main() async {
 
   Request();
   Request.setCookie();
+  ApplicationLifecycleService.instance.register();
   RequestUtils.syncHistoryStatus();
 
   SmartDialog.config.toast = SmartConfigToast(displayType: .onlyRefresh);
@@ -360,6 +372,10 @@ class MyApp extends StatelessWidget {
         child: child!,
       );
     }
+    child = AppTheme(
+      palette: AppPalette.fromColorScheme(ThemeUtils.theme.colorScheme),
+      child: child,
+    );
     if (PlatformUtils.isDesktop) {
       return BackDetector(
         onBack: _onBack,

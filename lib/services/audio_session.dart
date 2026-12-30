@@ -44,6 +44,13 @@ class AudioSessionHandler {
     } catch (_) {
       // Initialization may fail when the platform audio session is unavailable.
     }
+    // Release the platform audio focus before dropping our event listeners.
+    try {
+      await _session.setActive(false);
+    } catch (_) {
+      // The platform may already be tearing down the audio session.
+    }
+
     final subscriptions = List<StreamSubscription<dynamic>>.of(_subscriptions);
     _subscriptions.clear();
     await Future.wait(

@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/dial_prefix.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
@@ -35,6 +36,7 @@ class _LoginPageState extends State<LoginPage> {
   GlobalKey globalKey = GlobalKey();
   late bool isPortrait;
   late ThemeData theme;
+  late AppPalette palette;
   late EdgeInsets padding;
 
   @override
@@ -42,6 +44,7 @@ class _LoginPageState extends State<LoginPage> {
     super.didChangeDependencies();
     _loginPageCtr.didChangeDependencies(context);
     theme = Theme.of(context);
+    palette = AppTheme.of(context);
     isPortrait = MediaQuery.isPortraitOf(context);
     padding =
         MediaQuery.viewPaddingOf(context).copyWith(top: 0) +
@@ -59,7 +62,7 @@ class _LoginPageState extends State<LoginPage> {
             '剩余有效时间: ${_loginPageCtr.qrCodeLeftTime} 秒',
             style: TextStyle(
               fontFeatures: const [FontFeature.tabularFigures()],
-              color: theme.colorScheme.primaryFixedDim,
+              color: palette.primary,
             ),
           ),
         ),
@@ -136,7 +139,7 @@ class _LoginPageState extends State<LoginPage> {
         Obx(
           () => Text(
             _loginPageCtr.statusQRCode.value,
-            style: TextStyle(color: theme.colorScheme.secondaryFixedDim),
+            style: TextStyle(color: palette.secondary),
           ),
         ),
         Obx(
@@ -155,7 +158,7 @@ class _LoginPageState extends State<LoginPage> {
                 child: Text(
                   url,
                   style: theme.textTheme.labelSmall!.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+                    color: palette.textSecondary.withValues(alpha: 0.7),
                   ),
                 ),
               ),
@@ -167,7 +170,7 @@ class _LoginPageState extends State<LoginPage> {
           child: Text(
             '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
             style: theme.textTheme.labelSmall!.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+              color: palette.textSecondary.withValues(alpha: 0.7),
             ),
           ),
         ),
@@ -360,7 +363,7 @@ class _LoginPageState extends State<LoginPage> {
             '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
             textAlign: TextAlign.center,
             style: theme.textTheme.labelSmall!.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+              color: palette.textSecondary.withValues(alpha: 0.7),
             ),
           ),
         ),
@@ -510,7 +513,7 @@ class _LoginPageState extends State<LoginPage> {
             '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
             textAlign: TextAlign.center,
             style: theme.textTheme.labelSmall!.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+              color: palette.textSecondary.withValues(alpha: 0.7),
             ),
           ),
         ),

@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:PiliPlus/common/motion/app_motion.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/style.dart';
-import 'package:PiliPlus/common/widgets/floating_navigation_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/main_layout.dart';
@@ -19,8 +19,11 @@ import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Tooltip;
 import 'package:get/get.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart'
+    show Brightness, Colors, Icon, Icons, IconTheme, IconThemeData;
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 
 class MainApp extends StatefulWidget {
@@ -34,7 +37,7 @@ class _MainAppState extends PopScopeState<MainApp>
     with RouteAware, RouteAwareMixin, WidgetsBindingObserver {
   final _mainController = Get.put(MainController());
   late EdgeInsets _padding;
-  late ColorScheme _colorScheme;
+  late AppPalette _palette;
   Brightness? _brightness;
 
   @override
@@ -60,8 +63,8 @@ class _MainAppState extends PopScopeState<MainApp>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _padding = MediaQuery.viewPaddingOf(context);
-    _colorScheme = ColorScheme.of(context);
-    final brightness = _colorScheme.brightness;
+    _palette = AppTheme.of(context);
+    final brightness = _palette.isDark ? Brightness.dark : Brightness.light;
     NetworkImgLayer.reduce =
         NetworkImgLayer.reduceLuxColor != null && brightness.isDark;
     if (PlatformUtils.isDesktop) {
@@ -150,168 +153,162 @@ class _MainAppState extends PopScopeState<MainApp>
   }
 
   Widget? get _bottomNav {
-    Widget? bottomNav;
-    if (_mainController.navigationBars.length > 1) {
-      if (_mainController.floatingNavBar) {
-        bottomNav = Obx(
-          () => FloatingNavigationBar(
-            onDestinationSelected: _mainController.setIndex,
-            selectedIndex: _mainController.selectedIndex.value,
-            destinations: _mainController.navigationBars
-                .map(
-                  (e) => FloatingNavigationDestination(
-                    label: e.label,
-                    icon: _buildIcon(type: e),
-                    selectedIcon: _buildIcon(type: e, selected: true),
-                  ),
-                )
-                .toList(),
-          ),
-        );
-      } else if (_mainController.enableMYBar) {
-        bottomNav = Obx(
-          () => NavigationBar(
-            maintainBottomViewPadding: true,
-            onDestinationSelected: _mainController.setIndex,
-            selectedIndex: _mainController.selectedIndex.value,
-            destinations: _mainController.navigationBars
-                .map(
-                  (e) => NavigationDestination(
-                    label: e.label,
-                    icon: _buildIcon(type: e),
-                    selectedIcon: _buildIcon(type: e, selected: true),
-                  ),
-                )
-                .toList(),
-          ),
-        );
-      } else {
-        bottomNav = Obx(
-          () => BottomNavigationBar(
-            currentIndex: _mainController.selectedIndex.value,
-            onTap: _mainController.setIndex,
-            iconSize: 16,
-            selectedFontSize: 12,
-            unselectedFontSize: 12,
-            type: .fixed,
-            items: _mainController.navigationBars
-                .map(
-                  (e) => BottomNavigationBarItem(
-                    label: e.label,
-                    icon: _buildIcon(type: e),
-                    activeIcon: _buildIcon(type: e, selected: true),
-                  ),
-                )
-                .toList(),
+    if (_mainController.navigationBars.length <= 1) return null;
+
+    Widget bottomNav = Obx(
+      () => _AppBottomNavigationBar(
+        selectedIndex: _mainController.selectedIndex.value,
+        floating: _mainController.floatingNavBar,
+        destinations: _mainController.navigationBars
+            .map(
+              (item) => _AppNavigationDestination(
+                label: item.label,
+                icon: _buildIcon(type: item),
+                selectedIcon: _buildIcon(type: item, selected: true),
+              ),
+            )
+            .toList(),
+        onSelected: _mainController.setIndex,
+      ),
+    );
+
+    if (_mainController.hideBottomBar) {
+      if (_mainController.barOffset case final barOffset?) {
+        return Obx(
+          () => FractionalTranslation(
+            translation: Offset(0, barOffset.value / Style.topBarHeight),
+            child: bottomNav,
           ),
         );
       }
-
-      if (_mainController.hideBottomBar) {
-        if (_mainController.barOffset case final barOffset?) {
-          return Obx(
-            () => FractionalTranslation(
-              translation: Offset(
-                0.0,
-                barOffset.value / Style.topBarHeight,
-              ),
-              child: bottomNav,
-            ),
-          );
-        }
-        if (_mainController.showBottomBar case final showBottomBar?) {
-          return Obx(
-            () => AnimatedSlide(
-              curve: AppMotion.enter,
-              duration: AppMotion.emphasized,
-              offset: Offset(0, showBottomBar.value ? 0 : 1),
-              child: bottomNav,
-            ),
-          );
-        }
+      if (_mainController.showBottomBar case final showBottomBar?) {
+        return Obx(
+          () => AnimatedSlide(
+            curve: AppMotion.enter,
+            duration: AppMotion.emphasized,
+            offset: Offset(0, showBottomBar.value ? 0 : 1),
+            child: bottomNav,
+          ),
+        );
       }
     }
-
     return bottomNav;
   }
 
   Widget _sideBar() {
-    if (_mainController.navigationBars.length > 1) {
-      if (MediaQuery.isTabletOf(context) && _mainController.optTabletNav) {
-        return Padding(
-          padding: const .only(top: 25),
-          child: MediaQuery.removePadding(
-            context: context,
-            removeRight: true,
-            child: Obx(
-              () => DrawerTheme(
-                data: DrawerThemeData(
-                  width:
-                      (_mainController.hideSideBarLabel ? 80 : 130) +
-                      _padding.left,
+    final compact = _mainController.hideSideBarLabel;
+    final width = (compact ? 76.0 : 184.0) + _padding.left;
+    return SizedBox(
+      width: width,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: _padding.left,
+          top: _padding.top + 12,
+          bottom: _padding.bottom + 12,
+          right: 8,
+        ),
+        child: Column(
+          children: [
+            if (!compact)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: userAndSearchVertical(),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: Column(
+                  children: [
+                    userAvatar(
+                      palette: _palette,
+                      mainController: _mainController,
+                    ),
+                    const SizedBox(height: 8),
+                    _AppIconAction(
+                      tooltip: '搜索',
+                      icon: const Icon(Icons.search_outlined),
+                      onPressed: () => Get.toNamed('/search'),
+                    ),
+                  ],
                 ),
-                child: NavigationDrawer(
-                  /// apply `lib/scripts/navigation_drawer.patch`
-                  flex: 5,
-                  backgroundColor: Colors.transparent,
-                  onDestinationSelected: _mainController.setIndex,
-                  selectedIndex: _mainController.selectedIndex.value,
-                  header: Expanded(flex: 4, child: userAndSearchVertical()),
-                  tilePadding: const .symmetric(vertical: 5, horizontal: 12),
-                  indicatorShape: _mainController.hideSideBarLabel
-                      ? const RoundedRectangleBorder(
-                          borderRadius: .all(.circular(12)),
-                        )
-                      : const RoundedRectangleBorder(
-                          borderRadius: .all(.circular(16)),
-                        ),
-                  children: _mainController.navigationBars
-                      .map(
-                        (e) => NavigationDrawerDestination(
-                          label: _mainController.hideSideBarLabel
-                              ? Semantics(
-                                  label: e.label,
-                                  child: const SizedBox.shrink(),
-                                )
-                              : Text(e.label),
-                          icon: _buildIcon(type: e),
-                          selectedIcon: _buildIcon(
-                            type: e,
-                            selected: true,
+              ),
+            Expanded(
+              child: Obx(
+                () => ListView.builder(
+                  padding: EdgeInsets.zero,
+                  itemCount: _mainController.navigationBars.length,
+                  itemBuilder: (context, index) {
+                    final item = _mainController.navigationBars[index];
+                    final selected =
+                        index == _mainController.selectedIndex.value;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Tooltip(
+                        message: compact ? item.label : '',
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _mainController.setIndex(index),
+                          child: AnimatedContainer(
+                            duration: AppMotion.fast,
+                            curve: AppMotion.enter,
+                            height: 46,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: compact ? 0 : 14,
+                            ),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? _palette.primary.withValues(alpha: 0.10)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                                mainAxisAlignment: compact
+                                    ? MainAxisAlignment.center
+                                    : MainAxisAlignment.start,
+                                children: [
+                                  IconTheme(
+                                    data: IconThemeData(
+                                      color: selected
+                                          ? _palette.primary
+                                          : _palette.textSecondary,
+                                      size: 21,
+                                    ),
+                                    child: _buildIcon(
+                                      type: item,
+                                      selected: selected,
+                                    ),
+                                  ),
+                                  if (!compact) ...[
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Text(
+                                        item.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: selected
+                                              ? _palette.primary
+                                              : _palette.text,
+                                          fontWeight: selected
+                                              ? FontWeight.w600
+                                              : FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                      )
-                      .toList(),
+                      );
+                  },
                 ),
               ),
             ),
-          ),
-        );
-      }
-      return Obx(
-        () => NavigationRail(
-          groupAlignment: 0.5,
-          labelType: _mainController.hideSideBarLabel ? .none : .selected,
-          leading: userAndSearchVertical(),
-          backgroundColor: Colors.transparent,
-          onDestinationSelected: _mainController.setIndex,
-          selectedIndex: _mainController.selectedIndex.value,
-          destinations: _mainController.navigationBars
-              .map(
-                (e) => NavigationRailDestination(
-                  label: Text(e.label),
-                  icon: _buildIcon(type: e),
-                  selectedIcon: _buildIcon(type: e, selected: true),
-                ),
-              )
-              .toList(),
+          ],
         ),
-      );
-    }
-    return Container(
-      width: 80,
-      margin: .only(top: 12 + _padding.top, left: _padding.left),
-      child: userAndSearchVertical(),
+      ),
     );
   }
 
@@ -319,10 +316,14 @@ class _MainAppState extends PopScopeState<MainApp>
   Widget build(BuildContext context) {
     Widget child;
     if (_mainController.mainTabBarView) {
-      child = TabBarView(
+      child = PageView(
         controller: _mainController.controller,
         physics: const NeverScrollableScrollPhysics(),
-        scrollDirection: _mainController.useBottomNav ? .horizontal : .vertical,
+        scrollDirection: _mainController.mainTabBarView &&
+                !_mainController.useBottomNav
+            ? Axis.vertical
+            : Axis.horizontal,
+        onPageChanged: _mainController.syncPageIndex,
         children: _mainController.navigationBars.map((i) => i.page).toList(),
       );
     } else {
@@ -351,7 +352,7 @@ class _MainAppState extends PopScopeState<MainApp>
         decoration: BoxDecoration(
           border: Border(
             right: BorderSide(
-              color: _colorScheme.outline.withValues(alpha: 0.06),
+              color: _palette.border.withValues(alpha: 0.10),
             ),
           ),
         ),
@@ -360,7 +361,8 @@ class _MainAppState extends PopScopeState<MainApp>
       padding = .only(top: _padding.top, right: _padding.right);
     }
 
-    child = Material(
+    child = ColoredBox(
+      color: _palette.background,
       child: MainLayout(
         sideBar: sideBar,
         bottomNav: bottomNav,
@@ -372,11 +374,11 @@ class _MainAppState extends PopScopeState<MainApp>
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
-          statusBarBrightness: _colorScheme.brightness,
-          statusBarIconBrightness: _colorScheme.brightness.reverse,
+          statusBarBrightness: (_palette.isDark ? Brightness.dark : Brightness.light),
+          statusBarIconBrightness: (_palette.isDark ? Brightness.light : Brightness.dark),
           systemStatusBarContrastEnforced: false,
           systemNavigationBarColor: Colors.transparent,
-          systemNavigationBarIconBrightness: _colorScheme.brightness.reverse,
+          systemNavigationBarIconBrightness: _palette.isDark ? Brightness.light : Brightness.dark,
         ),
         child: child,
       );
@@ -391,12 +393,9 @@ class _MainAppState extends PopScopeState<MainApp>
         ? Obx(
             () {
               final dynCount = _mainController.dynCount.value;
-              return Badge(
-                isLabelVisible: dynCount > 0,
-                label: _mainController.dynamicBadgeMode == .number
-                    ? Text(dynCount.toString())
-                    : null,
-                padding: const .symmetric(horizontal: 6),
+              return _AppCountBadge(
+                count: dynCount,
+                showNumber: _mainController.dynamicBadgeMode == .number,
                 child: icon,
               );
             },
@@ -407,16 +406,263 @@ class _MainAppState extends PopScopeState<MainApp>
   Widget userAndSearchVertical() {
     return Column(
       children: [
-        userAvatar(colorScheme: _colorScheme, mainController: _mainController),
+        userAvatar(palette: _palette, mainController: _mainController),
         const SizedBox(height: 8),
-        msgBadge(_mainController),
-        IconButton(
+        msgBadge(_mainController, _palette),
+        _AppIconAction(
           tooltip: '搜索',
           icon: const Icon(
             Icons.search_outlined,
             semanticLabel: '搜索',
           ),
           onPressed: () => Get.toNamed('/search'),
+        ),
+      ],
+    );
+  }
+}
+
+
+class _AppNavigationDestination {
+  const _AppNavigationDestination({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+  });
+
+  final String label;
+  final Widget icon;
+  final Widget selectedIcon;
+}
+
+class _AppBottomNavigationBar extends StatelessWidget {
+  const _AppBottomNavigationBar({
+    required this.destinations,
+    required this.selectedIndex,
+    required this.onSelected,
+    required this.floating,
+  });
+
+  final List<_AppNavigationDestination> destinations;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final bool floating;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppTheme.of(context);
+    final width = MediaQuery.sizeOf(context).width;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          floating ? 16 : 0,
+          floating ? 0 : 6,
+          floating ? 16 : 0,
+          floating ? 8 : 0,
+        ),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Container(
+            width: floating ? (width - 32).clamp(0, 560).toDouble() : width,
+            padding: EdgeInsets.symmetric(
+              horizontal: floating ? 6 : 4,
+              vertical: floating ? 6 : 4,
+            ),
+            decoration: BoxDecoration(
+              color: palette.surface,
+              borderRadius: floating
+                  ? BorderRadius.circular(22)
+                  : const BorderRadius.vertical(top: Radius.circular(14)),
+              border: Border.all(
+                color: palette.border.withValues(alpha: 0.10),
+              ),
+              boxShadow: floating
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 22,
+                        offset: const Offset(0, 5),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              children: [
+                for (var index = 0; index < destinations.length; index++)
+                  Expanded(
+                    child: _AppBottomNavigationItem(
+                      destination: destinations[index],
+                      selected: index == selectedIndex,
+                      onTap: () => onSelected(index),
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ),
+      ),
+    );
+  }
+}
+
+class _AppBottomNavigationItem extends StatelessWidget {
+  const _AppBottomNavigationItem({
+    required this.destination,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _AppNavigationDestination destination;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppTheme.of(context);
+    final foreground = selected ? palette.primary : palette.textSecondary;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: destination.label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: AppMotion.standard,
+          curve: AppMotion.enter,
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
+          decoration: BoxDecoration(
+            color: selected
+                ? palette.primary.withValues(alpha: 0.10)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedSwitcher(
+                duration: AppMotion.fast,
+                switchInCurve: AppMotion.enter,
+                switchOutCurve: AppMotion.exit,
+                child: IconTheme(
+                  key: ValueKey(selected),
+                  data: IconThemeData(color: foreground, size: 21),
+                  child: selected
+                      ? destination.selectedIcon
+                      : destination.icon,
+                ),
+              ),
+              const SizedBox(height: 3),
+              AnimatedDefaultTextStyle(
+                duration: AppMotion.fast,
+                curve: AppMotion.enter,
+                style: TextStyle(
+                  fontSize: AppDesign.textCaption,
+                  height: 1.1,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: foreground,
+                ),
+                child: Text(
+                  destination.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _AppIconAction extends StatelessWidget {
+  const _AppIconAction({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final Widget icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppTheme.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onPressed,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: IconTheme(
+                data: IconThemeData(color: palette.textSecondary, size: 22),
+                child: icon,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _AppCountBadge extends StatelessWidget {
+  const _AppCountBadge({
+    required this.count,
+    required this.showNumber,
+    required this.child,
+  });
+
+  final int count;
+  final bool showNumber;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (count <= 0) return child;
+    final palette = AppTheme.of(context);
+    final label = count > 99 ? '99+' : count.toString();
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        Positioned(
+          top: -5,
+          right: -7,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
+            padding: showNumber
+                ? const EdgeInsets.symmetric(horizontal: 4, vertical: 1)
+                : EdgeInsets.zero,
+            decoration: BoxDecoration(
+              color: palette.error,
+              border: Border.all(color: palette.surface, width: 1.5),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: showNumber
+                ? Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 9,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  )
+                : const SizedBox(width: 6, height: 6),
+          ),
         ),
       ],
     );

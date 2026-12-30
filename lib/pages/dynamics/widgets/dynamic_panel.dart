@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/avatars.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -6,7 +7,6 @@ import 'package:PiliPlus/pages/dynamics/widgets/action_panel.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/author_panel.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/dyn_content.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/interaction.dart';
-import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +46,7 @@ class DynamicPanel extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final theme = Theme.of(context);
+    final palette = AppTheme.of(context);
     final authorWidget = AuthorPanel(
       item: item,
       isDetail: isDetail,
@@ -88,7 +89,7 @@ class DynamicPanel extends StatelessWidget {
               child: authorWidget,
             ),
             if (item.modules.moduleDispute case final moduleDispute?)
-              _buildDispute(theme, moduleDispute),
+              _buildDispute(palette, moduleDispute),
             ...dynContent(
               context,
               theme: theme,
@@ -111,9 +112,9 @@ class DynamicPanel extends StatelessWidget {
               if (item.modules.moduleFold case final moduleFold?) ...[
                 Divider(
                   height: 1,
-                  color: theme.dividerColor.withValues(alpha: 0.1),
+                  color: palette.divider,
                 ),
-                _buildFoldItem(theme, moduleFold),
+                _buildFoldItem(theme, palette, moduleFold),
               ],
             ] else if (!isSave)
               const SizedBox(height: 12),
@@ -128,13 +129,13 @@ class DynamicPanel extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            width: 8,
-            color: theme.dividerColor.withValues(alpha: 0.05),
+            width: 1,
+            color: palette.divider,
           ),
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.only(bottom: 1),
         child: child,
       ),
     );
@@ -205,13 +206,13 @@ class DynamicPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildFoldItem(ThemeData theme, ModuleFold moduleFold) {
+  Widget _buildFoldItem(ThemeData theme, AppPalette palette, ModuleFold moduleFold) {
     Widget child = Text.rich(
       textAlign: TextAlign.center,
       style: TextStyle(
         height: 1,
         fontSize: 13,
-        color: theme.colorScheme.outline,
+        color: palette.textSecondary,
       ),
       strutStyle: const StrutStyle(
         height: 1,
@@ -226,7 +227,7 @@ class DynamicPanel extends StatelessWidget {
             child: Icon(
               size: 19,
               Icons.keyboard_arrow_down,
-              color: theme.colorScheme.outline,
+              color: palette.textSecondary,
             ),
           ),
         ],
@@ -253,14 +254,14 @@ class DynamicPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildDispute(ThemeData theme, ModuleDispute moduleDispute) {
+  Widget _buildDispute(AppPalette palette, ModuleDispute moduleDispute) {
     final child = Container(
       width: .infinity,
       margin: const .fromLTRB(12, 2, 12, 6),
       padding: const .symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: theme.colorScheme.secondaryContainer.withValues(
-          alpha: theme.isLight ? 0.5 : 0.7,
+        color: palette.primarySoft.withValues(
+          alpha: palette.isDark ? 0.22 : 0.38,
         ),
         borderRadius: const BorderRadius.all(Radius.circular(6)),
       ),
@@ -268,7 +269,7 @@ class DynamicPanel extends StatelessWidget {
         style: TextStyle(
           height: 1,
           fontSize: 13,
-          color: theme.colorScheme.onSecondaryContainer,
+          color: palette.onPrimarySoft,
         ),
         strutStyle: const StrutStyle(
           leading: 0,
@@ -284,7 +285,7 @@ class DynamicPanel extends StatelessWidget {
                 child: Icon(
                   size: 15,
                   Icons.warning_rounded,
-                  color: theme.colorScheme.onSecondaryContainer,
+                  color: palette.onPrimarySoft,
                 ),
               ),
             ),

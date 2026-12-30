@@ -1,9 +1,18 @@
 mod danmaku;
+mod ffi;
 pub mod frb_api;
 mod player_engine;
 mod file_resource;
 mod resource_cache;
 mod stream_proxy;
+
+/// All call sites are C ABI entry points and uphold the raw input pointer
+/// contract. Keep the unsafe boundary explicit in one small adapter macro.
+macro_rules! ffi_json {
+    ($($args:tt)*) => {
+        unsafe { ffi::ffi_json($($args)*) }
+    };
+}
 
 use std::{
     collections::BTreeMap,
@@ -514,6 +523,29 @@ pub unsafe extern "C" fn pili_http_bytes_free(buffer: *mut u8, len: usize) {
     }
 }
 
+/// Start the Rust-owned periodic cache janitor.
+///
+/// Input: {"path":"...","exclude":"...","max_age_secs":604800,"interval_secs":86400}.
+/// Old temporary files are removed on a worker thread; the excluded cache directory is preserved.
+///
+/// # Safety
+/// `input` must be null or point to a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn pili_cache_janitor_start(input: *const c_char) -> *mut c_char {
+    ffi_json!(input, "cache janitor input is null", |input| {
+        let spec: resource_cache::JanitorSpec = serde_json::from_str(input)
+            .map_err(|error| format!("invalid cache janitor JSON: {error}"))?;
+        resource_cache::start_janitor(spec)?;
+        Ok(json!({"ok": true}))
+    })
+}
+
+/// Stop the Rust-owned periodic cache janitor.
+#[no_mangle]
+pub extern "C" fn pili_cache_janitor_stop() {
+    let _ = catch_unwind(AssertUnwindSafe(resource_cache::stop_janitor));
+}
+
 /// Measure files below a directory, optionally excluding one direct child.
 /// Input: {"path":"...","exclude":"..."}; returns {"bytes":N}.
 ///
@@ -522,7 +554,7 @@ pub unsafe extern "C" fn pili_http_bytes_free(buffer: *mut u8, len: usize) {
 /// readable for the duration of this call.
 #[no_mangle]
 pub unsafe extern "C" fn pili_cache_measure(input: *const c_char) -> *mut c_char {
-    ffi_json(input, "cache input is null", |input| {
+    ffi_json!(input, "cache input is null", |input| {
         let spec: resource_cache::MeasureSpec = serde_json::from_str(input)
             .map_err(|error| format!("invalid cache measure JSON: {error}"))?;
         let bytes = resource_cache::measure(&spec.path, spec.exclude.as_deref())?;
@@ -537,7 +569,7 @@ pub unsafe extern "C" fn pili_cache_measure(input: *const c_char) -> *mut c_char
 /// readable for the duration of this call.
 #[no_mangle]
 pub unsafe extern "C" fn pili_cache_clear(input: *const c_char) -> *mut c_char {
-    ffi_json(input, "cache input is null", |input| {
+    ffi_json!(input, "cache input is null", |input| {
         let spec: resource_cache::MeasureSpec = serde_json::from_str(input)
             .map_err(|error| format!("invalid cache clear JSON: {error}"))?;
         resource_cache::clear_children(&spec.path, spec.exclude.as_deref())?;
@@ -551,7 +583,7 @@ pub unsafe extern "C" fn pili_cache_clear(input: *const c_char) -> *mut c_char {
 /// `input` must be null or point to a valid NUL-terminated UTF-8 string.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_media_process(input: *const c_char) -> *mut c_char {
-    ffi_json(input, "player media input is null", player_engine::process_json)
+    ffi_json!(input, "player media input is null", player_engine::process_json)
 }
 
 /// Build the playback URI and optionally route network media through the Rust proxy.
@@ -560,7 +592,7 @@ pub unsafe extern "C" fn pili_player_media_process(input: *const c_char) -> *mut
 /// `input` must be null or point to a valid NUL-terminated UTF-8 string.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_media_plan(input: *const c_char) -> *mut c_char {
-    ffi_json(input, "player media input is null", player_engine::plan_json)
+    ffi_json!(input, "player media input is null", player_engine::plan_json)
 }
 
 /// Calculate playback cache options for on-demand and live streams.
@@ -569,7 +601,7 @@ pub unsafe extern "C" fn pili_player_media_plan(input: *const c_char) -> *mut c_
 /// `input` must be null or point to a valid NUL-terminated UTF-8 string.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_buffer_options(input: *const c_char) -> *mut c_char {
-    ffi_json(
+    ffi_json!(
         input,
         "player buffer options input is null",
         player_engine::process_buffer_options_json,
@@ -582,7 +614,7 @@ pub unsafe extern "C" fn pili_player_buffer_options(input: *const c_char) -> *mu
 /// `input` must be null or point to a valid NUL-terminated UTF-8 string.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_state_process(input: *const c_char) -> *mut c_char {
-    ffi_json(
+    ffi_json!(
         input,
         "player state input is null",
         player_engine::process_managed_state_json,
@@ -595,13 +627,13 @@ pub unsafe extern "C" fn pili_player_state_process(input: *const c_char) -> *mut
 /// `input` must be null or point to a valid NUL-terminated UTF-8 string.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_progress_process(input: *const c_char) -> *mut c_char {
-    ffi_json(input, "player progress input is null", player_engine::process_progress_json)
+    ffi_json!(input, "player progress input is null", player_engine::process_progress_json)
 }
 
 /// Coordinate playback heartbeat eligibility and reporting progress.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_heartbeat_policy(input: *const c_char) -> *mut c_char {
-    ffi_json(
+    ffi_json!(
         input,
         "player heartbeat input is null",
         player_engine::process_managed_heartbeat_json,
@@ -611,7 +643,7 @@ pub unsafe extern "C" fn pili_player_heartbeat_policy(input: *const c_char) -> *
 /// Synchronize Rust's heartbeat checkpoint after a seek or source change.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_heartbeat_reset(input: *const c_char) -> *mut c_char {
-    ffi_json(
+    ffi_json!(
         input,
         "player heartbeat reset input is null",
         player_engine::reset_managed_heartbeat_json,
@@ -621,7 +653,7 @@ pub unsafe extern "C" fn pili_player_heartbeat_reset(input: *const c_char) -> *m
 /// Decide player instance acquire/release lifecycle transitions.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_lifecycle_process(input: *const c_char) -> *mut c_char {
-    ffi_json(
+    ffi_json!(
         input,
         "player lifecycle input is null",
         player_engine::process_managed_player_lifecycle_json,
@@ -631,7 +663,7 @@ pub unsafe extern "C" fn pili_player_lifecycle_process(input: *const c_char) -> 
 /// Resolve repeat behavior after an item completes.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_queue_completion(input: *const c_char) -> *mut c_char {
-    ffi_json(input, "player queue input is null", player_engine::process_queue_completion_json)
+    ffi_json!(input, "player queue input is null", player_engine::process_queue_completion_json)
 }
 
 /// Classify playback errors in the Rust player policy engine.
@@ -640,33 +672,7 @@ pub unsafe extern "C" fn pili_player_queue_completion(input: *const c_char) -> *
 /// `input` must be null or point to a valid NUL-terminated UTF-8 string.
 #[no_mangle]
 pub unsafe extern "C" fn pili_player_error_policy(input: *const c_char) -> *mut c_char {
-    ffi_json(input, "player error input is null", player_engine::process_error_policy_json)
-}
-
-fn ffi_json<F>(input: *const c_char, null_error: &str, operation: F) -> *mut c_char
-where
-    F: FnOnce(&str) -> Result<Value, String>,
-{
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        if input.is_null() {
-            return json!({"error": null_error}).to_string();
-        }
-        // SAFETY: caller provides a valid NUL-terminated UTF-8 string.
-        let input = match unsafe { CStr::from_ptr(input) }.to_str() {
-            Ok(input) => input,
-            Err(error) => {
-                return json!({"error": format!("input is not UTF-8: {error}")}).to_string()
-            }
-        };
-        match operation(input) {
-            Ok(value) => value.to_string(),
-            Err(error) => json!({"error": error}).to_string(),
-        }
-    }))
-    .unwrap_or_else(|_| json!({"error":"Rust cache operation panicked"}).to_string());
-    CString::new(result)
-        .unwrap_or_else(|_| CString::new("{\"error\":\"invalid cache response\"}").unwrap())
-        .into_raw()
+    ffi_json!(input, "player error input is null", player_engine::process_error_policy_json)
 }
 
 /// Sign and fetch a Bilibili play URL request.

@@ -1,9 +1,13 @@
+//! 通用 HTTP 客户端实现：校验请求参数、设置请求头、执行请求并限制响应体大小。
+//! 这里只处理网络传输；账号 Cookie 注入、Flutter 拦截器和 UI 错误提示由调用方负责。
+
 use std::{collections::BTreeMap, time::Duration};
 
 use reqwest::{header::{HeaderMap, HeaderName, HeaderValue}, Method};
 
 use crate::{PiliError, Request, Response, Result};
 
+/// HTTP 客户端配置。默认连接超时 10 秒、请求超时 30 秒，最多保留每个主机 2 条空闲连接。
 #[derive(Debug, Clone)]
 pub struct ClientBuilder {
     connect_timeout: Duration,
@@ -26,6 +30,7 @@ impl Default for ClientBuilder {
 }
 
 impl ClientBuilder {
+    /// 按配置创建 reqwest 客户端及其连接池；客户端创建后应被多个请求复用。
     pub fn build(self) -> Result<NetworkClient> {
         let inner = reqwest::Client::builder()
             .connect_timeout(self.connect_timeout)
@@ -38,12 +43,15 @@ impl ClientBuilder {
     }
 }
 
+/// 可克隆的 HTTP 客户端句柄。克隆只共享底层连接池，不会新建一套连接池。
 #[derive(Debug, Clone)]
 pub struct NetworkClient {
     inner: reqwest::Client,
 }
 
 impl NetworkClient {
+    /// 执行一次请求。只对幂等/安全方法做有限重试，避免重复提交 POST 等写操作。
+    /// 响应体有字节上限，防止接口返回异常大数据导致内存暴涨。
     pub async fn execute(&self, request: Request) -> Result<Response> {
         let method = Method::from_bytes(request.method.trim().to_ascii_uppercase().as_bytes())
             .map_err(|error| PiliError::InvalidMethod(error.to_string()))?;
@@ -101,6 +109,8 @@ impl NetworkClient {
         unreachable!("request retry loop always returns or retries")
     }
 
+    /// 真正发送一次 HTTP 请求并把流式响应收集到有上限的内存缓冲区。
+    /// 大型媒体文件不应走这个接口，应使用专门的流式代理/下载实现。
     async fn execute_once(&self, request: reqwest::RequestBuilder, limit: usize) -> Result<Response> {
         let response = request.send().await?;
         let status = response.status().as_u16();

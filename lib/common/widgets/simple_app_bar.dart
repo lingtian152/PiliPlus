@@ -1,6 +1,6 @@
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 class SimpleAppBar extends StatelessWidget {
   const SimpleAppBar({
@@ -9,7 +9,7 @@ class SimpleAppBar extends StatelessWidget {
     required this.brightness,
     this.statusBarBrightness = .dark,
     this.statusBarIconBrightness = .light,
-    this.backgroundColor = Colors.black,
+    this.backgroundColor = const Color(0xFF000000),
   });
 
   final double height;
@@ -24,9 +24,9 @@ class SimpleAppBar extends StatelessWidget {
       value: SystemUiOverlayStyle(
         statusBarBrightness: statusBarBrightness,
         statusBarIconBrightness: statusBarIconBrightness,
-        statusBarColor: Colors.transparent,
+        statusBarColor: const Color(0x00000000),
         systemStatusBarContrastEnforced: false,
-        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarColor: const Color(0x00000000),
         systemNavigationBarIconBrightness: brightness.reverse,
       ),
       child: ColoredBox(

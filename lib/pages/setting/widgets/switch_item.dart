@@ -1,9 +1,10 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
+import 'package:PiliPlus/common/widgets/app_switch.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
-import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
-import 'package:material_ui/material_ui.dart' hide ListTile;
+import 'package:flutter/widgets.dart';
 
 class SetSwitchItem extends StatefulWidget {
   final String title;
@@ -79,37 +80,65 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final palette = AppTheme.of(context);
     final titleStyle =
         widget.titleStyle ??
-        theme.textTheme.titleMedium!.copyWith(
+        TextStyle(
           color: widget.onTap != null && !val
-              ? theme.colorScheme.outline
-              : null,
+              ? palette.textTertiary
+              : palette.text,
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
         );
-    final subTitleStyle = theme.textTheme.labelMedium!.copyWith(
-      color: theme.colorScheme.outline,
+    final subTitleStyle = TextStyle(
+      color: palette.textSecondary,
+      fontSize: 12,
     );
 
-    final switchBtn = Transform.scale(
-      scale: 0.8,
-      alignment: .centerRight,
-      child: Switch(
-        value: val,
-        onChanged: switchChange,
+    final switchBtn = AppSwitch(
+      value: val,
+      onChanged: switchChange,
+    );
+
+    Widget child(Widget? trailing) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap == null
+          ? switchChange
+          : val
+              ? () => widget.onTap!(context)
+              : null,
+      child: Padding(
+        padding: widget.contentPadding ??
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            if (widget.leading != null) ...[
+              IconTheme(
+                data: IconThemeData(color: palette.textSecondary, size: 22),
+                child: widget.leading!,
+              ),
+              const SizedBox(width: 16),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(widget.title, style: titleStyle),
+                  if (widget.subtitle != null) ...[
+                    const SizedBox(height: 3),
+                    Text(widget.subtitle!, style: subTitleStyle),
+                  ],
+                ],
+              ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: 12),
+              trailing,
+            ],
+          ],
+        ),
       ),
-    );
-
-    Widget child(Widget? trailing) => ListTile(
-      contentPadding: widget.contentPadding,
-      enabled: widget.onTap == null ? true : val,
-      onTap: widget.onTap == null ? switchChange : () => widget.onTap!(context),
-      title: Text(widget.title, style: titleStyle),
-      subtitle: widget.subtitle != null
-          ? Text(widget.subtitle!, style: subTitleStyle)
-          : null,
-      leading: widget.leading,
-      trailing: trailing,
     );
 
     if (widget.isSplit) {
@@ -118,10 +147,7 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
           Expanded(child: child(null)),
           SizedBox(
             height: 25,
-            child: VerticalDivider(
-              width: 1,
-              color: theme.colorScheme.outline.withValues(alpha: .3),
-            ),
+            child: Container(width: 1, height: 25, color: palette.divider),
           ),
           Padding(
             padding: const .only(left: 4, right: 24),

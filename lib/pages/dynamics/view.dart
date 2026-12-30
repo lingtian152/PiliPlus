@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
@@ -29,7 +30,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   @override
   bool get wantKeepAlive => true;
 
-  Widget _createDynamicBtn(ColorScheme colorScheme, {bool isRight = true}) =>
+  Widget _createDynamicBtn(AppPalette palette, {bool isRight = true}) =>
       Container(
         width: 34,
         height: 34,
@@ -39,24 +40,24 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
           style: ButtonStyle(
             padding: const WidgetStatePropertyAll(EdgeInsets.zero),
             backgroundColor: WidgetStatePropertyAll(
-              colorScheme.secondaryContainer,
+              palette.primarySoft,
             ),
           ),
           onPressed: () => CreateDynPanel.onCreateDyn(context),
           icon: Icon(
             Icons.add,
             size: 18,
-            color: colorScheme.onSecondaryContainer,
+            color: palette.onPrimarySoft,
           ),
         ),
       );
 
-  Widget upPanelPart(ColorScheme colorScheme) {
+  Widget upPanelPart(AppPalette palette) {
     final isTop = upPanelPosition == .top;
     final needBg = upPanelPosition.index > 2;
     return Material(
       type: needBg ? .canvas : .transparency,
-      color: needBg ? colorScheme.surface : null,
+      color: needBg ? palette.surface : null,
       child: SizedBox(
         width: isTop ? null : 64,
         height: isTop ? 76 : null,
@@ -115,7 +116,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final colorScheme = ColorScheme.of(context);
+    final palette = AppTheme.of(context);
 
     Widget? drawer;
     Widget? endDrawer;
@@ -134,68 +135,99 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       case .top:
         child = Column(
           children: [
-            upPanelPart(colorScheme),
+            upPanelPart(palette),
             Expanded(child: child),
           ],
         );
-        actions = _createDynamicBtn(colorScheme);
+        actions = _createDynamicBtn(palette);
       case .leftFixed:
         child = Row(
           children: [
-            upPanelPart(colorScheme),
+            upPanelPart(palette),
             Expanded(child: child),
           ],
         );
-        actions = _createDynamicBtn(colorScheme);
+        actions = _createDynamicBtn(palette);
       case .rightFixed:
         child = Row(
           children: [
             Expanded(child: child),
-            upPanelPart(colorScheme),
+            upPanelPart(palette),
           ],
         );
-        actions = _createDynamicBtn(colorScheme);
+        actions = _createDynamicBtn(palette);
       case .leftDrawer:
-        drawer = upPanelPart(colorScheme);
-        actions = _createDynamicBtn(colorScheme);
+        drawer = upPanelPart(palette);
+        actions = _createDynamicBtn(palette);
         leading = const DrawerButton();
       case .rightDrawer:
-        endDrawer = upPanelPart(colorScheme);
-        leading = _createDynamicBtn(colorScheme, isRight: false);
+        endDrawer = upPanelPart(palette);
+        leading = _createDynamicBtn(palette, isRight: false);
         actions = const EndDrawerButton();
     }
 
     return Scaffold(
       primary: false,
       resizeToAvoidBottomInset: false,
-      backgroundColor: Colors.transparent,
+      backgroundColor: palette.background,
       appBar: PreferredSize(
         preferredSize: const .fromHeight(50),
         child: Row(
           children: [
             ?leading,
             Expanded(
-              child: TabBar(
-                dividerHeight: 0,
-                isScrollable: true,
-                tabAlignment: .start,
-                dividerColor: Colors.transparent,
-                labelColor: colorScheme.primary,
-                indicatorColor: colorScheme.primary,
-                controller: _dynamicsController.tabController,
-                unselectedLabelColor: colorScheme.onSurface,
-                labelStyle:
-                    TabBarTheme.of(context).labelStyle
-                        ?.copyWith(fontSize: 13) ??
-                    const TextStyle(fontSize: 13),
-                tabs: DynamicsTabType.values
-                    .map((e) => Tab(text: e.label))
-                    .toList(),
-                onTap: (index) {
-                  if (!_dynamicsController.tabController.indexIsChanging) {
-                    _dynamicsController.animateToTop();
-                  }
-                },
+              child: SizedBox(
+                height: 50,
+                child: AnimatedBuilder(
+                  animation: _dynamicsController.tabController,
+                  builder: (context, _) => ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    itemCount: DynamicsTabType.values.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 22),
+                    itemBuilder: (context, index) {
+                      final selected =
+                          _dynamicsController.tabController.index == index;
+                      final tab = DynamicsTabType.values[index];
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          if (selected) {
+                            _dynamicsController.animateToTop();
+                          } else {
+                            _dynamicsController.tabController.animateTo(index);
+                          }
+                        },
+                        child: AnimatedContainer(
+                          duration: AppDesign.motionFast,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: selected
+                                    ? palette.primary
+                                    : const Color(0x00000000),
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                          child: Text(
+                            tab.label,
+                            style: TextStyle(
+                              color: selected
+                                  ? palette.text
+                                  : palette.textSecondary,
+                              fontSize: 14,
+                              fontWeight: selected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
               ),
             ),
             actions,

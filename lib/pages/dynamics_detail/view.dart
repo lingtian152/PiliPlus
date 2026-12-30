@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/dyn_tab_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -297,7 +298,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
         tabAlignment: .start,
         controller: tabController,
         labelPadding: const .symmetric(horizontal: 12),
-        dividerColor: theme.colorScheme.outline.withValues(alpha: 0.1),
+        dividerColor: AppTheme.of(context).divider,
         onTap: (value) {
           if (!tabController.indexIsChanging) {
             final positions = PrimaryScrollController.of(context).positions;
@@ -491,14 +492,9 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
       return fabButton;
     }
 
-    final primary = theme.colorScheme.primary;
-    final outline = theme.colorScheme.outline;
-    final btnStyle = TextButton.styleFrom(
-      tapTargetSize: .padded,
-      padding: const EdgeInsets.symmetric(horizontal: 15),
-      foregroundColor: outline,
-    );
-
+    final palette = AppTheme.of(context);
+    final primary = palette.primary;
+    final outline = palette.textSecondary;
     Widget textIconButton({
       required IconData icon,
       required String text,
@@ -516,12 +512,36 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
         count = text;
       }
       final color = status ? primary : outline;
-      final child = Icon(status ? activatedIcon : icon, size: 16, color: color);
-      return TextButton.icon(
-        icon: child,
-        style: btnStyle,
-        onPressed: () => onPressed(child.color!),
-        label: Text(count, style: TextStyle(color: color)),
+      final child = Icon(
+        status ? activatedIcon : icon,
+        size: 16,
+        color: color,
+      );
+      return Semantics(
+        button: true,
+        label: '$text，$count',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onPressed(color),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                child,
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    count,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: color, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       );
     }
 
@@ -542,10 +562,10 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
           ),
           Container(
             decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
+              color: palette.surface,
               border: Border(
                 top: BorderSide(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.08),
+                  color: palette.divider,
                 ),
               ),
             ),
@@ -636,7 +656,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
 
   @override
   Widget buildReplyHeader([bool isPortrait = true]) {
-    final secondary = theme.colorScheme.secondary;
+    final secondary = AppTheme.of(context).secondary;
     final child = Padding(
       padding: const .fromLTRB(12, 2.5, 6, 2.5),
       child: Obx(
@@ -646,13 +666,25 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
             mainAxisAlignment: .spaceBetween,
             children: [
               Text(sortType.desc),
-              TextButton.icon(
-                style: Style.buttonStyle,
-                onPressed: controller.queryBySort,
-                icon: Icon(Icons.sort, size: 16, color: secondary),
-                label: Text(
-                  sortType.descShort,
-                  style: TextStyle(fontSize: 13, color: secondary),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: controller.queryBySort,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDesign.space3,
+                    vertical: AppDesign.space2,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.sort, size: 16, color: secondary),
+                      const SizedBox(width: AppDesign.space2),
+                      Text(
+                        sortType.descShort,
+                        style: TextStyle(fontSize: 13, color: secondary),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -661,7 +693,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
       ),
     );
     return SliverFloatingHeaderWidget(
-      backgroundColor: theme.colorScheme.surface,
+      backgroundColor: AppTheme.of(context).surface,
       child: child,
     );
   }

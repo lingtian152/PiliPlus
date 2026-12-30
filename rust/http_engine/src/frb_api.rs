@@ -1,4 +1,5 @@
-//! Flutter Rust Bridge entry points for the application core.
+//! Flutter Rust Bridge 的入口文件。
+//! Dart 通过生成的桥接代码调用这里公开的 Rust 函数；不要把页面/UI 逻辑放在这里。
 
 use flutter_rust_bridge::frb;
 use pili_network::AccountContext;
@@ -12,6 +13,8 @@ pub struct CoreStatus {
 
 /// Initialize shared native services when FRB starts.
 #[frb(init)]
+/// Flutter Rust Bridge 初始化回调：预热共享网络 runtime 和 HTTP 客户端。
+/// 这是进程级初始化，不是播放器或页面级初始化。
 pub fn initialize_core() {
     pili_network::initialize().expect("PiliPlus Rust Core initialization failed");
 }

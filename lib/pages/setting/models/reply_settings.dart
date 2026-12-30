@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/dialog/app_dialog.dart';
 import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
@@ -34,9 +35,9 @@ List<SettingsModel> get replySettings => [
     title: '评论折叠行数',
     subtitle: '0行为不折叠',
     leading: const Icon(Icons.compress),
-    getTrailing: (theme) => Text(
+    getTrailing: (palette) => Text(
       '${ReplyItemGrpc.replyLengthLimit}行',
-      style: theme.textTheme.titleSmall,
+      style: TextStyle(color: palette.textSecondary, fontSize: 13),
     ),
     onTap: _showReplyLengthDialog,
   ),
@@ -186,9 +187,9 @@ Future<void> _showReplyAtBlockDialog(
   }
 
   var countStr = Pref.blockReplyAtCount?.toString();
-  await showDialog<String>(
+  await showAppDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
       title: const Text('屏蔽@的数量'),
       content: TextFormField(
         autofocus: true,
@@ -198,18 +199,11 @@ Future<void> _showReplyAtBlockDialog(
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       ),
       actions: [
-        TextButton(
-          onPressed: onChanged,
-          child: const Text('禁用'),
-        ),
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
+        AppDialogAction(label: '禁用', onPressed: onChanged),
+        AppDialogAction(label: '取消', onPressed: Get.back),
+        AppDialogAction(
+          label: '确认',
+          isPrimary: true,
           onPressed: () {
             try {
               final count = int.parse(countStr!);
@@ -218,7 +212,6 @@ Future<void> _showReplyAtBlockDialog(
               SmartDialog.showToast(e.toString());
             }
           },
-          child: const Text('确认'),
         ),
       ],
     ),

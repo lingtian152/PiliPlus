@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/appbar/appbar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -61,6 +62,7 @@ class _HistoryPageState extends State<HistoryPage>
   Widget build(BuildContext context) {
     super.build(context);
     final padding = MediaQuery.viewPaddingOf(context);
+    final palette = AppTheme.of(context);
     Widget child = refreshIndicator(
       onRefresh: _historyController.onRefresh,
       child: CustomScrollView(
@@ -110,25 +112,63 @@ class _HistoryPageState extends State<HistoryPage>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     ?_buildPauseTip,
-                    TabBar(
-                      controller: _historyController.tabController,
-                      onTap: (index) {
-                        if (!_historyController
-                            .tabController!
-                            .indexIsChanging) {
-                          currCtr().scrollController.animToTop();
-                        } else {
-                          if (enableMultiSelect) {
-                            currCtr(
-                              _historyController.tabController!.previousIndex,
-                            ).handleSelect();
-                          }
-                        }
-                      },
-                      tabs: [
-                        const Tab(text: '全部'),
-                        ...tabs.map((item) => Tab(text: item.name)),
-                      ],
+                    SizedBox(
+                      height: 46,
+                      child: AnimatedBuilder(
+                        animation: _historyController.tabController!,
+                        builder: (context, _) => ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: AppDesign.space4),
+                          itemCount: tabs.length + 1,
+                          separatorBuilder: (_, _) => const SizedBox(width: AppDesign.space5),
+                          itemBuilder: (context, index) {
+                            final selected =
+                                _historyController.tabController!.index == index;
+                            final label = index == 0 ? '全部' : tabs[index - 1].name ?? '';
+                            return GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                final previous =
+                                    _historyController.tabController!.index;
+                                if (previous == index) {
+                                  currCtr(index).scrollController.animToTop();
+                                } else {
+                                  if (enableMultiSelect) {
+                                    currCtr(previous).handleSelect();
+                                  }
+                                  _historyController.tabController!.animateTo(index);
+                                }
+                              },
+                              child: AnimatedContainer(
+                                duration: AppDesign.motionFast,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: selected
+                                          ? palette.primary
+                                          : Colors.transparent,
+                                      width: 2,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: selected
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: selected
+                                        ? palette.text
+                                        : palette.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
                     ),
                     Expanded(
                       child: TabBarView(

@@ -1,9 +1,12 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/theme/app_theme.dart';
+import 'package:PiliPlus/common/widgets/app_switch.dart';
 import 'package:PiliPlus/common/widgets/color_palette.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
+import 'package:PiliPlus/common/widgets/dialog/app_dialog.dart';
 import 'package:PiliPlus/common/widgets/emote_tooltip.dart'
     show enableEmoteTooltip;
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -297,9 +300,9 @@ List<SettingsModel> get styleSettings => [
     title: '图片质量',
     subtitle: '选择合适的图片清晰度，上限100%',
     leading: const Icon(Icons.image_outlined),
-    getTrailing: (theme) => Text(
+    getTrailing: (palette) => Text(
       '${Pref.picQuality}%',
-      style: theme.textTheme.titleSmall,
+      style: TextStyle(color: palette.textSecondary, fontSize: 13),
     ),
   ),
   NormalModel(
@@ -315,9 +318,9 @@ List<SettingsModel> get styleSettings => [
     title: '查看大图质量',
     subtitle: '选择合适的图片清晰度，上限100%',
     leading: const Icon(Icons.image_outlined),
-    getTrailing: (theme) => Text(
+    getTrailing: (palette) => Text(
       '${Pref.previewQ}%',
-      style: theme.textTheme.titleSmall,
+      style: TextStyle(color: palette.textSecondary, fontSize: 13),
     ),
   ),
   NormalModel(
@@ -325,7 +328,7 @@ List<SettingsModel> get styleSettings => [
     title: '深色下图片颜色叠加',
     subtitle: '显示颜色=图片原色x所选颜色，大图查看不受影响',
     leading: const Icon(Icons.format_color_fill_outlined),
-    getTrailing: (theme) => Container(
+    getTrailing: (palette) => Container(
       width: 20,
       height: 20,
       decoration: BoxDecoration(
@@ -338,9 +341,9 @@ List<SettingsModel> get styleSettings => [
     leading: const Icon(Icons.opacity_outlined),
     title: '气泡提示不透明度',
     subtitle: '自定义气泡提示(Toast)不透明度',
-    getTrailing: (theme) => Text(
+    getTrailing: (palette) => Text(
       CustomToast.toastOpacity.toStringAsFixed(1),
-      style: theme.textTheme.titleSmall,
+      style: TextStyle(color: palette.textSecondary, fontSize: 13),
     ),
     onTap: _showToastDialog,
   ),
@@ -472,12 +475,13 @@ void _showUiScaleDialog(
     text: uiScale.toStringAsFixed(2),
   );
 
-  showDialog(
+  showAppDialog(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
       title: const Text('界面缩放'),
-      contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-      content: StatefulBuilder(
+      content: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+        child: StatefulBuilder(
         onDispose: textController.dispose,
         builder: (context, setDialogState) => Column(
           spacing: 20,
@@ -522,8 +526,10 @@ void _showUiScaleDialog(
           ],
         ),
       ),
+      ),
       actions: [
-        TextButton(
+        AppDialogAction(
+          label: '重置',
           onPressed: () {
             Navigator.pop(context);
             GStorage.setting.delete(SettingBoxKey.uiScale).whenComplete(() {
@@ -532,16 +538,11 @@ void _showUiScaleDialog(
               ScaledWidgetsFlutterBinding.instance.scaleFactor = 1.0;
             });
           },
-          child: const Text('重置'),
         ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
+        AppDialogAction(label: '取消', onPressed: Get.back),
+        AppDialogAction(
+          label: '确定',
+          isPrimary: true,
           onPressed: () {
             Navigator.pop(context);
             GStorage.setting.put(SettingBoxKey.uiScale, uiScale).whenComplete(
@@ -552,7 +553,6 @@ void _showUiScaleDialog(
               },
             );
           },
-          child: const Text('确定'),
         ),
       ],
     ),
@@ -594,19 +594,16 @@ void _showSpringDialog(BuildContext context, _) {
     springDescription[2] = damping.toString();
   }
 
-  showDialog(
+  showAppDialog(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
       title: Row(
         mainAxisAlignment: .spaceBetween,
         children: [
           const Text('弹簧参数'),
-          TextButton(
-            style: TextButton.styleFrom(
-              visualDensity: .compact,
-              tapTargetSize: .shrinkWrap,
-            ),
-            onPressed: () {
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
               try {
                 if (physicalMode) {
                   physical2Duration();
@@ -619,7 +616,10 @@ void _showSpringDialog(BuildContext context, _) {
                 SmartDialog.showToast(e.toString());
               }
             },
-            child: Text(physicalMode ? '滑动时间' : '物理参数'),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(physicalMode ? '滑动时间' : '物理参数'),
+            ),
           ),
         ],
       ),
@@ -651,22 +651,18 @@ void _showSpringDialog(BuildContext context, _) {
         ),
       ),
       actions: [
-        TextButton(
+        AppDialogAction(
+          label: '重置',
           onPressed: () {
             Get.back();
             GStorage.setting.delete(SettingBoxKey.springDescription);
             SmartDialog.showToast('重置成功，重启生效');
           },
-          child: const Text('重置'),
         ),
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
+        AppDialogAction(label: '取消', onPressed: Get.back),
+        AppDialogAction(
+          label: '确定',
+          isPrimary: true,
           onPressed: () {
             try {
               if (!physicalMode) {
@@ -685,7 +681,6 @@ void _showSpringDialog(BuildContext context, _) {
               SmartDialog.showToast(e.toString());
             }
           },
-          child: const Text('确定'),
         ),
       ],
     ),
@@ -790,11 +785,9 @@ void _showReduceColorDialog(
   VoidCallback setState,
 ) {
   final reduceLuxColor = Pref.reduceLuxColor;
-  showDialog(
+  showAppDialog(
     context: context,
-    builder: (context) => AlertDialog(
-      clipBehavior: Clip.hardEdge,
-      contentPadding: const EdgeInsets.symmetric(vertical: 16),
+    builder: (context) => AppDialog(
       title: const Text('Color Picker'),
       content: SlideColorPicker(
         color: reduceLuxColor ?? Colors.white,
@@ -877,11 +870,11 @@ NormalModel _useSSDModel() {
     title: '使用SSD（Server-Side Decoration）',
     leading: const Icon(Icons.web_asset),
     onTap: onChanged,
-    getTrailing: (theme) => Builder(
+    getTrailing: (palette) => Builder(
       builder: (context) => Transform.scale(
         scale: 0.8,
         alignment: .centerRight,
-        child: Switch(
+        child: AppSwitch(
           value: file.existsSync(),
           onChanged: (_) =>
               onChanged(context, (context as Element).markNeedsBuild),
@@ -891,9 +884,9 @@ NormalModel _useSSDModel() {
   );
 }
 
-Widget _themeTrailing(ThemeData theme) {
+Widget _themeTrailing(AppPalette palette) {
   if (Pref.dynamicColor) {
-    return Icon(Icons.color_lens_rounded, color: theme.colorScheme.primary);
+    return Icon(Icons.color_lens_rounded, color: palette.primary);
   }
   final customColor = Pref.customColor;
   final color =
@@ -903,7 +896,7 @@ Widget _themeTrailing(ThemeData theme) {
     child: ColorPalette(
       colorScheme: color.asColorSchemeSeed(
         Pref.schemeVariant,
-        theme.brightness,
+        palette.isDark ? Brightness.dark : Brightness.light,
       ),
       selected: false,
       showBgColor: false,

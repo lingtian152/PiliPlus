@@ -1,3 +1,6 @@
+//! 下载文件写入器的 Rust FFI 实现。Dart 负责下载调度和网络请求，
+//! Rust 持有打开的文件句柄，按块写入，最后 flush 并释放句柄。
+
 use std::{
     ffi::{c_char, CStr},
     fs::{self, File, OpenOptions},
@@ -13,6 +16,8 @@ use std::{
 /// # Safety
 /// `path` must point to a valid NUL-terminated UTF-8 string.
 #[no_mangle]
+/// 创建文件写入句柄；append=true 时接着已有文件写，否则覆盖旧文件。
+/// 返回的裸指针由 Dart 保存，必须且只能通过 `pili_file_writer_close` 释放一次。
 pub unsafe extern "C" fn pili_file_writer_open(path: *const c_char, append: i32) -> *mut File {
     catch_unwind(AssertUnwindSafe(|| {
         if path.is_null() {
@@ -49,6 +54,7 @@ pub unsafe extern "C" fn pili_file_writer_open(path: *const c_char, append: i32)
 /// `writer` must come from `pili_file_writer_open` and remain open. `data` must
 /// point to `len` readable bytes for the duration of the call.
 #[no_mangle]
+/// 把下载收到的一块字节写入文件。调用期间 Dart 必须保证数据指针有效。
 pub unsafe extern "C" fn pili_file_writer_write(
     writer: *mut File,
     data: *const u8,
@@ -77,6 +83,7 @@ pub unsafe extern "C" fn pili_file_writer_write(
 /// # Safety
 /// `writer` must be null or a live pointer returned by `pili_file_writer_open`.
 #[no_mangle]
+/// 刷新文件缓冲并回收 open 时创建的 Box<File>，避免文件句柄泄漏。
 pub unsafe extern "C" fn pili_file_writer_close(writer: *mut File) -> i32 {
     if writer.is_null() {
         return 0;

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
@@ -52,6 +53,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
   late final PgcIntroController introController;
   late final VideoDetailController videoDetailCtr;
   late ColorScheme colorScheme;
+  late AppPalette palette;
 
   @override
   void initState() {
@@ -67,6 +69,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     colorScheme = ColorScheme.of(context);
+    palette = AppTheme.of(context);
   }
 
   @override
@@ -201,11 +204,11 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
                     ? const Icon(Icons.star_rounded)
                     : const Icon(Icons.star_border_rounded),
                 bgColor: isFav
-                    ? colorScheme.secondaryContainer
+                    ? palette.primarySoft
                     : colorScheme.onInverseSurface,
                 iconColor: isFav
-                    ? colorScheme.onSecondaryContainer
-                    : colorScheme.onSurfaceVariant,
+                    ? palette.onPrimarySoft
+                    : palette.textSecondary,
               );
             }),
           ),
@@ -227,7 +230,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
                 vertical: 10,
               ),
               visualDensity: VisualDensity.compact,
-              foregroundColor: isFollowed ? colorScheme.outline : null,
+              foregroundColor: isFollowed ? palette.textSecondary : null,
               backgroundColor: isFollowed ? colorScheme.onInverseSurface : null,
             ),
             onPressed: followStatus == -1
@@ -278,7 +281,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
       List<Widget> desc() => [
         Text(
           item.newEp!.desc!,
-          style: TextStyle(fontSize: 12, color: colorScheme.outline),
+          style: TextStyle(fontSize: 12, color: palette.textSecondary),
         ),
         Text.rich(
           TextSpan(
@@ -290,7 +293,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
               ),
             ],
           ),
-          style: TextStyle(fontSize: 12, color: colorScheme.outline),
+          style: TextStyle(fontSize: 12, color: palette.textSecondary),
         ),
       ];
       Widget stat() => Wrap(
@@ -321,7 +324,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
               Expanded(
                 child: Text(
                   '简介：${item.evaluate}',
-                  style: TextStyle(fontSize: 13, color: colorScheme.outline),
+                  style: TextStyle(fontSize: 13, color: palette.textSecondary),
                 ),
               ),
             ],
@@ -355,7 +358,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
                       role,
                       style: TextStyle(
                         fontSize: 12,
-                        color: colorScheme.outline,
+                        color: palette.textSecondary,
                       ),
                     ),
                 ],
@@ -395,7 +398,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
             item.subtitle!,
             style: TextStyle(
               fontSize: 13,
-              color: colorScheme.onSurfaceVariant,
+              color: palette.textSecondary,
             ),
           ),
         ],

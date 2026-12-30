@@ -1,7 +1,10 @@
+//! Rust HTTP 请求的数据结构。它只描述请求，不负责执行网络 I/O。
+
 use std::{collections::BTreeMap, time::Duration};
 
 use serde_json::Value;
 
+/// 一次 HTTP 请求的完整描述。headers/query/body 会在 NetworkClient::execute 中转换为 reqwest 请求。
 #[derive(Debug, Clone)]
 pub struct Request {
     pub method: String,
@@ -12,6 +15,7 @@ pub struct Request {
     pub options: RequestOptions,
 }
 
+/// 请求超时、重试次数和响应体内存上限。重试只对可安全重放的方法生效。
 #[derive(Debug, Clone)]
 pub struct RequestOptions {
     pub timeout: Duration,
