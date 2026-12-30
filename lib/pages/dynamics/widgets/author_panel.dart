@@ -271,6 +271,7 @@ class AuthorPanel extends StatelessWidget {
       ),
       builder: (context1) {
         final theme = Theme.of(context);
+        final palette = AppTheme.of(context1);
         final moduleAuthor = item.modules.moduleAuthor!;
         return Padding(
           padding: EdgeInsets.only(
