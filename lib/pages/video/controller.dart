@@ -1061,15 +1061,14 @@ class VideoDetailController extends GetxController
       currentVideoQa.value = VideoQuality.fromCode(targetQuality);
       _setVideoHeight();
       videoUrl = await VideoUtils.getOptimizedCdnUrl(
-        firstVideo.playUrls,
+        targetVideo.playUrls,
         excludedHosts: excludedCdnHosts,
       );
       if (forcePlayerInit && videoUrl!.isEmpty) return;
 
-      AudioItem? firstAudio;
       final audioList = dash.audio;
       if (audioList != null && audioList.isNotEmpty) {
-        firstAudio = VideoUtils.findTargetAudio(
+        final firstAudio = VideoUtils.findTargetAudio(
           audioList,
           plPlayerController.cacheAudioQa,
         );
