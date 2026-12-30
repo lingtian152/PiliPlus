@@ -234,17 +234,16 @@ class _MainAppState extends PopScopeState<MainApp>
                   ],
                 ),
               ),
-            Expanded(
-              child: ListView.builder(
-                padding: EdgeInsets.zero,
-                itemCount: navigationBars.length,
-                itemBuilder: (context, index) {
-                  final item = navigationBars[index];
-                  return Padding(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var index = 0; index < navigationBars.length; index++)
+                  Padding(
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Tooltip(
-                      message: compact ? item.label : '',
+                      message: compact ? navigationBars[index].label : '',
                       child: Obx(() {
+                        final item = navigationBars[index];
                         final selected =
                             index == _mainController.selectedIndex.value;
                         return Semantics(
@@ -327,9 +326,8 @@ class _MainAppState extends PopScopeState<MainApp>
                         );
                       }),
                     ),
-                  );
-                },
-              ),
+                  ),
+              ],
             ),
           ],
         ),
@@ -582,45 +580,41 @@ class _AppBottomNavigationItem extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: AnimatedContainer(
-            duration: AppMotion.standard,
-            curve: AppMotion.enter,
+          child: ConstrainedBox(
             constraints: BoxConstraints(
               minHeight: horizontal ? 44 : 52,
             ),
-            padding: EdgeInsets.symmetric(
-              horizontal: horizontal ? 10 : 3,
-              vertical: 3,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: horizontal ? 10 : 3,
+                vertical: 3,
+              ),
+              child: horizontal
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _NavigationGlyph(
+                          selected: selected,
+                          icon: icon,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(child: label),
+                      ],
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _NavigationGlyph(
+                          selected: selected,
+                          icon: icon,
+                        ),
+                        const SizedBox(height: 3),
+                        label,
+                      ],
+                    ),
             ),
-            decoration: BoxDecoration(
-              color: Colors.transparent,
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: horizontal
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _NavigationGlyph(
-                        selected: selected,
-                        icon: icon,
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(child: label),
-                    ],
-                  )
-                : Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _NavigationGlyph(
-                        selected: selected,
-                        icon: icon,
-                      ),
-                      const SizedBox(height: 3),
-                      label,
-                    ],
-                  ),
           ),
         ),
       );
