@@ -1360,10 +1360,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
-                  if (videoDetailController.tabCtr.index != index) {
+                  final previousIndex = videoDetailController.tabCtr.index;
+                  if (previousIndex != index) {
                     videoDetailController.tabCtr.animateTo(index);
                   }
-                  handleTabTap(index);
+                  if (flag || previousIndex == index) {
+                    handleTabTap(index);
+                  }
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 160),
