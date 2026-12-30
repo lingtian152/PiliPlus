@@ -234,6 +234,7 @@ class _MainAppState extends PopScopeState<MainApp>
                   ],
                 ),
               ),
+            const Spacer(),
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -329,6 +330,7 @@ class _MainAppState extends PopScopeState<MainApp>
                   ),
               ],
             ),
+            const Spacer(),
           ],
         ),
       ),
@@ -485,8 +487,7 @@ class _AppBottomNavigationBar extends StatelessWidget {
           final width = (constraints.maxWidth - horizontalInset)
               .clamp(0.0, 384.0)
               .toDouble();
-          final horizontalItems =
-              destinations.isNotEmpty && width / destinations.length >= 88;
+          const horizontalItems = false;
 
           return Padding(
             padding: EdgeInsets.only(bottom: floating ? 5 : 0),
@@ -500,40 +501,17 @@ class _AppBottomNavigationBar extends StatelessWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        palette.surfaceRaised,
-                        palette.surfaceSunken,
-                      ],
-                      stops: const [0.0, 1.0],
-                    ),
+                    color: palette.surfaceRaised,
                     borderRadius: BorderRadius.circular(floating ? 20 : 16),
-                    border: Border(
-                      top: BorderSide(
-                        color: Colors.white.withValues(
-                          alpha: palette.isDark ? 0.10 : 0.72,
-                        ),
-                      ),
-                      left: BorderSide(
-                        color: palette.divider.withValues(alpha: 0.68),
-                      ),
-                      right: BorderSide(
-                        color: palette.divider.withValues(alpha: 0.68),
-                      ),
-                      bottom: BorderSide(
-                        color: palette.divider.withValues(alpha: 0.92),
-                      ),
-                    ),
+                    border: Border.all(color: palette.divider),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(
-                          alpha: palette.isDark ? 0.20 : 0.07,
+                          alpha: palette.isDark ? 0.40 : 0.12,
                         ),
-                        blurRadius: floating ? 15 : 9,
-                        spreadRadius: -7,
-                        offset: Offset(0, floating ? 5 : 2),
+                        blurRadius: floating ? 24 : 12,
+                        spreadRadius: -6,
+                        offset: const Offset(0, 8),
                       ),
                     ],
                   ),

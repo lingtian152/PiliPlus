@@ -46,11 +46,12 @@ class _HomePageState extends CommonPageState<HomePage>
         child: SizedBox(
           height: 44,
           width: double.infinity,
-          child: ListView.separated(
+          child: Center(child: ListView.separated(
+            shrinkWrap: true,
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             itemCount: _homeController.tabs.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 20),
+            separatorBuilder: (_, _) => const SizedBox(width: 6),
             itemBuilder: (context, index) {
               final tab = _homeController.tabs[index];
               return AnimatedBuilder(
@@ -68,21 +69,24 @@ class _HomePageState extends CommonPageState<HomePage>
                     }
                   },
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
+                    duration: AppDesign.motionFast,
                     alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    margin: const EdgeInsets.symmetric(vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(
-                          color: selected ? _palette.primary : Colors.transparent,
-                          width: 2,
-                        ),
+                      color: selected ? _palette.primary : null,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: selected
+                            ? _palette.divider
+                            : Colors.transparent,
                       ),
+                      boxShadow: selected ? AppDesign.cardShadow : null,
                     ),
                     child: Text(
                       tab.label,
                       style: TextStyle(
-                        color: selected ? _palette.text : _palette.textSecondary,
+                        color: selected ? _palette.onPrimary : _palette.textSecondary,
                         fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       ),
                     ),
@@ -91,13 +95,13 @@ class _HomePageState extends CommonPageState<HomePage>
                 },
               );
             },
-          ),
+          )),
         ),
       );
       if (_homeController.hideTopBar &&
           _mainController.barHideType == .instant) {
         tabBar = ColoredBox(
-          color: _palette.surface,
+          color: _palette.background,
           child: tabBar,
         );
       }
@@ -186,8 +190,9 @@ class _HomePageState extends CommonPageState<HomePage>
           ),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: _palette.surfaceSunken,
-              borderRadius: BorderRadius.circular(24),
+              color: _palette.surface,
+              borderRadius: BorderRadius.circular(AppDesign.radiusMedium),
+              border: Border.all(color: _palette.divider),
             ),
             child: Row(
               children: [

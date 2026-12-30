@@ -180,11 +180,12 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                 height: 50,
                 child: AnimatedBuilder(
                   animation: _dynamicsController.tabController,
-                  builder: (context, _) => ListView.separated(
+                  builder: (context, _) => Center(child: ListView.separated(
+                    shrinkWrap: true,
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     itemCount: DynamicsTabType.values.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 22),
+                    separatorBuilder: (_, _) => const SizedBox(width: 4),
                     itemBuilder: (context, index) {
                       final selected =
                           _dynamicsController.tabController.index == index;
@@ -201,21 +202,17 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                         child: AnimatedContainer(
                           duration: AppDesign.motionFast,
                           alignment: Alignment.center,
+                          margin: const EdgeInsets.symmetric(vertical: 7),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
                           decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                color: selected
-                                    ? palette.primary
-                                    : const Color(0x00000000),
-                                width: 2,
-                              ),
-                            ),
+                            color: selected ? palette.primary : null,
+                            borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
                             tab.label,
                             style: TextStyle(
                               color: selected
-                                  ? palette.text
+                                  ? palette.onPrimary
                                   : palette.textSecondary,
                               fontSize: 14,
                               fontWeight: selected
@@ -227,7 +224,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                       );
                     },
                   ),
-                ),
+                )),
               ),
             ),
             actions,

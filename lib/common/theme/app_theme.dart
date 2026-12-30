@@ -30,6 +30,21 @@ class AppPalette {
     required this.isDark,
   });
 
+  /// 分层映射：颜色全部取自当前配色（动态取色或自选色），只调整层级。
+  static ColorScheme tune(ColorScheme s) {
+    final dark = s.brightness == Brightness.dark;
+    return s.copyWith(
+      surface: dark ? s.surface : s.surfaceContainerLow,
+      surfaceContainerLowest: dark
+          ? s.surfaceContainer
+          : s.surfaceContainerLowest,
+      surfaceContainerLow: dark ? s.surfaceContainerLow : s.surfaceContainer,
+      surfaceContainerHigh: dark
+          ? s.surfaceContainerHigh
+          : s.surfaceContainerLowest,
+    );
+  }
+
   factory AppPalette.fromColorScheme(ColorScheme scheme) {
     final isDark = scheme.brightness == Brightness.dark;
     return AppPalette(
@@ -40,7 +55,7 @@ class AppPalette {
       secondary: scheme.secondary,
       onSecondary: scheme.onSecondary,
       background: scheme.surface,
-      surface: scheme.surface,
+      surface: scheme.surfaceContainerLowest,
       surfaceRaised: scheme.surfaceContainerHigh,
       surfaceSunken: scheme.surfaceContainerLow,
       text: scheme.onSurface,
@@ -100,6 +115,11 @@ abstract final class AppDesign {
   static const double dialogWidth = 420;
   static const double topBarHeight = 52;
   static const double cardGap = space4;
+
+  /// 卡片用的贴地阴影，浮层请另加更大的阴影。
+  static const List<BoxShadow> cardShadow = [
+    BoxShadow(color: Color(0x0F0B1020), blurRadius: 12, offset: Offset(0, 4)),
+  ];
   static const double pageGutter = space5;
   static const double imageAspectRatio = 16 / 10;
   static const double videoAspectRatio = 16 / 9;

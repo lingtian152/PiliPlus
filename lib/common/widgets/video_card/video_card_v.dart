@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
@@ -91,12 +92,18 @@ class VideoCardV extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Card(
-            child: InkWell(
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppTheme.of(context).surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.of(context).divider),
+              boxShadow: AppDesign.cardShadow,
+            ),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: onPushDetail,
               onLongPress: onLongPress,
               onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
-              borderRadius: Style.mdRadius,
               child: Column(
                 crossAxisAlignment: .start,
                 children: [
@@ -114,7 +121,7 @@ class VideoCardV extends StatelessWidget {
                               width: maxWidth,
                               height: maxHeight,
                               borderRadius: const .vertical(
-                                top: Style.imgRadius,
+                                top: Radius.circular(16),
                               ),
                             ),
                             if (videoItem.duration > 0)
@@ -167,7 +174,11 @@ class VideoCardV extends StatelessWidget {
                 videoItem.title,
                 maxLines: 2,
                 overflow: .ellipsis,
-                style: const TextStyle(height: 1.38),
+                style: TextStyle(
+                  height: 1.38,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.of(context).text,
+                ),
               ),
             ),
             videoStat(theme),

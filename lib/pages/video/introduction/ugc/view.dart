@@ -501,7 +501,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               ),
               selectStatus: introController.hasDislike.value,
               semanticsLabel: '点踩',
-              text: "点踩",
+              text: '',
             ),
           ),
           Obx(
@@ -533,7 +533,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           ActionItem(
             icon: const Icon(CustomIcons.download),
             onTap: () => videoDetailCtr.onDownload(context),
-            text: '缓存',
+            text: '',
             semanticsLabel: '缓存',
           ),
           Obx(
@@ -544,7 +544,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                   introController.handleAction(introController.viewLater),
               selectStatus: introController.hasLater.value,
               semanticsLabel: '再看',
-              text: '再看',
+              text: '',
             ),
           ),
           ActionItem(

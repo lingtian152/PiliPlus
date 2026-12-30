@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/motion/app_motion.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -34,6 +35,7 @@ abstract final class ThemeUtils {
     required bool isDynamic,
     bool isDark = false,
   }) {
+    colorScheme = AppPalette.tune(colorScheme);
     final fontWeight = Pref.appFontWeight;
     final fontFamily = FontUtils.fontFamily;
 
@@ -306,6 +308,7 @@ abstract final class ThemeUtils {
       ),
       popupMenuTheme: theme.popupMenuTheme.copyWith(color: color),
       colorScheme: colorScheme.copyWith(
+        surfaceContainerLowest: colorScheme.surfaceContainerLowest.darken(0.5),
         primary: colorScheme.primary.darken(0.1),
         onPrimary: colorScheme.onPrimary.darken(0.1),
         primaryContainer: colorScheme.primaryContainer.darken(0.1),
