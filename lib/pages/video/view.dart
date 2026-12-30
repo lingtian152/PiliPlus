@@ -1316,6 +1316,21 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       );
     }
 
+    void handleTabTap(int value) {
+      if (onTap != null) {
+        onTap();
+        return;
+      }
+      final text = tabs[value];
+      if (videoDetailController.isFileSource ||
+          text == '简介' ||
+          text == '相关视频') {
+        videoDetailController.introScrollCtr?.animToTop();
+      } else if (text.startsWith('评论')) {
+        _videoReplyController.animateToTop();
+      }
+    }
+
     Widget tabBar() {
       final flag = !needIndicator || tabs.length == 1;
       return SizedBox(
@@ -1346,11 +1361,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   if (videoDetailController.tabCtr.index != index) {
                     videoDetailController.tabCtr.animateTo(index);
                   }
-                  if (flag || !videoDetailController.tabCtr.indexIsChanging) {
-                    animToTop();
-                  } else {
-                    animToTop();
-                  }
+                  handleTabTap(index);
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 160),
