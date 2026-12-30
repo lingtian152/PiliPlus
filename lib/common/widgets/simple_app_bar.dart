@@ -26,7 +26,7 @@ class SimpleAppBar extends StatelessWidget {
         statusBarIconBrightness: statusBarIconBrightness,
         statusBarColor: const Color(0x00000000),
         systemStatusBarContrastEnforced: false,
-        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarColor: const Color(0x00000000),
         systemNavigationBarIconBrightness: brightness.reverse,
       ),
       child: ColoredBox(
