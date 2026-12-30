@@ -1,11 +1,10 @@
 import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/app_switch.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
-import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
-import 'package:material_ui/material_ui.dart' hide ListTile;
+import 'package:flutter/widgets.dart';
 
 class SetSwitchItem extends StatefulWidget {
   final String title;
@@ -101,16 +100,45 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
       onChanged: switchChange,
     );
 
-    Widget child(Widget? trailing) => ListTile(
-      contentPadding: widget.contentPadding,
-      enabled: widget.onTap == null ? true : val,
-      onTap: widget.onTap == null ? switchChange : () => widget.onTap!(context),
-      title: Text(widget.title, style: titleStyle),
-      subtitle: widget.subtitle != null
-          ? Text(widget.subtitle!, style: subTitleStyle)
-          : null,
-      leading: widget.leading,
-      trailing: trailing,
+    Widget child(Widget? trailing) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap == null
+          ? switchChange
+          : val
+              ? () => widget.onTap!(context)
+              : null,
+      child: Padding(
+        padding: widget.contentPadding ??
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            if (widget.leading != null) ...[
+              IconTheme(
+                data: IconThemeData(color: palette.textSecondary, size: 22),
+                child: widget.leading!,
+              ),
+              const SizedBox(width: 16),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(widget.title, style: titleStyle),
+                  if (widget.subtitle != null) ...[
+                    const SizedBox(height: 3),
+                    Text(widget.subtitle!, style: subTitleStyle),
+                  ],
+                ],
+              ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: 12),
+              trailing,
+            ],
+          ],
+        ),
+      ),
     );
 
     if (widget.isSplit) {
