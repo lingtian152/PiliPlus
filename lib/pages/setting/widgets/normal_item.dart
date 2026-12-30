@@ -40,12 +40,16 @@ class _NormalItemState extends State<NormalItem> {
         style: TextStyle(color: palette.textSecondary, fontSize: 12),
       );
     }
-    return GestureDetector(
+    return Semantics(
+      button: widget.onTap != null,
+      enabled: widget.onTap != null,
+      onTap: widget.onTap == null ? null : () => widget.onTap!(context, refresh),
+      child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: widget.onTap == null ? null : () => widget.onTap!(context, refresh),
       child: Padding(
         padding: widget.contentPadding ??
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            const EdgeInsets.symmetric(horizontal: AppDesign.settingsRowHorizontalPadding, vertical: AppDesign.settingsRowVerticalPadding),
         child: Row(
           children: [
             if (widget.leading != null) ...[
@@ -82,6 +86,7 @@ class _NormalItemState extends State<NormalItem> {
             ],
           ],
         ),
+      ),
       ),
     );
   }
