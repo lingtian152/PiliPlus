@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart';
@@ -443,8 +444,9 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
       return fabButton;
     }
 
-    late final primary = theme.colorScheme.primary;
-    late final outline = theme.colorScheme.outline;
+    final palette = AppTheme.of(context);
+    final primary = palette.primary;
+    final outline = palette.textSecondary;
     late final btnStyle = TextButton.styleFrom(
       tapTargetSize: .padded,
       padding: const .symmetric(horizontal: 15),
@@ -502,10 +504,10 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
             fab,
             Container(
               decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
+                color: AppTheme.of(context).surface,
                 border: Border(
                   top: BorderSide(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.08),
+                    color: AppTheme.of(context).divider,
                   ),
                 ),
               ),
@@ -728,7 +730,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                       Text(
                         DateFormatUtils.format(pubTime),
                         style: TextStyle(
-                          color: theme.colorScheme.outline,
+                          color: AppTheme.of(context).textSecondary,
                           fontSize: theme.textTheme.labelSmall!.fontSize,
                         ),
                       ),
