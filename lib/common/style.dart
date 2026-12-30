@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart' show BorderRadius, Radius, BoxConstraints;
-import 'package:material_ui/material_ui.dart' show ButtonStyle, VisualDensity;
+import 'package:material_ui/material_ui.dart' show ButtonStyle, VisualDensity, MaterialTapTargetSize;
 
 abstract final class Style {
   /// Base gap between related controls and card content.
