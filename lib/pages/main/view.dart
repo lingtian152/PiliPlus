@@ -493,12 +493,15 @@ class _AppBottomNavigationBar extends StatelessWidget {
               .clamp(0.0, 600.0)
               .toDouble();
           return Padding(
-            padding: EdgeInsets.only(bottom: floating ? 12 : 0),
+            padding: EdgeInsets.only(bottom: floating ? 7 : 0),
             child: Align(
               alignment: Alignment.bottomCenter,
               child: Container(
                 width: width,
-                padding: EdgeInsets.all(floating ? 9 : 7),
+                padding: EdgeInsets.symmetric(
+                  horizontal: floating ? 6 : 4,
+                  vertical: floating ? 5 : 3,
+                ),
                 decoration: BoxDecoration(
                   color: palette.surface,
                   borderRadius: BorderRadius.circular(floating ? 28 : 22),
@@ -567,8 +570,8 @@ class _AppBottomNavigationItem extends StatelessWidget {
         child: AnimatedContainer(
           duration: AppMotion.standard,
           curve: AppMotion.enter,
-          constraints: const BoxConstraints(minHeight: 66),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+          constraints: const BoxConstraints(minHeight: 54),
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
           decoration: BoxDecoration(
             color: selected
                 ? palette.primary.withValues(alpha: 0.075)
@@ -587,8 +590,8 @@ class _AppBottomNavigationItem extends StatelessWidget {
               AnimatedContainer(
                 duration: AppMotion.standard,
                 curve: AppMotion.enter,
-                width: selected ? 42 : 38,
-                height: selected ? 36 : 32,
+                width: selected ? 36 : 32,
+                height: selected ? 30 : 28,
                 decoration: BoxDecoration(
                   color: selected
                       ? palette.primary.withValues(alpha: 0.17)
@@ -619,12 +622,12 @@ class _AppBottomNavigationItem extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 3),
               AnimatedDefaultTextStyle(
                 duration: AppMotion.fast,
                 curve: AppMotion.enter,
                 style: TextStyle(
-                  fontSize: AppDesign.textCaption,
+                  fontSize: AppDesign.textCaption - 1,
                   height: 1.1,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: foreground,
