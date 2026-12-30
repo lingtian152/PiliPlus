@@ -107,7 +107,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                             sortType.descShort,
                             style: TextStyle(
                               fontSize: 13,
-                              color: colorScheme.secondary,
+                              color: palette.secondary,
                             ),
                           ),
                         ),
