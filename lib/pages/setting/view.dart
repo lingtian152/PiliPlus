@@ -336,7 +336,7 @@ class _SettingPageState extends State<SettingPage> {
                       title,
                       style: TextStyle(
                         color: palette.text,
-                        fontSize: 14,
+                        fontSize: AppDesign.textBody,
                         fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       ),
                     ),
@@ -346,7 +346,7 @@ class _SettingPageState extends State<SettingPage> {
                         subtitle,
                         style: TextStyle(
                           color: palette.textSecondary,
-                          fontSize: 12,
+                          fontSize: AppDesign.textSmall,
                           height: 1.4,
                         ),
                       ),
