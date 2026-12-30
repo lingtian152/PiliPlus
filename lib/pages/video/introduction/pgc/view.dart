@@ -281,7 +281,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
       List<Widget> desc() => [
         Text(
           item.newEp!.desc!,
-          style: TextStyle(fontSize: 12, color: colorScheme.outline),
+          style: TextStyle(fontSize: 12, color: palette.textSecondary),
         ),
         Text.rich(
           TextSpan(
@@ -293,7 +293,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
               ),
             ],
           ),
-          style: TextStyle(fontSize: 12, color: colorScheme.outline),
+          style: TextStyle(fontSize: 12, color: palette.textSecondary),
         ),
       ];
       Widget stat() => Wrap(
@@ -324,7 +324,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
               Expanded(
                 child: Text(
                   '简介：${item.evaluate}',
-                  style: TextStyle(fontSize: 13, color: colorScheme.outline),
+                  style: TextStyle(fontSize: 13, color: palette.textSecondary),
                 ),
               ),
             ],
@@ -358,7 +358,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
                       role,
                       style: TextStyle(
                         fontSize: 12,
-                        color: colorScheme.outline,
+                        color: palette.textSecondary,
                       ),
                     ),
                 ],
@@ -398,7 +398,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
             item.subtitle!,
             style: TextStyle(
               fontSize: 13,
-              color: colorScheme.onSurfaceVariant,
+              color: palette.textSecondary,
             ),
           ),
         ],
