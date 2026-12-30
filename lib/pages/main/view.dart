@@ -262,22 +262,15 @@ class _MainAppState extends PopScopeState<MainApp>
                             ),
                             decoration: BoxDecoration(
                               color: selected
-                                  ? _palette.surface
+                                  ? _palette.primarySoft.withValues(
+                                      alpha: _palette.isDark ? 0.30 : 0.42,
+                                    )
                                   : Colors.transparent,
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(12),
                               border: selected
                                   ? Border.all(
-                                      color: _palette.primary.withValues(alpha: 0.18),
+                                      color: _palette.primary.withValues(alpha: 0.10),
                                     )
-                                  : null,
-                              boxShadow: selected
-                                  ? [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.055),
-                                        blurRadius: 12,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ]
                                   : null,
                             ),
                             child: Row(
@@ -285,33 +278,20 @@ class _MainAppState extends PopScopeState<MainApp>
                                     ? MainAxisAlignment.center
                                     : MainAxisAlignment.start,
                                 children: [
-                                  AnimatedContainer(
-                                    duration: AppMotion.fast,
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
+                                  IconTheme(
+                                    data: IconThemeData(
                                       color: selected
-                                          ? _palette.primary.withValues(alpha: 0.13)
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(11),
+                                          ? _palette.primary
+                                          : _palette.textSecondary,
+                                      size: 20,
                                     ),
-                                    child: Center(
-                                      child: IconTheme(
-                                        data: IconThemeData(
-                                          color: selected
-                                              ? _palette.primary
-                                              : _palette.textSecondary,
-                                          size: 21,
-                                        ),
-                                        child: _buildIcon(
-                                          type: item,
-                                          selected: selected,
-                                        ),
-                                      ),
+                                    child: _buildIcon(
+                                      type: item,
+                                      selected: selected,
                                     ),
                                   ),
                                   if (!compact) ...[
-                                    const SizedBox(width: 14),
+                                    const SizedBox(width: 12),
                                     Expanded(
                                       child: Text(
                                         item.label,
@@ -488,39 +468,33 @@ class _AppBottomNavigationBar extends StatelessWidget {
       top: false,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // The dock is centered in its MainLayout slot, never against the screen.
-          final width = (constraints.maxWidth - (floating ? 36.0 : 0.0))
+          // Keep centering relative to the width allocated by MainLayout.
+          final width = (constraints.maxWidth - (floating ? 32.0 : 0.0))
               .clamp(0.0, 600.0)
               .toDouble();
+          final horizontalItems =
+              width / destinations.length >= 136;
           return Padding(
-            padding: EdgeInsets.only(bottom: floating ? 7 : 0),
+            padding: EdgeInsets.only(bottom: floating ? 8 : 0),
             child: Align(
               alignment: Alignment.bottomCenter,
               child: Container(
                 width: width,
-                padding: EdgeInsets.symmetric(
-                  horizontal: floating ? 6 : 4,
-                  vertical: floating ? 5 : 3,
-                ),
+                padding: EdgeInsets.all(floating ? 5 : 3),
                 decoration: BoxDecoration(
-                  color: palette.surface,
-                  borderRadius: BorderRadius.circular(floating ? 28 : 22),
+                  color: palette.surfaceRaised,
+                  borderRadius: BorderRadius.circular(floating ? 24 : 18),
                   border: Border.all(
-                    color: palette.border.withValues(alpha: 0.22),
+                    color: palette.divider.withValues(alpha: 0.72),
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.13),
-                      blurRadius: 30,
-                      spreadRadius: -7,
-                      offset: const Offset(0, 12),
-                    ),
-                    BoxShadow(
-                      color: Colors.white.withValues(
-                        alpha: palette.isDark ? 0.025 : 0.72,
+                      color: Colors.black.withValues(
+                        alpha: palette.isDark ? 0.22 : 0.075,
                       ),
-                      blurRadius: 1,
-                      offset: const Offset(0, 1),
+                      blurRadius: floating ? 24 : 14,
+                      spreadRadius: -9,
+                      offset: Offset(0, floating ? 8 : 3),
                     ),
                   ],
                 ),
@@ -531,6 +505,7 @@ class _AppBottomNavigationBar extends StatelessWidget {
                         child: _AppBottomNavigationItem(
                           destination: destinations[index],
                           selected: index == selectedIndex,
+                          horizontal: horizontalItems,
                           onTap: () => onSelected(index),
                         ),
                       ),
@@ -549,17 +524,39 @@ class _AppBottomNavigationItem extends StatelessWidget {
   const _AppBottomNavigationItem({
     required this.destination,
     required this.selected,
+    required this.horizontal,
     required this.onTap,
   });
 
   final _AppNavigationDestination destination;
   final bool selected;
+  final bool horizontal;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppTheme.of(context);
-    final foreground = selected ? palette.primary : palette.textSecondary;
+    final foreground = selected ? palette.onPrimarySoft : palette.textSecondary;
+    final icon = IconTheme(
+      data: IconThemeData(color: foreground, size: 20),
+      child: selected ? destination.selectedIcon : destination.icon,
+    );
+    final label = AnimatedDefaultTextStyle(
+      duration: AppMotion.fast,
+      curve: AppMotion.enter,
+      style: TextStyle(
+        fontSize: AppDesign.textCaption,
+        height: 1.1,
+        fontWeight: selected ? FontWeight.w650 : FontWeight.w500,
+        color: foreground,
+      ),
+      child: Text(
+        destination.label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+
     return Semantics(
       button: true,
       selected: selected,
@@ -570,76 +567,41 @@ class _AppBottomNavigationItem extends StatelessWidget {
         child: AnimatedContainer(
           duration: AppMotion.standard,
           curve: AppMotion.enter,
-          constraints: const BoxConstraints(minHeight: 54),
-          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+          constraints: BoxConstraints(
+            minHeight: horizontal ? 44 : 50,
+          ),
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontal ? 12 : 3,
+            vertical: 4,
+          ),
           decoration: BoxDecoration(
-            color: selected
-                ? palette.primary.withValues(alpha: 0.075)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
+            color: selected ? palette.primarySoft : Colors.transparent,
+            borderRadius: BorderRadius.circular(horizontal ? 14 : 15),
             border: selected
                 ? Border.all(
-                    color: palette.primary.withValues(alpha: 0.12),
+                    color: palette.primary.withValues(alpha: 0.10),
                   )
                 : null,
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedContainer(
-                duration: AppMotion.standard,
-                curve: AppMotion.enter,
-                width: selected ? 36 : 32,
-                height: selected ? 30 : 28,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? palette.primary.withValues(alpha: 0.17)
-                      : palette.textSecondary.withValues(alpha: 0.055),
-                  borderRadius: BorderRadius.circular(selected ? 13 : 11),
-                  boxShadow: selected
-                      ? [
-                          BoxShadow(
-                            color: palette.primary.withValues(alpha: 0.16),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ]
-                      : null,
+          child: horizontal
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    icon,
+                    const SizedBox(width: 8),
+                    Flexible(child: label),
+                  ],
+                )
+              : Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    icon,
+                    const SizedBox(height: 3),
+                    label,
+                  ],
                 ),
-                child: Center(
-                  child: AnimatedSwitcher(
-                    duration: AppMotion.fast,
-                    switchInCurve: AppMotion.enter,
-                    switchOutCurve: AppMotion.exit,
-                    child: IconTheme(
-                      key: ValueKey(selected),
-                      data: IconThemeData(color: foreground, size: 21),
-                      child: selected
-                          ? destination.selectedIcon
-                          : destination.icon,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 3),
-              AnimatedDefaultTextStyle(
-                duration: AppMotion.fast,
-                curve: AppMotion.enter,
-                style: TextStyle(
-                  fontSize: AppDesign.textCaption - 1,
-                  height: 1.1,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: foreground,
-                ),
-                child: Text(
-                  destination.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
