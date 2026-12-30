@@ -15,6 +15,10 @@ use serde_json::{json, Value};
 /// The caller must release the returned pointer with the library's string-free
 /// function. The input pointer must be null or a valid NUL-terminated UTF-8
 /// string for the duration of this call.
+///
+/// # Safety
+/// A non-null `input` must point to a readable, NUL-terminated byte string
+/// that remains valid for the duration of this call.
 pub(crate) unsafe fn ffi_json<F>(
     input: *const c_char,
     null_error: &str,
