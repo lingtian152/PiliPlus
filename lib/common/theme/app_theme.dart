@@ -1,0 +1,115 @@
+import 'package:flutter/widgets.dart';
+
+/// Semantic design tokens owned by PiliPlus.
+///
+/// Material's ColorScheme is accepted only as an input adapter so existing
+/// theme colors and Android dynamic colors remain compatible during migration.
+@immutable
+class AppPalette {
+  const AppPalette({
+    required this.primary,
+    required this.onPrimary,
+    required this.primarySoft,
+    required this.onPrimarySoft,
+    required this.secondary,
+    required this.onSecondary,
+    required this.background,
+    required this.surface,
+    required this.surfaceRaised,
+    required this.surfaceSunken,
+    required this.text,
+    required this.textSecondary,
+    required this.textTertiary,
+    required this.border,
+    required this.divider,
+    required this.error,
+    required this.onError,
+    required this.success,
+    required this.warning,
+    required this.isDark,
+  });
+
+  factory AppPalette.fromColorScheme(ColorScheme scheme) {
+    final isDark = scheme.brightness == Brightness.dark;
+    return AppPalette(
+      primary: scheme.primary,
+      onPrimary: scheme.onPrimary,
+      primarySoft: scheme.primaryContainer,
+      onPrimarySoft: scheme.onPrimaryContainer,
+      secondary: scheme.secondary,
+      onSecondary: scheme.onSecondary,
+      background: scheme.surface,
+      surface: scheme.surface,
+      surfaceRaised: scheme.surfaceContainerHigh,
+      surfaceSunken: scheme.surfaceContainerLow,
+      text: scheme.onSurface,
+      textSecondary: scheme.onSurfaceVariant,
+      textTertiary: scheme.onSurfaceVariant.withValues(alpha: 0.68),
+      border: scheme.outline,
+      divider: scheme.outlineVariant.withValues(alpha: 0.6),
+      error: scheme.error,
+      onError: scheme.onError,
+      success: const Color(0xFF26865B),
+      warning: const Color(0xFFB7791F),
+      isDark: isDark,
+    );
+  }
+
+  final Color primary;
+  final Color onPrimary;
+  final Color primarySoft;
+  final Color onPrimarySoft;
+  final Color secondary;
+  final Color onSecondary;
+  final Color background;
+  final Color surface;
+  final Color surfaceRaised;
+  final Color surfaceSunken;
+  final Color text;
+  final Color textSecondary;
+  final Color textTertiary;
+  final Color border;
+  final Color divider;
+  final Color error;
+  final Color onError;
+  final Color success;
+  final Color warning;
+  final bool isDark;
+}
+
+/// Shared spacing, shape and motion values for the custom PiliPlus UI.
+abstract final class AppDesign {
+  static const double space2 = 4;
+  static const double space3 = 8;
+  static const double space4 = 12;
+  static const double space5 = 16;
+  static const double space6 = 20;
+  static const double space8 = 28;
+  static const double radiusSmall = 8;
+  static const double radiusMedium = 12;
+  static const double radiusLarge = 18;
+  static const Duration motionFast = Duration(milliseconds: 140);
+  static const Duration motionStandard = Duration(milliseconds: 220);
+  static const Curve motionCurve = Curves.easeOutCubic;
+}
+
+/// Inherited access to PiliPlus semantic colors, independent of widget styling.
+class AppTheme extends InheritedWidget {
+  const AppTheme({
+    required this.palette,
+    required super.child,
+    super.key,
+  });
+
+  final AppPalette palette;
+
+  static AppPalette of(BuildContext context) {
+    final inherited = context.dependOnInheritedWidgetOfExactType<AppTheme>();
+    assert(inherited != null, 'AppTheme is missing above this context.');
+    return inherited!.palette;
+  }
+
+  @override
+  bool updateShouldNotify(AppTheme oldWidget) =>
+      palette != oldWidget.palette;
+}
