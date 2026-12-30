@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -30,11 +31,13 @@ abstract class CommonSearchPanelState<
   SearchPanelController<R, T> get controller;
 
   late ColorScheme colorScheme;
+  late AppPalette palette;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     colorScheme = ColorScheme.of(context);
+    palette = AppTheme.of(context);
   }
 
   @override
