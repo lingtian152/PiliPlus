@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show ColorScheme;
+import 'package:material_ui/material_ui.dart' show ColorScheme;
 import 'package:flutter/widgets.dart';
 
 /// Semantic design tokens owned by PiliPlus.
