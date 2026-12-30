@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -67,11 +68,12 @@ class _SearchResultPageState extends State<SearchResultPage>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppTheme.of(context);
     return SimpleScaffold(
       appBar: AppBar(
         shape: Border(
           bottom: BorderSide(
-            color: theme.dividerColor.withValues(alpha: 0.08),
+            color: palette.divider,
             width: 1,
           ),
         ),
@@ -101,54 +103,57 @@ class _SearchResultPageState extends State<SearchResultPage>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TabBar(
-              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-              splashFactory: NoSplash.splashFactory,
-              padding: const EdgeInsets.only(top: 4, left: 8, right: 8),
-              controller: _tabController,
-              tabs: SearchType.actives
-                  .map(
-                    (item) => Obx(
-                      () {
-                        int count = _searchResultController.count[item.index];
-                        return Tab(
-                          text:
-                              '${item.label}${count != -1 ? ' ${count > 99 ? '99+' : count}' : ''}',
-                        );
+            SizedBox(
+              height: 46,
+              child: AnimatedBuilder(
+                animation: _tabController,
+                builder: (context, _) => ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: AppDesign.space4),
+                  itemCount: SearchType.actives.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: AppDesign.space5),
+                  itemBuilder: (context, index) {
+                    final item = SearchType.actives[index];
+                    final selected = _tabController.index == index;
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        if (_tabController.index != index) {
+                          _tabController.animateTo(index);
+                        }
+                        if (_searchResultController.toTopIndex.value == index) {
+                          _searchResultController.toTopIndex.refresh();
+                        } else {
+                          _searchResultController.toTopIndex.value = index;
+                        }
                       },
-                    ),
-                  )
-                  .toList(),
-              isScrollable: true,
-              indicatorWeight: 0,
-              indicatorPadding: const EdgeInsets.symmetric(
-                horizontal: 3,
-                vertical: 8,
+                      child: AnimatedContainer(
+                        duration: AppDesign.motionFast,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: selected ? palette.primary : Colors.transparent,
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                        child: Obx(() {
+                          final count = _searchResultController.count[item.index];
+                          return Text(
+                            '${item.label}${count != -1 ? ' ${count > 99 ? '99+' : count}' : ''}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                              color: selected ? palette.text : palette.textSecondary,
+                            ),
+                          );
+                        }),
+                      ),
+                    );
+                  },
+                ),
               ),
-              indicator: BoxDecoration(
-                color: theme.colorScheme.secondaryContainer,
-                borderRadius: const BorderRadius.all(Radius.circular(20)),
-              ),
-              indicatorSize: TabBarIndicatorSize.tab,
-              labelColor: theme.colorScheme.onSecondaryContainer,
-              labelStyle:
-                  TabBarTheme.of(
-                    context,
-                  ).labelStyle?.copyWith(fontSize: 13) ??
-                  const TextStyle(fontSize: 13),
-              dividerColor: Colors.transparent,
-              dividerHeight: 0,
-              unselectedLabelColor: theme.colorScheme.outline,
-              tabAlignment: TabAlignment.start,
-              onTap: (index) {
-                if (!_tabController.indexIsChanging) {
-                  if (_searchResultController.toTopIndex.value == index) {
-                    _searchResultController.toTopIndex.refresh();
-                  } else {
-                    _searchResultController.toTopIndex.value = index;
-                  }
-                }
-              },
             ),
             Expanded(
               child: tabBarView(
