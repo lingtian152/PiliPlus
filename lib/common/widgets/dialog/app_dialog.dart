@@ -22,8 +22,8 @@ class AppDialog extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: width ?? 440,
-          maxHeight: MediaQuery.sizeOf(context).height * 0.82,
+          maxWidth: width ?? AppDesign.dialogMaxWidth,
+          maxHeight: MediaQuery.sizeOf(context).height * AppDesign.dialogMaxHeightFactor,
         ),
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 24),
@@ -98,7 +98,12 @@ class AppDialogAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppTheme.of(context);
     final foreground = color ?? (isPrimary ? palette.primary : palette.textSecondary);
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      enabled: true,
+      label: label,
+      onTap: onPressed,
+      child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onPressed,
       child: Padding(
@@ -111,6 +116,7 @@ class AppDialogAction extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
+      ),
       ),
     );
   }
