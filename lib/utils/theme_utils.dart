@@ -60,7 +60,7 @@ abstract final class ThemeUtils {
     }
 
     final theme = ThemeData(
-      useMaterial3: true,
+      useMaterial3: false,
       colorScheme: colorScheme,
       fontFamily: fontFamily,
       textTheme: textTheme,
