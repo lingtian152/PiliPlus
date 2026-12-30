@@ -20,6 +20,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Tooltip;
 import 'package:get/get.dart';
 import 'package:flutter/material.dart'
     show Brightness, Colors, Icon, Icons, IconTheme, IconThemeData;
@@ -305,7 +306,6 @@ class _MainAppState extends PopScopeState<MainApp>
                   },
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -375,7 +375,7 @@ class _MainAppState extends PopScopeState<MainApp>
         value: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
           statusBarBrightness: (_palette.isDark ? Brightness.dark : Brightness.light),
-          statusBarIconBrightness: _colorScheme.brightness.reverse,
+          statusBarIconBrightness: (_palette.isDark ? Brightness.light : Brightness.dark),
           systemStatusBarContrastEnforced: false,
           systemNavigationBarColor: Colors.transparent,
           systemNavigationBarIconBrightness: _colorScheme.brightness.reverse,
