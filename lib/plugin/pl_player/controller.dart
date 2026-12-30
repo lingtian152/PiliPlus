@@ -9,6 +9,7 @@ import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/rust_http_engine.dart';
+import 'package:PiliPlus/http/request_headers.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/audio_effect/audio_effect.dart';
@@ -1185,15 +1186,6 @@ class PlPlayerController
     }
   }
 
-  static const _mediaHeaders = {
-    'user-agent': BrowserUa.pc,
-    'referer': HttpString.baseUrl,
-    // Ask CDN/proxies to revalidate instead of reusing a stale media response.
-    // mpv's in-memory playback buffer remains enabled independently.
-    'cache-control': 'no-store',
-    'pragma': 'no-cache',
-  };
-
   /// Builds the media played by mpv. Network sources start with their direct
   /// CDN URL; [useProxy] is only used for the one-shot proxy fallback.
   Media _buildMedia(
@@ -1209,7 +1201,7 @@ class PlPlayerController
       onlyPlayAudio: request.onlyPlayAudio,
       useProxy: useProxy,
       isLive: request.isLive,
-      headers: _mediaHeaders,
+      headers: RequestHeaders.media,
     );
     final plannedUri = rustPlan?['uri'];
     if (plannedUri is String) {
@@ -1271,12 +1263,9 @@ class PlPlayerController
         return;
       }
       player.setMediaHeader(
-        userAgent: BrowserUa.pc,
-        referer: HttpString.baseUrl,
-        headers: const {
-          'cache-control': 'no-store',
-          'pragma': 'no-cache',
-        },
+        userAgent: RequestHeaders.media['user-agent']!,
+        referer: RequestHeaders.media['referer']!,
+        headers: RequestHeaders.mediaCachePolicy,
       );
     } on Object {
       // Older mpv builds may reject runtime header updates; keep playback usable.
