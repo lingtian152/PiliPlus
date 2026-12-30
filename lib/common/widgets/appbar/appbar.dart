@@ -2,7 +2,7 @@ import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
-import 'package:flutter/material.dart' show AppBar;
+import 'package:flutter/material.dart' show AppBar, Icon, Icons;
 
 class MultiSelectAppBarWidget extends StatelessWidget
     implements PreferredSizeWidget {
@@ -25,10 +25,10 @@ class MultiSelectAppBarWidget extends StatelessWidget
       final palette = AppTheme.of(context);
       return AppBar(
         bottom: child.bottom,
-        leading: IconButton(
-          tooltip: '取消',
-          onPressed: ctr.handleSelect,
-          icon: const Icon(Icons.close_outlined),
+        leading: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: ctr.handleSelect,
+          child: const Center(child: Icon(Icons.close_outlined, size: 22)),
         ),
         title: Obx(() => Text('已选: ${ctr.checkedCount}')),
         actions: [
