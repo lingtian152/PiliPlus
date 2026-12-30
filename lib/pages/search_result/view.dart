@@ -118,10 +118,10 @@ class _SearchResultPageState extends State<SearchResultPage>
                     return GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () {
-                        if (_tabController.index != index) {
+                        final previousIndex = _tabController.index;
+                        if (previousIndex != index) {
                           _tabController.animateTo(index);
-                        }
-                        if (_searchResultController.toTopIndex.value == index) {
+                        } else if (_searchResultController.toTopIndex.value == index) {
                           _searchResultController.toTopIndex.refresh();
                         } else {
                           _searchResultController.toTopIndex.value = index;
