@@ -195,10 +195,10 @@ open failures.
 ## Native lifecycle and cache policy
 
 The Rust cache janitor is started after Flutter has resolved the app-private
-temporary directory. It scans that directory every 24 hours and removes only
-files older than seven days; the image cache directory is explicitly excluded.
-Desktop is intentionally excluded because its temporary root may be shared
-with unrelated applications. The janitor runs on the process-wide Tokio runtime
+temporary directory. It scans a dedicated `piliplus_tmp` subdirectory every 24
+hours and removes only files older than seven days. It never scans the image
+cache directory. Desktop is intentionally excluded because its temporary root
+may be shared with unrelated applications. The janitor runs on the process-wide Tokio runtime
 and is stopped during orderly application shutdown.
 
 The streaming proxy sends no-cache/no-store request directives upstream and
