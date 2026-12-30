@@ -76,7 +76,7 @@ Widget content(
                     : isDetail && !isSave
                     ? 16
                     : 15,
-                color: theme.colorScheme.primary,
+                color: palette.primary,
               ),
             ),
           ),
@@ -102,7 +102,7 @@ Widget content(
                   richNodes,
                   maxLines: isSave ? null : 6,
                   onShowMore: () => PageUtils.pushDynDetail(item, isPush: true),
-                  primary: theme.colorScheme.primary,
+                  primary: palette.primary,
                 ),
         if (pics != null && pics.isNotEmpty)
           ImageGridView(
