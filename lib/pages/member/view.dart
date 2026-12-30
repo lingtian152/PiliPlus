@@ -328,7 +328,6 @@ class _MemberPageState extends State<MemberPage> {
                       subtitle: Padding(
                         padding: const .only(top: 2.0),
                         child: Text.rich(
-                          style: TextStyle(fontSize: 12, color: scheme.outline),
                           TextSpan(
                             children: [
                               TextSpan(
@@ -365,6 +364,10 @@ class _MemberPageState extends State<MemberPage> {
                                 ),
                               ],
                             ],
+                          ),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.outline,
                           ),
                         ),
                       ),
