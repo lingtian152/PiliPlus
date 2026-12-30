@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:PiliPlus/common/widgets/dialog/app_dialog.dart';
+import 'package:flutter/widgets.dart';
 
 Future<void> showSettingAlertDialog({
   required BuildContext context,
@@ -7,24 +8,22 @@ Future<void> showSettingAlertDialog({
   required VoidCallback onConfirm,
   String confirmText = '确定',
 }) async {
-  await showDialog<void>(
+  await showAppDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
-        title: title,
-        content: content,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(
-              '取消',
-              style: TextStyle(color: Theme.of(context).colorScheme.outline),
-            ),
-          ),
-          TextButton(
-            onPressed: onConfirm,
-            child: Text(confirmText),
-          ),
-        ],
+    builder: (context) => AppDialog(
+      title: title,
+      content: content,
+      actions: [
+        AppDialogAction(
+          label: '取消',
+          onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+        ),
+        AppDialogAction(
+          label: confirmText,
+          isPrimary: true,
+          onPressed: onConfirm,
+        ),
+      ],
     ),
   );
 }
