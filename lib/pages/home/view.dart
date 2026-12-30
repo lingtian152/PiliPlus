@@ -52,9 +52,11 @@ class _HomePageState extends CommonPageState<HomePage>
             separatorBuilder: (_, _) => const SizedBox(width: 20),
             itemBuilder: (context, index) {
               final tab = _homeController.tabs[index];
-              return Obx(() {
-                final selected = _homeController.tabController.index == index;
-                return GestureDetector(
+              return AnimatedBuilder(
+                animation: _homeController.tabController,
+                builder: (context, child) {
+                  final selected = _homeController.tabController.index == index;
+                  return GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () {
                     feedBack();
@@ -85,7 +87,8 @@ class _HomePageState extends CommonPageState<HomePage>
                     ),
                   ),
                 );
-              });
+                },
+              );
             },
           ),
         ),
