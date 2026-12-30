@@ -27,7 +27,6 @@ void main() {
           video: 'video',
           audio: '',
           onlyPlayAudio: false,
-          isFileSource: false,
         ),
         'video',
       );
@@ -39,7 +38,6 @@ void main() {
           video: 'video',
           audio: 'audio',
           onlyPlayAudio: true,
-          isFileSource: false,
         ),
         'audio',
       );
@@ -51,7 +49,6 @@ void main() {
           video: 'video',
           audio: 'audio',
           onlyPlayAudio: false,
-          isFileSource: false,
         ),
         'edl://!no_chapters;%5%video;!new_stream;!no_chapters;%5%audio',
       );
@@ -63,7 +60,6 @@ void main() {
           video: '视频',
           audio: '音频',
           onlyPlayAudio: false,
-          isFileSource: true,
         ),
         'edl://!no_chapters;%6%视频;!new_stream;!no_chapters;%6%音频',
       );
