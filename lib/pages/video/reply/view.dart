@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -41,7 +42,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
         FabMixin,
         ReplyFooterMixin<VideoReplyPanel, MainListReply> {
   @override
-  late ColorScheme colorScheme;
+  late AppPalette palette;
   @override
   late VideoReplyController controller;
 
@@ -63,7 +64,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
   void didChangeDependencies() {
     super.didChangeDependencies();
     controller.didChangeDependencies(context);
-    colorScheme = ColorScheme.of(context);
+    palette = AppTheme.of(context);
   }
 
   @override
@@ -80,7 +81,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
             key: const PageStorageKey(_VideoReplyPanelState),
             slivers: [
               SliverFloatingHeaderWidget(
-                backgroundColor: colorScheme.surface,
+                backgroundColor: palette.surface,
                 child: Padding(
                   padding: const .fromLTRB(12, 2.5, 6, 2.5),
                   child: Obx(() {
@@ -98,7 +99,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                           icon: Icon(
                             Icons.sort,
                             size: 16,
-                            color: colorScheme.secondary,
+                            color: palette.secondary,
                           ),
                           label: Text(
                             sortType.descShort,
