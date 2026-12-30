@@ -294,7 +294,7 @@ class _WhisperDetailPageState
               decoration: InputDecoration(
                 filled: true,
                 hintText: '发个消息聊聊呗~',
-                fillColor: palette.surfaceRaised,
+                fillColor: AppTheme.of(context).surfaceRaised,
                 border: const OutlineInputBorder(
                   borderSide: BorderSide.none,
                   borderRadius: BorderRadius.all(Radius.circular(6)),
