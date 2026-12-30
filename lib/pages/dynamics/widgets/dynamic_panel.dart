@@ -115,7 +115,7 @@ class DynamicPanel extends StatelessWidget {
                   height: 1,
                   color: theme.dividerColor.withValues(alpha: 0.1),
                 ),
-                _buildFoldItem(palette, moduleFold),
+                _buildFoldItem(theme, palette, moduleFold),
               ],
             ] else if (!isSave)
               const SizedBox(height: 12),
@@ -207,7 +207,7 @@ class DynamicPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildFoldItem(AppPalette palette, ModuleFold moduleFold) {
+  Widget _buildFoldItem(ThemeData theme, AppPalette palette, ModuleFold moduleFold) {
     Widget child = Text.rich(
       textAlign: TextAlign.center,
       style: TextStyle(
@@ -240,7 +240,7 @@ class DynamicPanel extends StatelessWidget {
         spacing: 5,
         mainAxisAlignment: .center,
         children: [
-          avatars(colorScheme: Theme.of(context).colorScheme, users: users),
+          avatars(colorScheme: theme.colorScheme, users: users),
           child,
         ],
       );
