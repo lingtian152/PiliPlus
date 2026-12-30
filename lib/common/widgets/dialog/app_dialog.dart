@@ -43,7 +43,7 @@ class AppDialog extends StatelessWidget {
                   child: DefaultTextStyle(
                     style: TextStyle(
                       color: palette.text,
-                      fontSize: 18,
+                      fontSize: AppDesign.textTitle,
                       fontWeight: FontWeight.w600,
                     ),
                     child: title!,
@@ -59,7 +59,7 @@ class AppDialog extends StatelessWidget {
                       12,
                     ),
                     child: DefaultTextStyle(
-                      style: TextStyle(color: palette.text, fontSize: 14),
+                      style: TextStyle(color: palette.text, fontSize: AppDesign.textBody),
                       child: content!,
                     ),
                   ),
@@ -112,7 +112,7 @@ class AppDialogAction extends StatelessWidget {
           label,
           style: TextStyle(
             color: foreground,
-            fontSize: 14,
+            fontSize: AppDesign.textBody,
             fontWeight: FontWeight.w600,
           ),
         ),
