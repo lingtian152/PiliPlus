@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/theme/app_theme.dart';
+import 'package:PiliPlus/common/widgets/app_switch.dart';
 import 'package:PiliPlus/common/widgets/color_palette.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
@@ -297,9 +299,9 @@ List<SettingsModel> get styleSettings => [
     title: '图片质量',
     subtitle: '选择合适的图片清晰度，上限100%',
     leading: const Icon(Icons.image_outlined),
-    getTrailing: (theme) => Text(
+    getTrailing: (palette) => Text(
       '${Pref.picQuality}%',
-      style: theme.textTheme.titleSmall,
+      style: TextStyle(color: palette.textSecondary, fontSize: 13),
     ),
   ),
   NormalModel(
@@ -877,11 +879,11 @@ NormalModel _useSSDModel() {
     title: '使用SSD（Server-Side Decoration）',
     leading: const Icon(Icons.web_asset),
     onTap: onChanged,
-    getTrailing: (theme) => Builder(
+    getTrailing: (palette) => Builder(
       builder: (context) => Transform.scale(
         scale: 0.8,
         alignment: .centerRight,
-        child: Switch(
+        child: AppSwitch(
           value: file.existsSync(),
           onChanged: (_) =>
               onChanged(context, (context as Element).markNeedsBuild),
@@ -891,9 +893,9 @@ NormalModel _useSSDModel() {
   );
 }
 
-Widget _themeTrailing(ThemeData theme) {
+Widget _themeTrailing(AppPalette palette) {
   if (Pref.dynamicColor) {
-    return Icon(Icons.color_lens_rounded, color: theme.colorScheme.primary);
+    return Icon(Icons.color_lens_rounded, color: palette.primary);
   }
   final customColor = Pref.customColor;
   final color =
@@ -903,7 +905,7 @@ Widget _themeTrailing(ThemeData theme) {
     child: ColorPalette(
       colorScheme: color.asColorSchemeSeed(
         Pref.schemeVariant,
-        theme.brightness,
+        palette.isDark ? Brightness.dark : Brightness.light,
       ),
       selected: false,
       showBgColor: false,
