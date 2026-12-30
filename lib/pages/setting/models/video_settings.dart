@@ -516,9 +516,9 @@ void _showDecimalDialog(
   required String? suffix,
 }) {
   String value = (GStorage.setting.get(key) ?? defVal).toString();
-  showDialog(
+  showAppDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
       title: Text(title),
       content: TextFormField(
         autofocus: true,
