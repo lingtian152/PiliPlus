@@ -121,7 +121,7 @@ class _MediaPageState extends CommonPageState<MinePage>
             (e) => Flexible(
               child: InkWell(
                 onTap: e.onTap,
-                borderRadius: Style.mdRadius,
+                borderRadius: BorderRadius.circular(AppDesign.radiusMedium),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 80),
                   child: AspectRatio(
@@ -526,7 +526,7 @@ class _MediaPageState extends CommonPageState<MinePage>
             itemCount: response.length,
             controller: tabCtr.scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const .only(left: 20, top: 10, right: 20),
+            padding: const .only(left: AppDesign.space6, top: AppDesign.space3, right: AppDesign.space6),
             itemBuilder: (context, index) {
               if (index == response.length - 1) {
                 tabCtr.onLoadMore();
@@ -534,7 +534,7 @@ class _MediaPageState extends CommonPageState<MinePage>
               return SizedBox(width: 180, child: itemBuilder(response[index]));
             },
             scrollDirection: .horizontal,
-            separatorBuilder: (_, _) => const SizedBox(width: 14),
+            separatorBuilder: (_, _) => const SizedBox(width: AppDesign.space4),
           ),
         );
       case Error(:final errMsg):
@@ -544,12 +544,13 @@ class _MediaPageState extends CommonPageState<MinePage>
           child: Center(child: Text(errMsg, textAlign: .center)),
         );
     }
-    final secondary = theme.colorScheme.secondary;
+    final palette = AppTheme.of(context);
+    final secondary = palette.secondary;
     return Column(
       children: [
         Divider(
           height: 20,
-          color: theme.colorScheme.outline.withValues(alpha: 0.1),
+          color: palette.divider,
         ),
         ListTile(
           dense: true,
@@ -561,7 +562,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                 children: [
                   TextSpan(
                     text: '${tab.label}  ',
-                    style: const TextStyle(fontSize: 16, fontWeight: .bold),
+                    style: TextStyle(fontSize: 16, fontWeight: .bold, color: palette.text),
                   ),
                   if (tabCtr.count != null)
                     TextSpan(
