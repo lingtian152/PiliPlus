@@ -495,12 +495,6 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
     final palette = AppTheme.of(context);
     final primary = palette.primary;
     final outline = palette.textSecondary;
-    final btnStyle = TextButton.styleFrom(
-      tapTargetSize: .padded,
-      padding: const EdgeInsets.symmetric(horizontal: 15),
-      foregroundColor: outline,
-    );
-
     Widget textIconButton({
       required IconData icon,
       required String text,
@@ -518,12 +512,36 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
         count = text;
       }
       final color = status ? primary : outline;
-      final child = Icon(status ? activatedIcon : icon, size: 16, color: color);
-      return TextButton.icon(
-        icon: child,
-        style: btnStyle,
-        onPressed: () => onPressed(child.color!),
-        label: Text(count, style: TextStyle(color: color)),
+      final child = Icon(
+        status ? activatedIcon : icon,
+        size: 16,
+        color: color,
+      );
+      return Semantics(
+        button: true,
+        label: '$text，$count',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onPressed(color),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                child,
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    count,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: color, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       );
     }
 
@@ -648,13 +666,25 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
             mainAxisAlignment: .spaceBetween,
             children: [
               Text(sortType.desc),
-              TextButton.icon(
-                style: Style.buttonStyle,
-                onPressed: controller.queryBySort,
-                icon: Icon(Icons.sort, size: 16, color: secondary),
-                label: Text(
-                  sortType.descShort,
-                  style: TextStyle(fontSize: 13, color: secondary),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: controller.queryBySort,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDesign.space3,
+                    vertical: AppDesign.space2,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.sort, size: 16, color: secondary),
+                      const SizedBox(width: AppDesign.space2),
+                      Text(
+                        sortType.descShort,
+                        style: TextStyle(fontSize: 13, color: secondary),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
