@@ -310,6 +310,7 @@ abstract final class VideoHttp {
             ),
             'referer': HttpString.baseUrl,
             HttpHeaders.cookieHeader: AccountManager.getCookies(cookies),
+            'cache-control': 'no-cache',
           };
           final response = await RustHttpEngine.videoUrl(
             url: apiUrl.toString(),
@@ -352,6 +353,7 @@ abstract final class VideoHttp {
             'dm_cover_img_str': Utils.base64EncodeRandomString(32, 128),
             'dm_img_inter': '{"ds":[],"wh":[0,0,0],"of":[0,0,0]}',
           }),
+          options: Options(headers: const {'cache-control': 'no-cache'}),
         );
         responseData = (res.data as Map).cast<String, dynamic>();
       }
