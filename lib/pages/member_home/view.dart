@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/button/more_btn.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
@@ -55,12 +56,12 @@ class _MemberHomeState extends State<MemberHome>
   late final _ctr = Get.find<MemberController>(tag: widget.heroTag);
 
   late bool isVertical;
-  late ColorScheme colorScheme;
+  late AppPalette palette;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    colorScheme = ColorScheme.of(context);
+    palette = AppTheme.of(context);
     isVertical = MediaQuery.widthOf(context) < 600;
   }
 
@@ -147,7 +148,7 @@ class _MemberHomeState extends State<MemberHome>
         child: Padding(
           padding: const .only(top: 20),
           child: _LiveItem(
-            color: colorScheme.surfaceContainerHigh,
+            color: palette.surfaceRaised,
             child: GestureDetector(
               behavior: .opaque,
               onTap: () => PageUtils.toLiveRoom(live.roomid),
@@ -161,7 +162,7 @@ class _MemberHomeState extends State<MemberHome>
                         child: Icon(
                           size: 18,
                           Icons.bar_chart_rounded,
-                          color: colorScheme.onSurfaceVariant,
+                          color: palette.textSecondary,
                         ),
                       ),
                       const TextSpan(text: ' TA现在并没有直播，去TA直播间'),
@@ -186,7 +187,7 @@ class _MemberHomeState extends State<MemberHome>
     required int count,
     bool? visible,
   }) {
-    final outline = colorScheme.outline;
+    final outline = palette.textSecondary;
     return SliverToBoxAdapter(
       child: Padding(
         padding: const .symmetric(horizontal: 16, vertical: 12),
