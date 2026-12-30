@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/widgets/setting_alert_dialog.dart';
@@ -34,9 +35,9 @@ List<SettingsModel> get dmSettings => [
     title: '弹幕行高',
     subtitle: '默认1.6',
     leading: const Icon(CustomIcons.dm_settings),
-    getTrailing: (theme) => Text(
+    getTrailing: (palette) => Text(
       Pref.danmakuLineHeight.toString(),
-      style: theme.textTheme.titleSmall,
+      style: TextStyle(color: palette.textSecondary, fontSize: 13),
     ),
     onTap: _showDmHeightDialog,
   ),
