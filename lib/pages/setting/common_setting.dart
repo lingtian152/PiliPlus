@@ -49,6 +49,7 @@ class _CommonSettingState extends State<CommonSetting> {
   @override
   Widget build(BuildContext context) {
     final showAppBar = widget.showAppBar;
+    final palette = AppTheme.of(context);
     return SimpleScaffold(
       appBar: showAppBar
           ? Container(
@@ -56,12 +57,12 @@ class _CommonSettingState extends State<CommonSetting> {
               alignment: Alignment.centerLeft,
               padding: const EdgeInsets.symmetric(horizontal: 20),
               decoration: BoxDecoration(
-                color: AppTheme.of(context).surface,
-                border: Border(bottom: BorderSide(color: AppTheme.of(context).divider)),
+                color: palette.surface,
+                border: Border(bottom: BorderSide(color: palette.divider)),
               ),
               child: Text(
                 widget.settingType.title,
-                style: TextStyle(color: AppTheme.of(context).text, fontSize: 18, fontWeight: FontWeight.w600),
+                style: TextStyle(color: palette.text, fontSize: 18, fontWeight: FontWeight.w600),
               ),
             )
           : null,
