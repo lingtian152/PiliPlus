@@ -6,6 +6,10 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import 'rust/models.dart';
+
+export 'rust/models.dart';
+
 typedef _RequestNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _RequestDart = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _RequestBinaryNative = Pointer<Uint8> Function(
@@ -64,41 +68,6 @@ typedef _FileWriterWriteDart = int Function(
 );
 typedef _FileWriterCloseNative = Int32 Function(Pointer<Void>);
 typedef _FileWriterCloseDart = int Function(Pointer<Void>);
-
-/// Raw response returned by the Rust HTTP engine.
-class RustHttpResponse {
-  const RustHttpResponse({
-    required this.statusCode,
-    required this.url,
-    required this.headers,
-    required this.bodyBytes,
-  });
-
-  final int statusCode;
-  final String url;
-  final Map<String, String> headers;
-  final Uint8List bodyBytes;
-
-  String bodyText({bool allowMalformed = true}) =>
-      utf8.decode(bodyBytes, allowMalformed: allowMalformed);
-
-  Object? bodyJson() => jsonDecode(bodyText());
-}
-
-/// Play URL API response returned by the Rust request/signing path.
-class RustVideoUrlResponse {
-  const RustVideoUrlResponse({
-    required this.statusCode,
-    required this.url,
-    required this.setCookies,
-    required this.data,
-  });
-
-  final int statusCode;
-  final String url;
-  final List<String> setCookies;
-  final Map<String, dynamic> data;
-}
 
 /// Low-level FFI adapter for the Rust HTTP engine.
 ///
