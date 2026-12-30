@@ -479,48 +479,58 @@ class _AppBottomNavigationBar extends StatelessWidget {
       top: false,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // The dock stays centered inside the MainLayout slot.
-          final width = (constraints.maxWidth - (floating ? 32.0 : 0.0))
-              .clamp(0.0, 600.0)
+          // The available width comes from MainLayout, so the dock is centered
+          // in its parent slot rather than against the physical screen.
+          final horizontalInset = floating ? 24.0 : 16.0;
+          final width = (constraints.maxWidth - horizontalInset)
+              .clamp(0.0, 384.0)
               .toDouble();
-          final horizontalItems = width / destinations.length >= 148;
+          final horizontalItems =
+              destinations.isNotEmpty && width / destinations.length >= 88;
+
           return Padding(
-            padding: EdgeInsets.only(bottom: floating ? 8 : 0),
+            padding: EdgeInsets.only(bottom: floating ? 5 : 0),
             child: Align(
               alignment: Alignment.bottomCenter,
-              child: Container(
+              child: SizedBox(
                 width: width,
-                padding: EdgeInsets.all(floating ? 5 : 3),
-                decoration: BoxDecoration(
-                  color: palette.surfaceRaised,
-                  borderRadius: BorderRadius.circular(floating ? 23 : 17),
-                  border: Border.all(
-                    color: palette.divider.withValues(alpha: 0.82),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: floating ? 4 : 3,
+                    vertical: 2,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: palette.isDark ? 0.20 : 0.07,
-                      ),
-                      blurRadius: floating ? 20 : 12,
-                      spreadRadius: -8,
-                      offset: Offset(0, floating ? 7 : 3),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceRaised,
+                    borderRadius: BorderRadius.circular(floating ? 20 : 16),
+                    border: Border.all(
+                      color: palette.divider.withValues(alpha: 0.82),
                     ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    for (var index = 0; index < destinations.length; index++)
-                      Expanded(
-                        child: _AppBottomNavigationItem(
-                          destination: destinations[index],
-                          selectedIndex: selectedIndex,
-                          index: index,
-                          horizontal: horizontalItems,
-                          onTap: () => onSelected(index),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: palette.isDark ? 0.18 : 0.06,
                         ),
+                        blurRadius: floating ? 16 : 10,
+                        spreadRadius: -7,
+                        offset: Offset(0, floating ? 5 : 2),
                       ),
-                  ],
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var index = 0; index < destinations.length; index++)
+                        Expanded(
+                          child: _AppBottomNavigationItem(
+                            destination: destinations[index],
+                            selectedIndex: selectedIndex,
+                            index: index,
+                            horizontal: horizontalItems,
+                            onTap: () => onSelected(index),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -553,7 +563,7 @@ class _AppBottomNavigationItem extends StatelessWidget {
       final selected = selectedIndex.value == index;
       final foreground = selected ? palette.primary : palette.textTertiary;
       final icon = IconTheme(
-        data: IconThemeData(color: foreground, size: 20),
+        data: IconThemeData(color: foreground, size: 19),
         child: selected ? destination.selectedIcon : destination.icon,
       );
       final label = AnimatedDefaultTextStyle(
@@ -561,9 +571,9 @@ class _AppBottomNavigationItem extends StatelessWidget {
         curve: AppMotion.enter,
         style: TextStyle(
           fontSize: AppDesign.textCaption,
-          height: 1.1,
+          height: 1.05,
           fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-          letterSpacing: selected ? 0 : 0.1,
+          letterSpacing: 0,
           color: foreground,
         ),
         child: Text(
@@ -582,12 +592,12 @@ class _AppBottomNavigationItem extends StatelessWidget {
           onTap: onTap,
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: horizontal ? 44 : 52,
+              minHeight: horizontal ? 38 : 46,
             ),
             child: Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: horizontal ? 10 : 3,
-                vertical: 3,
+                horizontal: horizontal ? 5 : 2,
+                vertical: 1,
               ),
               child: horizontal
                   ? Row(
@@ -598,19 +608,20 @@ class _AppBottomNavigationItem extends StatelessWidget {
                           selected: selected,
                           icon: icon,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 5),
                         Flexible(child: label),
                       ],
                     )
                   : Column(
                       mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _NavigationGlyph(
                           selected: selected,
                           icon: icon,
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 2),
                         label,
                       ],
                     ),
@@ -637,16 +648,16 @@ class _NavigationGlyph extends StatelessWidget {
     return AnimatedContainer(
       duration: AppMotion.standard,
       curve: AppMotion.enter,
-      width: 34,
-      height: 30,
+      width: 28,
+      height: 26,
       decoration: BoxDecoration(
         color: selected
-            ? palette.primary.withValues(alpha: palette.isDark ? 0.22 : 0.10)
+            ? palette.primary.withValues(alpha: palette.isDark ? 0.20 : 0.09)
             : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(9),
         border: Border.all(
           color: selected
-              ? palette.primary.withValues(alpha: 0.16)
+              ? palette.primary.withValues(alpha: 0.14)
               : Colors.transparent,
         ),
       ),
