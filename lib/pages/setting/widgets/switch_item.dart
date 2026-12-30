@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
+import 'package:PiliPlus/common/widgets/app_switch.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -79,25 +81,24 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final palette = AppTheme.of(context);
     final titleStyle =
         widget.titleStyle ??
-        theme.textTheme.titleMedium!.copyWith(
+        TextStyle(
           color: widget.onTap != null && !val
-              ? theme.colorScheme.outline
-              : null,
+              ? palette.textTertiary
+              : palette.text,
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
         );
-    final subTitleStyle = theme.textTheme.labelMedium!.copyWith(
-      color: theme.colorScheme.outline,
+    final subTitleStyle = TextStyle(
+      color: palette.textSecondary,
+      fontSize: 12,
     );
 
-    final switchBtn = Transform.scale(
-      scale: 0.8,
-      alignment: .centerRight,
-      child: Switch(
-        value: val,
-        onChanged: switchChange,
-      ),
+    final switchBtn = AppSwitch(
+      value: val,
+      onChanged: switchChange,
     );
 
     Widget child(Widget? trailing) => ListTile(
@@ -120,7 +121,7 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
             height: 25,
             child: VerticalDivider(
               width: 1,
-              color: theme.colorScheme.outline.withValues(alpha: .3),
+              color: palette.divider,
             ),
           ),
           Padding(
