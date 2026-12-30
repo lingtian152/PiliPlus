@@ -261,15 +261,22 @@ class _MainAppState extends PopScopeState<MainApp>
                               horizontal: compact ? 0 : 14,
                             ),
                             decoration: BoxDecoration(
-                              color: selected
-                                  ? _palette.primarySoft.withValues(
-                                      alpha: _palette.isDark ? 0.30 : 0.42,
+                              gradient: selected
+                                  ? LinearGradient(
+                                      begin: Alignment.centerLeft,
+                                      end: Alignment.centerRight,
+                                      colors: [
+                                        _palette.surfaceRaised,
+                                        _palette.surfaceRaised.withValues(
+                                          alpha: _palette.isDark ? 0.72 : 0.92,
+                                        ),
+                                      ],
                                     )
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(12),
+                                  : null,
+                              borderRadius: BorderRadius.circular(11),
                               border: selected
                                   ? Border.all(
-                                      color: _palette.primary.withValues(alpha: 0.10),
+                                      color: _palette.divider.withValues(alpha: 0.75),
                                     )
                                   : null,
                             ),
@@ -363,9 +370,10 @@ class _MainAppState extends PopScopeState<MainApp>
     } else {
       sideBar = DecoratedBox(
         decoration: BoxDecoration(
+          color: _palette.surfaceSunken,
           border: Border(
             right: BorderSide(
-              color: _palette.border.withValues(alpha: 0.10),
+              color: _palette.divider.withValues(alpha: 0.72),
             ),
           ),
         ),
@@ -468,12 +476,11 @@ class _AppBottomNavigationBar extends StatelessWidget {
       top: false,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // Keep centering relative to the width allocated by MainLayout.
+          // The dock is centered inside the MainLayout slot, not the screen.
           final width = (constraints.maxWidth - (floating ? 32.0 : 0.0))
               .clamp(0.0, 600.0)
               .toDouble();
-          final horizontalItems =
-              width / destinations.length >= 136;
+          final horizontalItems = width / destinations.length >= 148;
           return Padding(
             padding: EdgeInsets.only(bottom: floating ? 8 : 0),
             child: Align(
@@ -482,19 +489,33 @@ class _AppBottomNavigationBar extends StatelessWidget {
                 width: width,
                 padding: EdgeInsets.all(floating ? 5 : 3),
                 decoration: BoxDecoration(
-                  color: palette.surfaceRaised,
-                  borderRadius: BorderRadius.circular(floating ? 24 : 18),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      palette.surfaceRaised,
+                      palette.surface,
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(floating ? 23 : 17),
                   border: Border.all(
-                    color: palette.divider.withValues(alpha: 0.72),
+                    color: palette.divider.withValues(alpha: 0.82),
                   ),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(
-                        alpha: palette.isDark ? 0.22 : 0.075,
+                        alpha: palette.isDark ? 0.24 : 0.085,
                       ),
-                      blurRadius: floating ? 24 : 14,
-                      spreadRadius: -9,
-                      offset: Offset(0, floating ? 8 : 3),
+                      blurRadius: floating ? 26 : 16,
+                      spreadRadius: -8,
+                      offset: Offset(0, floating ? 9 : 4),
+                    ),
+                    BoxShadow(
+                      color: Colors.white.withValues(
+                        alpha: palette.isDark ? 0.035 : 0.62,
+                      ),
+                      blurRadius: 1,
+                      offset: const Offset(0, 1),
                     ),
                   ],
                 ),
@@ -536,11 +557,13 @@ class _AppBottomNavigationItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppTheme.of(context);
-    final foreground = selected ? palette.onPrimarySoft : palette.textSecondary;
+    final foreground = selected ? palette.primary : palette.textTertiary;
+
     final icon = IconTheme(
       data: IconThemeData(color: foreground, size: 20),
       child: selected ? destination.selectedIcon : destination.icon,
     );
+
     final label = AnimatedDefaultTextStyle(
       duration: AppMotion.fast,
       curve: AppMotion.enter,
@@ -548,6 +571,7 @@ class _AppBottomNavigationItem extends StatelessWidget {
         fontSize: AppDesign.textCaption,
         height: 1.1,
         fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        letterSpacing: selected ? 0 : 0.1,
         color: foreground,
       ),
       child: Text(
@@ -568,27 +592,25 @@ class _AppBottomNavigationItem extends StatelessWidget {
           duration: AppMotion.standard,
           curve: AppMotion.enter,
           constraints: BoxConstraints(
-            minHeight: horizontal ? 44 : 50,
+            minHeight: horizontal ? 44 : 52,
           ),
           padding: EdgeInsets.symmetric(
-            horizontal: horizontal ? 12 : 3,
-            vertical: 4,
+            horizontal: horizontal ? 10 : 3,
+            vertical: 3,
           ),
           decoration: BoxDecoration(
-            color: selected ? palette.primarySoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(horizontal ? 14 : 15),
-            border: selected
-                ? Border.all(
-                    color: palette.primary.withValues(alpha: 0.10),
-                  )
-                : null,
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(15),
           ),
           child: horizontal
               ? Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    icon,
+                    _NavigationGlyph(
+                      selected: selected,
+                      icon: icon,
+                    ),
                     const SizedBox(width: 8),
                     Flexible(child: label),
                   ],
@@ -597,13 +619,67 @@ class _AppBottomNavigationItem extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    icon,
+                    _NavigationGlyph(
+                      selected: selected,
+                      icon: icon,
+                    ),
                     const SizedBox(height: 3),
                     label,
                   ],
                 ),
         ),
       ),
+    );
+  }
+}
+
+class _NavigationGlyph extends StatelessWidget {
+  const _NavigationGlyph({
+    required this.selected,
+    required this.icon,
+  });
+
+  final bool selected;
+  final Widget icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppTheme.of(context);
+    return AnimatedContainer(
+      duration: AppMotion.standard,
+      curve: AppMotion.enter,
+      width: selected ? 36 : 30,
+      height: selected ? 30 : 28,
+      decoration: BoxDecoration(
+        gradient: selected
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  palette.primarySoft.withValues(
+                    alpha: palette.isDark ? 0.42 : 0.78,
+                  ),
+                  palette.primary.withValues(alpha: 0.10),
+                ],
+              )
+            : null,
+        borderRadius: BorderRadius.circular(10),
+        border: selected
+            ? Border.all(
+                color: palette.primary.withValues(alpha: 0.16),
+              )
+            : null,
+        boxShadow: selected
+            ? [
+                BoxShadow(
+                  color: palette.primary.withValues(alpha: 0.10),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
+      ),
+      child: Center(child: icon),
     );
   }
 }
