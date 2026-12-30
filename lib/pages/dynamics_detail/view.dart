@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/dyn_tab_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -297,7 +298,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
         tabAlignment: .start,
         controller: tabController,
         labelPadding: const .symmetric(horizontal: 12),
-        dividerColor: theme.colorScheme.outline.withValues(alpha: 0.1),
+        dividerColor: AppTheme.of(context).divider,
         onTap: (value) {
           if (!tabController.indexIsChanging) {
             final positions = PrimaryScrollController.of(context).positions;
@@ -491,8 +492,9 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
       return fabButton;
     }
 
-    final primary = theme.colorScheme.primary;
-    final outline = theme.colorScheme.outline;
+    final palette = AppTheme.of(context);
+    final primary = palette.primary;
+    final outline = palette.textSecondary;
     final btnStyle = TextButton.styleFrom(
       tapTargetSize: .padded,
       padding: const EdgeInsets.symmetric(horizontal: 15),
@@ -542,10 +544,10 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
           ),
           Container(
             decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
+              color: palette.surface,
               border: Border(
                 top: BorderSide(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.08),
+                  color: palette.divider,
                 ),
               ),
             ),
@@ -636,7 +638,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
 
   @override
   Widget buildReplyHeader([bool isPortrait = true]) {
-    final secondary = theme.colorScheme.secondary;
+    final secondary = AppTheme.of(context).secondary;
     final child = Padding(
       padding: const .fromLTRB(12, 2.5, 6, 2.5),
       child: Obx(
@@ -661,7 +663,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
       ),
     );
     return SliverFloatingHeaderWidget(
-      backgroundColor: theme.colorScheme.surface,
+      backgroundColor: AppTheme.of(context).surface,
       child: child,
     );
   }
