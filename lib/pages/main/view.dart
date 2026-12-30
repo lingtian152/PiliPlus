@@ -305,6 +305,7 @@ class _MainAppState extends PopScopeState<MainApp>
                   },
                 ),
               ),
+            ),
           ],
         ),
       ),
@@ -377,7 +378,7 @@ class _MainAppState extends PopScopeState<MainApp>
           statusBarIconBrightness: (_palette.isDark ? Brightness.light : Brightness.dark),
           systemStatusBarContrastEnforced: false,
           systemNavigationBarColor: Colors.transparent,
-          systemNavigationBarIconBrightness: _colorScheme.brightness.reverse,
+          systemNavigationBarIconBrightness: _palette.isDark ? Brightness.light : Brightness.dark,
         ),
         child: child,
       );
