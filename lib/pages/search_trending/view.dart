@@ -138,7 +138,7 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
           final divider = Divider(
             height: 1,
             indent: 48,
-            color: theme.colorScheme.outline.withValues(alpha: 0.1),
+            color: palette.textSecondary.withValues(alpha: 0.1),
           );
           return SliverList.separated(
             itemCount: response.length,
@@ -162,7 +162,7 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
                           fontWeight: .bold,
                           color: ColourUtils.index2Color(
                             index - _controller.topCount,
-                            theme.colorScheme.outline,
+                            palette.textSecondary,
                           ),
                           fontSize: 17,
                           fontStyle: FontStyle.italic,
