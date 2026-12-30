@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
@@ -189,7 +190,7 @@ class _HomePageState extends CommonPageState<HomePage>
 }
 
 Widget userAvatar({
-  required ColorScheme colorScheme,
+  required AppPalette palette,
   required MainController mainController,
 }) {
   return Semantics(
@@ -207,15 +208,9 @@ Widget userAvatar({
                 src: mainController.accountService.face.value,
               ),
               Positioned.fill(
-                child: Material(
-                  type: .transparency,
-                  child: InkWell(
-                    onTap: mainController.toMinePage,
-                    splashColor: colorScheme.primaryContainer.withValues(
-                      alpha: 0.3,
-                    ),
-                    customBorder: const CircleBorder(),
-                  ),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: mainController.toMinePage,
                 ),
               ),
               Positioned(
@@ -228,12 +223,12 @@ Widget userAvatar({
                             padding: const .all(2),
                             decoration: BoxDecoration(
                               shape: .circle,
-                              color: colorScheme.secondaryContainer,
+                              color: palette.secondary.withValues(alpha: 0.16),
                             ),
                             child: Icon(
                               size: 14,
                               MdiIcons.incognito,
-                              color: colorScheme.onSecondaryContainer,
+                              color: palette.secondary,
                             ),
                           ),
                         )
@@ -243,20 +238,24 @@ Widget userAvatar({
             ],
           );
         }
-        return SizedBox(
-          width: 38,
-          height: 38,
-          child: IconButton(
-            tooltip: '点击登录',
-            style: IconButton.styleFrom(
-              padding: .zero,
-              backgroundColor: colorScheme.onInverseSurface,
-            ),
-            onPressed: mainController.toMinePage,
-            icon: Icon(
-              Icons.person_rounded,
-              size: 22,
-              color: colorScheme.primary,
+        return Tooltip(
+          message: '点击登录',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: mainController.toMinePage,
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: palette.surfaceSunken,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.person_rounded,
+                size: 22,
+                color: palette.primary,
+              ),
             ),
           ),
         );
