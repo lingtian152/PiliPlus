@@ -10,6 +10,7 @@ import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/rust_http_engine.dart';
+import 'package:PiliPlus/http/request_headers.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
@@ -310,7 +311,7 @@ abstract final class VideoHttp {
             ),
             'referer': HttpString.baseUrl,
             HttpHeaders.cookieHeader: AccountManager.getCookies(cookies),
-            'cache-control': 'no-cache',
+            ...RequestHeaders.apiRevalidation,
           };
           final response = await RustHttpEngine.videoUrl(
             url: apiUrl.toString(),
