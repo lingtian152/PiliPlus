@@ -190,11 +190,16 @@ class _MemberHomeState extends State<MemberHome>
     final outline = palette.textSecondary;
     return SliverToBoxAdapter(
       child: Padding(
-        padding: const .symmetric(horizontal: 16, vertical: 12),
+        padding: const .symmetric(horizontal: AppDesign.space5, vertical: AppDesign.space4),
         child: Row(
           mainAxisAlignment: .spaceBetween,
           children: [
             Text.rich(
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: palette.text,
+              ),
               TextSpan(
                 children: [
                   TextSpan(text: '$title '),
