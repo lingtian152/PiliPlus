@@ -137,7 +137,6 @@ class _MemberVideoState extends State<MemberVideo>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final palette = AppTheme.of(context);
     final padding = MediaQuery.viewPaddingOf(context);
     Widget child = CustomScrollView(
       physics: ReloadScrollPhysics(controller: _controller),
