@@ -195,11 +195,6 @@ class _MemberHomeState extends State<MemberHome>
           mainAxisAlignment: .spaceBetween,
           children: [
             Text.rich(
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: palette.text,
-              ),
               TextSpan(
                 children: [
                   TextSpan(text: '$title '),
@@ -220,6 +215,11 @@ class _MemberHomeState extends State<MemberHome>
                       ),
                     ),
                 ],
+              ),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: palette.text,
               ),
             ),
             moreTextButton(
