@@ -559,7 +559,7 @@ class _AppBottomNavigationItem extends StatelessWidget {
                 duration: AppMotion.fast,
                 curve: AppMotion.enter,
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: AppDesign.textCaption,
                   height: 1.1,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   color: foreground,
