@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/app_switch.dart';
 import 'package:PiliPlus/common/widgets/color_palette.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
+import 'package:PiliPlus/common/widgets/dialog/app_dialog.dart';
 import 'package:PiliPlus/common/widgets/emote_tooltip.dart'
     show enableEmoteTooltip;
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -474,9 +475,9 @@ void _showUiScaleDialog(
     text: uiScale.toStringAsFixed(2),
   );
 
-  showDialog(
+  showAppDialog(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
       title: const Text('界面缩放'),
       contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
       content: StatefulBuilder(
@@ -525,7 +526,8 @@ void _showUiScaleDialog(
         ),
       ),
       actions: [
-        TextButton(
+        AppDialogAction(
+          label: '重置',
           onPressed: () {
             Navigator.pop(context);
             GStorage.setting.delete(SettingBoxKey.uiScale).whenComplete(() {
@@ -534,16 +536,11 @@ void _showUiScaleDialog(
               ScaledWidgetsFlutterBinding.instance.scaleFactor = 1.0;
             });
           },
-          child: const Text('重置'),
         ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
+        AppDialogAction(label: '取消', onPressed: Get.back),
+        AppDialogAction(
+          label: '确定',
+          isPrimary: true,
           onPressed: () {
             Navigator.pop(context);
             GStorage.setting.put(SettingBoxKey.uiScale, uiScale).whenComplete(
@@ -554,7 +551,6 @@ void _showUiScaleDialog(
               },
             );
           },
-          child: const Text('确定'),
         ),
       ],
     ),
@@ -596,19 +592,16 @@ void _showSpringDialog(BuildContext context, _) {
     springDescription[2] = damping.toString();
   }
 
-  showDialog(
+  showAppDialog(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
       title: Row(
         mainAxisAlignment: .spaceBetween,
         children: [
           const Text('弹簧参数'),
-          TextButton(
-            style: TextButton.styleFrom(
-              visualDensity: .compact,
-              tapTargetSize: .shrinkWrap,
-            ),
-            onPressed: () {
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
               try {
                 if (physicalMode) {
                   physical2Duration();
@@ -621,7 +614,10 @@ void _showSpringDialog(BuildContext context, _) {
                 SmartDialog.showToast(e.toString());
               }
             },
-            child: Text(physicalMode ? '滑动时间' : '物理参数'),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(physicalMode ? '滑动时间' : '物理参数'),
+            ),
           ),
         ],
       ),
@@ -653,22 +649,18 @@ void _showSpringDialog(BuildContext context, _) {
         ),
       ),
       actions: [
-        TextButton(
+        AppDialogAction(
+          label: '重置',
           onPressed: () {
             Get.back();
             GStorage.setting.delete(SettingBoxKey.springDescription);
             SmartDialog.showToast('重置成功，重启生效');
           },
-          child: const Text('重置'),
         ),
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
+        AppDialogAction(label: '取消', onPressed: Get.back),
+        AppDialogAction(
+          label: '确定',
+          isPrimary: true,
           onPressed: () {
             try {
               if (!physicalMode) {
@@ -687,7 +679,6 @@ void _showSpringDialog(BuildContext context, _) {
               SmartDialog.showToast(e.toString());
             }
           },
-          child: const Text('确定'),
         ),
       ],
     ),
@@ -792,11 +783,9 @@ void _showReduceColorDialog(
   VoidCallback setState,
 ) {
   final reduceLuxColor = Pref.reduceLuxColor;
-  showDialog(
+  showAppDialog(
     context: context,
-    builder: (context) => AlertDialog(
-      clipBehavior: Clip.hardEdge,
-      contentPadding: const EdgeInsets.symmetric(vertical: 16),
+    builder: (context) => AppDialog(
       title: const Text('Color Picker'),
       content: SlideColorPicker(
         color: reduceLuxColor ?? Colors.white,
