@@ -147,10 +147,7 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
           Expanded(child: child(null)),
           SizedBox(
             height: 25,
-            child: VerticalDivider(
-              width: 1,
-              color: palette.divider,
-            ),
+            child: Container(width: 1, height: 25, color: palette.divider),
           ),
           Padding(
             padding: const .only(left: 4, right: 24),
