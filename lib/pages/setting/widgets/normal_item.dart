@@ -1,6 +1,5 @@
 import 'package:PiliPlus/common/theme/app_theme.dart';
-import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
-import 'package:material_ui/material_ui.dart' hide ListTile;
+import 'package:flutter/widgets.dart';
 
 class NormalItem extends StatefulWidget {
   final String? title;
@@ -41,18 +40,49 @@ class _NormalItemState extends State<NormalItem> {
         style: TextStyle(color: palette.textSecondary, fontSize: 12),
       );
     }
-    return ListTile(
-      contentPadding: widget.contentPadding,
-      onTap: widget.onTap == null
-          ? null
-          : () => widget.onTap!(context, refresh),
-      title: Text(
-        widget.title ?? widget.getTitle!(),
-        style: widget.titleStyle ?? TextStyle(color: palette.text, fontSize: 15, fontWeight: FontWeight.w500),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap == null ? null : () => widget.onTap!(context, refresh),
+      child: Padding(
+        padding: widget.contentPadding ??
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            if (widget.leading != null) ...[
+              IconTheme(
+                data: IconThemeData(color: palette.textSecondary, size: 22),
+                child: widget.leading!,
+              ),
+              const SizedBox(width: 16),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.title ?? widget.getTitle!(),
+                    style: widget.titleStyle ??
+                        TextStyle(
+                          color: palette.text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                        ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 3),
+                    subtitle,
+                  ],
+                ],
+              ),
+            ),
+            if (widget.getTrailing != null) ...[
+              const SizedBox(width: 12),
+              widget.getTrailing!(palette),
+            ],
+          ],
+        ),
       ),
-      subtitle: subtitle,
-      leading: widget.leading,
-      trailing: widget.getTrailing?.call(palette),
     );
   }
 
