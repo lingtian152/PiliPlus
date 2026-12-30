@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/rust_http_engine.dart';
@@ -11,17 +12,18 @@ import 'package:flutter/widgets.dart'
 
 /// Owns app-level shutdown coordination.
 ///
-/// This is a best-effort graceful-shutdown hook. Mobile force-stop, process
-/// termination and OS kills may bypass Flutter lifecycle callbacks entirely.
+/// Best effort only: force-stops and OS kills may bypass these callbacks.
 class ApplicationLifecycleService with WidgetsBindingObserver {
   ApplicationLifecycleService._();
 
   static final instance = ApplicationLifecycleService._();
 
-  bool _shutdownStarted = false;
-  bool _registered = false;
+  static const _stepTimeout = Duration(seconds: 2);
 
-  /// Register once after the app has initialized its platform bindings.
+  bool _registered = false;
+  Future<void>? _shutdownFuture;
+
+  /// Call once the Flutter binding is initialized. Safe to call repeatedly.
   void register() {
     if (_registered) return;
     _registered = true;
@@ -30,36 +32,40 @@ class ApplicationLifecycleService with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.detached ||
-        Pref.continuePlayInBackground ||
-        _shutdownStarted) {
-      return;
+    if (state == AppLifecycleState.detached &&
+        !Pref.continuePlayInBackground) {
+      unawaited(shutdown());
     }
-
-    _shutdownStarted = true;
-    unawaited(_shutdown());
   }
 
+  /// An explicit exit request cleans up even if background playback is on.
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    await shutdown();
+    return AppExitResponse.exit;
+  }
+
+  /// Concurrent and repeated calls share the same shutdown.
+  Future<void> shutdown() => _shutdownFuture ??= _shutdown();
+
+  // Order matters: the player may still use HTTP and audio services.
   Future<void> _shutdown() async {
-    // Keep the order explicit: the player may still use HTTP and audio services.
-    try {
-      await PlPlayerController.instance?.shutdownForAppExit();
-    } catch (error) {
-      if (kDebugMode) debugPrint('player shutdown failed: $error');
-    }
+    await _runStep(
+      'player',
+      () => PlPlayerController.instance?.shutdownForAppExit(),
+    );
+    await _runStep('HTTP', () => Request.dispose());
+    await _runStep('audio session', () => disposeAudioSessionHandler());
+    await _runStep('Rust engine', () => RustHttpEngine.shutdown());
+  }
 
+  Future<void> _runStep(String name, FutureOr<void> Function() action) async {
     try {
-      await Request.dispose();
-    } catch (error) {
-      if (kDebugMode) debugPrint('HTTP shutdown failed: $error');
+      await Future<void>.sync(action).timeout(_stepTimeout);
+    } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('$name shutdown failed: $error\n$stackTrace');
+      }
     }
-
-    try {
-      await disposeAudioSessionHandler();
-    } catch (error) {
-      if (kDebugMode) debugPrint('audio session shutdown failed: $error');
-    }
-
-    RustHttpEngine.shutdown();
   }
 }
