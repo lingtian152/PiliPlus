@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/theme/app_theme.dart';
+import 'package:PiliPlus/common/widgets/dialog/app_dialog.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/report_member.dart';
 import 'package:PiliPlus/common/widgets/dynamic_sliver_app_bar/dynamic_sliver_app_bar.dart';
@@ -671,19 +672,13 @@ class _MemberPageState extends State<MemberPage> {
   Future<void> _showFollowTime() async {
     void onShow() {
       if (!mounted) return;
-      showDialog(
+      showAppDialog<void>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => AppDialog(
           title: Text(_userController.username ?? ''),
           content: Text(_cacheFollowTime!),
           actions: [
-            TextButton(
-              onPressed: Get.back,
-              child: Text(
-                '关闭',
-                style: TextStyle(color: ColorScheme.of(context).outline),
-              ),
-            ),
+            AppDialogAction(label: '关闭', onPressed: Get.back),
           ],
         ),
       );
