@@ -10,7 +10,7 @@ mod stream_proxy;
 /// contract. Keep the unsafe boundary explicit in one small adapter macro.
 macro_rules! ffi_json {
     ($($args:tt)*) => {
-        unsafe { ffi::ffi_json!($($args)*) }
+        unsafe { ffi::ffi_json($($args)*) }
     };
 }
 
