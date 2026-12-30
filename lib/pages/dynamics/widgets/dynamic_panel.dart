@@ -113,7 +113,7 @@ class DynamicPanel extends StatelessWidget {
               if (item.modules.moduleFold case final moduleFold?) ...[
                 Divider(
                   height: 1,
-                  color: theme.dividerColor.withValues(alpha: 0.1),
+                  color: palette.divider,
                 ),
                 _buildFoldItem(theme, palette, moduleFold),
               ],
