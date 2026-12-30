@@ -143,26 +143,26 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       case .leftFixed:
         child = Row(
           children: [
-            upPanelPart(colorScheme),
+            upPanelPart(palette),
             Expanded(child: child),
           ],
         );
-        actions = _createDynamicBtn(colorScheme);
+        actions = _createDynamicBtn(palette);
       case .rightFixed:
         child = Row(
           children: [
             Expanded(child: child),
-            upPanelPart(colorScheme),
+            upPanelPart(palette),
           ],
         );
-        actions = _createDynamicBtn(colorScheme);
+        actions = _createDynamicBtn(palette);
       case .leftDrawer:
-        drawer = upPanelPart(colorScheme);
-        actions = _createDynamicBtn(colorScheme);
+        drawer = upPanelPart(palette);
+        actions = _createDynamicBtn(palette);
         leading = const DrawerButton();
       case .rightDrawer:
-        endDrawer = upPanelPart(colorScheme);
-        leading = _createDynamicBtn(colorScheme, isRight: false);
+        endDrawer = upPanelPart(palette);
+        leading = _createDynamicBtn(palette, isRight: false);
         actions = const EndDrawerButton();
     }
 
