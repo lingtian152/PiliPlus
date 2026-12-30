@@ -141,6 +141,14 @@ abstract final class VideoUtils {
     bool isExcluded(String url) =>
         excludedHosts.contains(Uri.tryParse(url)?.host);
 
+    if (service != CDNService.auto ||
+        Pref.enableSystemProxy ||
+        Pref.badCertificateCallback) {
+      final selected = getCdnUrl(
+        urlList,
+        defaultCDNService: service,
+        isAudio: isAudio,
+      );
       if (!isExcluded(selected)) return selected;
       for (final url in urlList) {
         final candidate = getCdnUrl(
