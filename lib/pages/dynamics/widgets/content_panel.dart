@@ -1,4 +1,5 @@
 // 内容
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
@@ -23,6 +24,7 @@ Widget content(
   required bool isSave,
   required bool isDetail,
 }) {
+  final palette = AppTheme.of(context);
   TextSpan? richNodes = richNode(
     context,
     theme: theme,
@@ -61,7 +63,7 @@ Widget content(
                       child: Icon(
                         size: 18,
                         CustomIcons.topic_tag,
-                        color: theme.colorScheme.primary,
+                        color: palette.primary,
                       ),
                     ),
                   ),
