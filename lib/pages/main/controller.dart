@@ -22,10 +22,9 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:collection/collection.dart';
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:get/get.dart';
-import 'package:flutter/widgets.dart' show Curves, PageController;
+import 'package:flutter/widgets.dart';
 
-class MainController extends GetxController
-    with GetSingleTickerProviderStateMixin, AccountMixin {
+class MainController extends GetxController with AccountMixin {
   @override
   final AccountService accountService = Get.find<AccountService>();
 
