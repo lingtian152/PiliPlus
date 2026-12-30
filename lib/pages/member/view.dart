@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/report_member.dart';
 import 'package:PiliPlus/common/widgets/dynamic_sliver_app_bar/dynamic_sliver_app_bar.dart';
@@ -87,9 +88,10 @@ class _MemberPageState extends State<MemberPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).colorScheme;
+    final palette = AppTheme.of(context);
     final padding = MediaQuery.viewPaddingOf(context);
     return Material(
-      color: theme.surface,
+      color: palette.background,
       child: Obx(
         () => switch (_userController.loadingState.value) {
           Loading() => m3eLoading,
@@ -146,14 +148,58 @@ class _MemberPageState extends State<MemberPage> {
                       children: [
                         if ((_userController.tab2?.length ?? 0) > 1)
                           SizedBox(
-                            height: 45,
-                            child: TabBar(
-                              labelPadding: .zero,
-                              controller: _userController.tabController,
-                              tabs: _userController.tabs,
-                              onTap: _userController.onTapTab,
-                              dividerColor: theme.outline.withValues(
-                                alpha: 0.2,
+                            height: 46,
+                            child: AnimatedBuilder(
+                              animation: _userController.tabController!,
+                              builder: (context, _) => ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppDesign.space5,
+                                ),
+                                itemCount: _userController.tab2!.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: AppDesign.space6),
+                                itemBuilder: (context, index) {
+                                  final selected =
+                                      _userController.tabController!.index == index;
+                                  return GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () {
+                                      if (_userController.tabController!.index ==
+                                          index) {
+                                        _userController.onTapTab(index);
+                                      } else {
+                                        _userController.tabController!.animateTo(index);
+                                      }
+                                    },
+                                    child: AnimatedContainer(
+                                      duration: AppDesign.motionFast,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        border: Border(
+                                          bottom: BorderSide(
+                                            color: selected
+                                                ? palette.primary
+                                                : Colors.transparent,
+                                            width: 2,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        _userController.tab2![index].title ?? '',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: selected
+                                              ? FontWeight.w600
+                                              : FontWeight.w500,
+                                          color: selected
+                                              ? palette.text
+                                              : palette.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                             ),
                           ),
