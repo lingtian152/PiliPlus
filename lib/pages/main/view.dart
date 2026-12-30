@@ -461,41 +461,33 @@ class _AppBottomNavigationBar extends StatelessWidget {
       top: false,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // Center within the layout slot supplied by MainLayout, not the
-          // physical screen width. This keeps alignment correct when the
-          // parent has insets, a sidebar, or a constrained desktop window.
           final parentWidth = constraints.maxWidth;
           final navWidth = (parentWidth - (floating ? 32.0 : 0.0))
               .clamp(0.0, 560.0)
               .toDouble();
           return Padding(
-            padding: EdgeInsets.only(
-              bottom: floating ? 8 : 0,
-            ),
+            padding: EdgeInsets.only(bottom: floating ? 10 : 0),
             child: Align(
               alignment: Alignment.bottomCenter,
               child: Container(
                 width: navWidth,
-                padding: EdgeInsets.symmetric(
-                  horizontal: floating ? 6 : 4,
-                  vertical: floating ? 6 : 4,
-                ),
+                padding: EdgeInsets.all(floating ? 7 : 5),
                 decoration: BoxDecoration(
                   color: palette.surface,
-                  borderRadius: BorderRadius.circular(floating ? 22 : 18),
+                  borderRadius: BorderRadius.circular(floating ? 24 : 20),
                   border: Border.all(
-                    color: palette.border.withValues(alpha: 0.10),
+                    color: palette.border.withValues(alpha: 0.14),
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.08),
-                      blurRadius: 22,
-                      offset: const Offset(0, 5),
+                      color: Colors.black.withValues(alpha: 0.10),
+                      blurRadius: 28,
+                      spreadRadius: -8,
+                      offset: const Offset(0, 8),
                     ),
                   ],
                 ),
                 child: Row(
-                  mainAxisSize: MainAxisSize.max,
                   children: [
                     for (var index = 0; index < destinations.length; index++)
                       Expanded(
@@ -541,15 +533,16 @@ class _AppBottomNavigationItem extends StatelessWidget {
         child: AnimatedContainer(
           duration: AppMotion.standard,
           curve: AppMotion.enter,
-          constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           decoration: BoxDecoration(
             color: selected
-                ? palette.primary.withValues(alpha: 0.10)
+                ? palette.primary.withValues(alpha: 0.12)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
           ),
-          child: Column(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
               AnimatedSwitcher(
@@ -558,26 +551,28 @@ class _AppBottomNavigationItem extends StatelessWidget {
                 switchOutCurve: AppMotion.exit,
                 child: IconTheme(
                   key: ValueKey(selected),
-                  data: IconThemeData(color: foreground, size: 21),
+                  data: IconThemeData(color: foreground, size: 20),
                   child: selected
                       ? destination.selectedIcon
                       : destination.icon,
                 ),
               ),
-              const SizedBox(height: 3),
-              AnimatedDefaultTextStyle(
-                duration: AppMotion.fast,
-                curve: AppMotion.enter,
-                style: TextStyle(
-                  fontSize: AppDesign.textCaption,
-                  height: 1.1,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: foreground,
-                ),
-                child: Text(
-                  destination.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              const SizedBox(width: 7),
+              Flexible(
+                child: AnimatedDefaultTextStyle(
+                  duration: AppMotion.fast,
+                  curve: AppMotion.enter,
+                  style: TextStyle(
+                    fontSize: AppDesign.textCaption,
+                    height: 1.1,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: foreground,
+                  ),
+                  child: Text(
+                    destination.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ],
@@ -587,7 +582,6 @@ class _AppBottomNavigationItem extends StatelessWidget {
     );
   }
 }
-
 
 class _AppIconAction extends StatelessWidget {
   const _AppIconAction({
