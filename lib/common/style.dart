@@ -1,5 +1,4 @@
-import 'package:material_ui/material_ui.dart'
-    show BorderRadius, Radius, BoxConstraints, ButtonStyle, VisualDensity;
+import 'package:flutter/widgets.dart' show BorderRadius, Radius, BoxConstraints;
 
 abstract final class Style {
   /// Base gap between related controls and card content.
@@ -22,9 +21,5 @@ abstract final class Style {
   static const bottomSheetRadius = BorderRadius.vertical(top: radiusLarge);
   static const dialogFixedConstraints = BoxConstraints.tightFor(width: 420);
   static const topBarHeight = 52.0;
-  static const buttonStyle = ButtonStyle(
-    visualDensity: VisualDensity(horizontal: -2, vertical: -1.25),
-    tapTargetSize: .shrinkWrap,
-  );
   static const placeHolder = '\uFFFC';
 }
