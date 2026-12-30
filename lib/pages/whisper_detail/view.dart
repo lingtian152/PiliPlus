@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show File;
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/flutter/chat_list_view.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart';
@@ -54,8 +55,9 @@ class _WhisperDetailPageState
   @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.viewPaddingOf(context);
+    final palette = AppTheme.of(context);
     late final containerColor = ElevationOverlay.colorWithOverlay(
-      theme.colorScheme.surface,
+      palette.surface,
       theme.hoverColor,
       1,
     );
@@ -115,7 +117,7 @@ class _WhisperDetailPageState
             icon: Icon(
               size: 22,
               Icons.settings,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+              color: palette.textSecondary.withValues(alpha: 0.8),
             ),
           ),
           const SizedBox(width: 5),
@@ -292,7 +294,7 @@ class _WhisperDetailPageState
               decoration: InputDecoration(
                 filled: true,
                 hintText: '发个消息聊聊呗~',
-                fillColor: theme.colorScheme.surface,
+                fillColor: palette.surfaceRaised,
                 border: const OutlineInputBorder(
                   borderSide: BorderSide.none,
                   borderRadius: BorderRadius.all(Radius.circular(6)),
