@@ -375,6 +375,16 @@ class HeaderControlState extends State<HeaderControl>
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 14),
               children: [
+                if (!isFileSource && videoDetailCtr.isUgc)
+                  ListTile(
+                    dense: true,
+                    onTap: () {
+                      Get.back();
+                      videoDetailCtr.toAudioPage();
+                    },
+                    leading: const Icon(Icons.headphones_outlined, size: 20),
+                    title: const Text('听音频', style: titleStyle),
+                  ),
                 ListTile(
                   dense: true,
                   onTap: () {
@@ -1774,35 +1784,6 @@ class HeaderControlState extends State<HeaderControl>
                   }),
                 if (!isFileSource) ...[
                   if (!isFSOrPip) ...[
-                    if (videoDetailCtr.isUgc)
-                      SizedBox(
-                        width: btnWidth,
-                        height: btnHeight,
-                        child: IconButton(
-                          tooltip: '听音频',
-                          style: btnStyle,
-                          onPressed: videoDetailCtr.toAudioPage,
-                          icon: const Icon(
-                            Icons.headphones_outlined,
-                            size: 19,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    SizedBox(
-                      width: btnWidth,
-                      height: btnHeight,
-                      child: IconButton(
-                        tooltip: '投屏',
-                        style: btnStyle,
-                        onPressed: videoDetailCtr.onCast,
-                        icon: const Icon(
-                          Icons.cast,
-                          size: 19,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
                   ],
                   if (kDebugMode || plPlayerController.enableSponsorBlock)
                     SizedBox(
@@ -1890,20 +1871,21 @@ class HeaderControlState extends State<HeaderControl>
                     ),
                   ),
                 ],
-                SizedBox(
-                  width: btnWidth,
-                  height: btnHeight,
-                  child: IconButton(
-                    tooltip: '弹幕设置',
-                    style: btnStyle,
-                    onPressed: showSetDanmaku,
-                    icon: const Icon(
-                      size: 20,
-                      CustomIcons.dm_settings,
-                      color: Colors.white,
+                if (!isFileSource && !isFSOrPip)
+                    SizedBox(
+                      width: btnWidth,
+                      height: btnHeight,
+                      child: IconButton(
+                        tooltip: '投屏',
+                        style: btnStyle,
+                        onPressed: videoDetailCtr.onCast,
+                        icon: const Icon(
+                          Icons.cast,
+                          size: 19,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
                 if ((Platform.isAndroid && PiliAndroidHelper.isPipAvailable) ||
                     (Platform.isIOS && IOSPipHelper.isAvailable) ||
                     (PlatformUtils.isDesktop && !isFullScreen))

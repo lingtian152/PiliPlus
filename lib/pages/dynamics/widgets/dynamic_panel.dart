@@ -125,17 +125,30 @@ class DynamicPanel extends StatelessWidget {
     if (isSave || (isDetail && !isDetailPortraitW)) {
       return child;
     }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            width: 1,
-            color: palette.divider,
+    if (isDetail) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              width: 1,
+              color: palette.divider,
+            ),
           ),
         ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 1),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 1),
+          child: child,
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: palette.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: palette.divider),
+        ),
         child: child,
       ),
     );

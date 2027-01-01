@@ -198,42 +198,37 @@ class _MainAppState extends PopScopeState<MainApp>
 
   Widget _sideBar() {
     final compact = _mainController.hideSideBarLabel;
-    final width = (compact ? 76.0 : 184.0) + _padding.left;
+    // 按钮宽 68，左右各留 6
+    final width = 80.0 + _padding.left;
     final navigationBars = _mainController.navigationBars;
     return SizedBox(
       width: width,
       child: Padding(
         padding: EdgeInsets.only(
-          left: _padding.left,
+          left: _padding.left + 6,
           top: _padding.top + 12,
           bottom: _padding.bottom + 12,
-          right: 8,
+          right: 6,
         ),
         child: Column(
           children: [
-            if (!compact)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 18),
-                child: userAndSearchVertical(),
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.only(bottom: 18),
-                child: Column(
-                  children: [
-                    userAvatar(
-                      palette: _palette,
-                      mainController: _mainController,
-                    ),
-                    const SizedBox(height: 8),
-                    _AppIconAction(
-                      tooltip: '搜索',
-                      icon: const Icon(Icons.search_outlined),
-                      onPressed: () => Get.toNamed('/search'),
-                    ),
-                  ],
-                ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 18),
+              child: Column(
+                children: [
+                  userAvatar(
+                    palette: _palette,
+                    mainController: _mainController,
+                  ),
+                  const SizedBox(height: 8),
+                  _AppIconAction(
+                    tooltip: '搜索',
+                    icon: const Icon(Icons.search_outlined),
+                    onPressed: () => Get.toNamed('/search'),
+                  ),
+                ],
               ),
+            ),
             const Spacer(),
             Column(
               mainAxisSize: MainAxisSize.min,
@@ -257,69 +252,48 @@ class _MainAppState extends PopScopeState<MainApp>
                             child: AnimatedContainer(
                               duration: AppMotion.fast,
                               curve: AppMotion.enter,
-                              height: 46,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: compact ? 0 : 12,
-                              ),
+                              height: 60,
+                              width: 68,
                               decoration: BoxDecoration(
                                 color: selected
                                     ? _palette.surfaceRaised
                                     : Colors.transparent,
-                                borderRadius: BorderRadius.circular(11),
+                                borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: selected
                                       ? _palette.divider.withValues(alpha: 0.72)
                                       : Colors.transparent,
                                 ),
                               ),
-                              child: Row(
-                                mainAxisAlignment: compact
-                                    ? MainAxisAlignment.center
-                                    : MainAxisAlignment.start,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  SizedBox(
-                                    width: 3,
-                                    height: 18,
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: selected
-                                            ? _palette.primary
-                                            : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(3),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
                                   IconTheme(
                                     data: IconThemeData(
                                       color: selected
                                           ? _palette.primary
                                           : _palette.textSecondary,
-                                      size: 20,
+                                      size: 22,
                                     ),
                                     child: _buildIcon(
                                       type: item,
                                       selected: selected,
                                     ),
                                   ),
-                                  if (!compact) ...[
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        item.label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: selected
-                                              ? _palette.text
-                                              : _palette.textSecondary,
-                                          fontWeight: selected
-                                              ? FontWeight.w600
-                                              : FontWeight.w500,
-                                        ),
-                                      ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    item.label,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: selected
+                                          ? _palette.primary
+                                          : _palette.textSecondary,
+                                      fontWeight: selected
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
                                     ),
-                                  ],
+                                  ),
                                 ],
                               ),
                             ),

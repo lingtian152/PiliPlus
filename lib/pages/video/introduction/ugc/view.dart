@@ -533,7 +533,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           ActionItem(
             icon: const Icon(CustomIcons.download),
             onTap: () => videoDetailCtr.onDownload(context),
-            text: '',
+            text: '下载',
             semanticsLabel: '缓存',
           ),
           Obx(
@@ -544,7 +544,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                   introController.handleAction(introController.viewLater),
               selectStatus: introController.hasLater.value,
               semanticsLabel: '再看',
-              text: '',
+              text: '稍后看',
             ),
           ),
           ActionItem(

@@ -1344,7 +1344,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: AppDesign.space5),
             itemCount: tabs.length,
-            separatorBuilder: (_, _) => const SizedBox(width: AppDesign.space6),
+            separatorBuilder: (_, _) => const SizedBox(width: 4),
             itemBuilder: (context, index) {
               final selected = videoDetailController.tabCtr.index == index;
               final text = tabs[index];
@@ -1372,21 +1372,19 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 160),
                   alignment: Alignment.center,
+                  margin: const EdgeInsets.symmetric(vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: selected && !flag
-                            ? palette.primary
-                            : Colors.transparent,
-                        width: 2,
-                      ),
-                    ),
+                    color: selected && !flag ? palette.primary : null,
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: DefaultTextStyle(
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: selected ? palette.text : palette.textSecondary,
+                      color: selected && !flag
+                          ? palette.onPrimary
+                          : palette.textSecondary,
                     ),
                     child: label,
                   ),

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/disabled_icon.dart';
 import 'package:PiliPlus/common/widgets/player_bar.dart';
@@ -108,6 +109,10 @@ class PlayerBottomBar extends StatelessWidget {
     };
 
     return PlayerBar(
+      // 宽屏时在控制条中间放弹幕输入框
+      title: isNotFileSource && maxWidth >= 700
+          ? _DanmakuField(onTap: videoDetailController.showShootDanmakuSheet)
+          : null,
       left: Row(
         mainAxisSize: .min,
         children: left.map(buildControl).toList(),
@@ -440,6 +445,59 @@ class PlayerBottomBar extends StatelessWidget {
     onSecondaryTap: () => controller.triggerFullScreen(
       status: !isFullScreen,
       inAppFullScreen: true,
+    ),
+  );
+}
+
+class _DanmakuField extends StatelessWidget {
+  const _DanmakuField({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 10),
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: Container(
+          height: 32,
+          padding: const EdgeInsets.fromLTRB(14, 3, 3, 3),
+          decoration: const BoxDecoration(
+            color: Color(0x29FFFFFF),
+            borderRadius: BorderRadius.all(Radius.circular(16)),
+          ),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  '发个弹幕',
+                  maxLines: 1,
+                  style: TextStyle(fontSize: 13, color: Color(0xCCFFFFFF)),
+                ),
+              ),
+              Container(
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: AppTheme.of(context).primary,
+                  borderRadius: const BorderRadius.all(Radius.circular(13)),
+                ),
+                child: Text(
+                  '发送',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.of(context).onPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }

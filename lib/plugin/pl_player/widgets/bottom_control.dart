@@ -82,8 +82,14 @@ class BottomControl extends StatelessWidget {
         controller.showSeekPreview &&
         !controller.isFileSource;
 
-    return Padding(
-      padding: const .symmetric(horizontal: 10, vertical: 12),
+    return Container(
+      margin: const .symmetric(horizontal: 10, vertical: 8),
+      padding: const .symmetric(vertical: 6),
+      decoration: const BoxDecoration(
+        color: Color(0x9E0C0E14),
+        border: Border.fromBorderSide(BorderSide(color: Color(0x1FFFFFFF))),
+        borderRadius: BorderRadius.all(Radius.circular(22)),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -104,7 +110,7 @@ class BottomControl extends StatelessWidget {
                         progressBarColor: primary,
                         baseBarColor: const Color(0x33FFFFFF),
                         bufferedBarColor: bufferedBarColor,
-                        thumbColor: primary,
+                        thumbColor: const Color(0xFFFFFFFF),
                         thumbGlowColor: thumbGlowColor,
                         barHeight: 3.5,
                         thumbRadius: 7,

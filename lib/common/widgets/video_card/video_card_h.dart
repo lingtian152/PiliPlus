@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/theme/app_theme.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
@@ -44,6 +45,20 @@ class VideoCardH extends StatelessWidget {
         child: Stack(
           clipBehavior: .none,
           children: [
+            // 卡片底板：只做装饰，不改变原有布局尺寸
+            Positioned.fill(
+              left: 6,
+              right: 6,
+              top: 2,
+              bottom: 2,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppTheme.of(context).surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.of(context).divider),
+                ),
+              ),
+            ),
             InkWell(
               borderRadius: Style.mdRadius,
               onLongPress: onLongPress,
