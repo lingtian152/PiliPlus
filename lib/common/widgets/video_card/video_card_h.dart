@@ -56,6 +56,7 @@ class VideoCardH extends StatelessWidget {
                   color: AppTheme.of(context).surface,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: AppTheme.of(context).divider),
+                  boxShadow: AppDesign.cardShadow,
                 ),
               ),
             ),
