@@ -1026,9 +1026,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                           progressBarColor: primary,
                           baseBarColor: const Color(0x33FFFFFF),
                           bufferedBarColor: bufferedBarColor,
-                          thumbColor: primary,
+                          thumbColor: const Color(0xFFFFFFFF),
                           thumbGlowColor: thumbGlowColor,
-                          barHeight: 3.5,
+                          barHeight: 4,
                           thumbRadius: 2.5,
                         ),
                       ),
@@ -1037,7 +1037,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                         Positioned(
                           left: 0,
                           right: 0,
-                          bottom: 0.75,
+                          bottom: 0.5,
                           child: SegmentProgressBar(
                             segments: videoDetailController.segmentProgressList,
                           ),
@@ -1046,7 +1046,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                           videoDetailController.viewPointList.isNotEmpty &&
                           videoDetailController.showVP.value)
                         Padding(
-                          padding: const .only(bottom: 4.25),
+                          padding: const .only(bottom: 4.5),
                           child: ViewPointSegmentProgressBar(
                             segments: videoDetailController.viewPointList,
                             onSeek: PlatformUtils.isMobile

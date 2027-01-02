@@ -148,6 +148,7 @@ class DynamicPanel extends StatelessWidget {
           color: palette.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: palette.divider),
+          boxShadow: AppDesign.cardShadow,
         ),
         child: child,
       ),

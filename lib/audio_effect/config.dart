@@ -14,6 +14,47 @@ enum AudioEffectPreset {
 
   final String label;
 
+  /// Spatial and dynamics stages appended after the EQ. These simulate a room
+  /// from a stereo signal; they are not true multichannel surround.
+  List<String> get ambience => switch (this) {
+    concert => const [
+      'aformat=channel_layouts=stereo',
+      'stereowiden=delay=18:feedback=0.25:crossfeed=0.2:drymix=0.9',
+      'aecho=0.85:0.9:60|130|210:0.28|0.18|0.1',
+      'acompressor=threshold=-18dB:ratio=2:attack=20:release=250:makeup=2.75',
+    ],
+    cinema => const [
+      'aformat=channel_layouts=stereo',
+      'extrastereo=m=1.5:c=0',
+      'aecho=0.9:0.9:28|64:0.2|0.12',
+      'acompressor=threshold=-22dB:ratio=3:attack=8:release=200:makeup=2.15',
+    ],
+    vocal => const [
+      'aformat=channel_layouts=stereo',
+      'aecho=0.95:0.92:14|27:0.09|0.05',
+      'acompressor=threshold=-20dB:ratio=2.5:attack=12:release=180:makeup=1.95',
+    ],
+    bass => const [
+      'aformat=channel_layouts=stereo',
+      'extrastereo=m=1.15:c=0',
+      'aecho=0.92:0.9:35|75:0.12|0.07',
+      'acompressor=threshold=-20dB:ratio=2:attack=30:release=250:makeup=2.35',
+    ],
+    treble => const [
+      'aformat=channel_layouts=stereo',
+      'extrastereo=m=1.25:c=0',
+      'aecho=0.93:0.9:21|43:0.11|0.07',
+      'acompressor=threshold=-20dB:ratio=2:attack=10:release=160:makeup=2.2',
+    ],
+    custom => const [
+      'aformat=channel_layouts=stereo',
+      'extrastereo=m=1.2:c=0',
+      'aecho=0.92:0.9:29|61:0.13|0.08',
+      'acompressor=threshold=-20dB:ratio=2:attack=15:release=200:makeup=1.9',
+    ],
+    off => const [],
+  };
+
   /// Null for [custom], whose gains are stored in the config.
   final List<double>? gains;
 
@@ -69,15 +110,35 @@ class AudioEffectConfig {
 
   List<double> get gains => preset.gains ?? customGains;
 
-  /// Builds the mpv equalizer chain. Returns an empty string when no band
-  /// needs processing, so flat presets stay completely transparent.
+  /// Attenuation applied before the EQ so boosted bands keep headroom and
+  /// the limiter is not driven into constant gain reduction.
+  double get preampDb {
+    var peak = 0.0;
+    final currentGains = gains;
+    for (var i = 0; i < frequencies.length; i++) {
+      final gain = _bandGain(currentGains, i);
+      if (gain != null && gain >= _threshold && gain > peak) peak = gain;
+    }
+    return peak == 0 ? 0 : -peak;
+  }
+
+  /// Builds the libavfilter chain: preamp, then one octave-wide peaking filter
+  /// per active band (matching the octave spacing of [frequencies]). Returns an
+  /// empty string when no band needs processing, so flat stays transparent.
   String get filter {
     final currentGains = gains;
+    final preamp = preampDb;
+    final active = List.generate(
+      frequencies.length,
+      (i) => _bandGain(currentGains, i),
+    ).any((gain) => gain != null && gain.abs() >= _threshold);
     return [
+      if (preamp < 0) 'volume=${preamp.toStringAsFixed(1)}dB',
       for (var i = 0; i < frequencies.length; i++)
         if (_bandGain(currentGains, i) case final gain?
             when gain.abs() >= _threshold)
-          'equalizer=f=${frequencies[i]}:t=q:w=1:g=${gain.toStringAsFixed(1)}',
+          'equalizer=f=${frequencies[i]}:t=o:w=1:g=${gain.toStringAsFixed(1)}',
+      if (active) ...preset.ambience,
     ].join(',');
   }
 

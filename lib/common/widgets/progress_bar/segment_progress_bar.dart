@@ -327,7 +327,7 @@ abstract class BaseSegmentProgressBar<T extends BaseSegment>
     extends LeafRenderObjectWidget {
   const BaseSegmentProgressBar({
     super.key,
-    this.height = 3.5,
+    this.height = 4,
     required this.segments,
   });
 
